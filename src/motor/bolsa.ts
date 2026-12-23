@@ -28,6 +28,19 @@ export function bolsaAlDia(S: Estado) {
   if (!B.t) { B.t = {}; B.br = 0; B.rep = VALORES.map((v, i) => i < hay && !v.etf ? lim(v.beta, .3, 2.2) * B.z[v.z] + .8 * B.s[v.s] + B.q[i] * .7 : 0); B.trim = B.rep.map(x => [x]); B.med = ceros() }
   while (B.rep.length < n) { B.rep.push(0); B.trim.push([0]); B.med.push(0) }
   if (B.p[idx.BRENT] === VALORES[idx.BRENT].p) for (let i = hay; i < n; i++) { B.p[i] = B.ayer[i] = precio(S, i); B.hist[i] = [B.p[i]]; if (B.dia) B.dia[i] = [B.p[i]] }
+  repara(S)
+}
+/** Tapa cualquier hueco: si a un valor le falta un dato, vuelve a arrancar desde su precio de hoy. Los demás no se tocan. */
+function repara(S: Estado) {
+  const B = S.bolsa, n = VALORES.length, num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), lista = (h: unknown) => Array.isArray(h) && h.length > 0 && h.every(num)
+  /** Un precio que se multiplica por cuatro de un día para otro es de otra empresa: se queda lo que viene después. */
+  const limpia = (h: number[]) => { let c = 0; for (let k = 1; k < h.length; k++) if (h[k] / h[k - 1] > 4 || h[k] / h[k - 1] < .25) c = k; return c ? h.slice(c) : h }
+  for (let i = 0; i < n; i++) {
+    if (!num(B.x[i])) B.x[i] = 0; if (!num(B.q[i])) B.q[i] = VALORES[i].etf ? 0 : normal(S, 0, .2); if (!num(B.ruido[i])) B.ruido[i] = normal(S, 0, 1); if (!num(B.med[i])) B.med[i] = 0
+    if (!num(B.rep[i])) B.rep[i] = VALORES[i].etf ? 0 : lim(VALORES[i].beta, .3, 2.2) * B.z[VALORES[i].z] + .8 * B.s[VALORES[i].s] + B.q[i] * .7; if (!lista(B.trim[i])) B.trim[i] = [B.rep[i]]
+    if (!num(B.p[i]) || B.p[i] <= 0) B.p[i] = precio(S, i); if (!num(B.ayer[i]) || B.ayer[i] <= 0) B.ayer[i] = B.p[i]
+    B.hist[i] = lista(B.hist[i]) ? limpia(B.hist[i]) : [B.p[i]]; if (B.dia) B.dia[i] = lista(B.dia[i]) ? limpia(B.dia[i]) : [B.p[i]]
+  }
 }
 export const enEur = (S: Estado, i: number, p = S.bolsa.p[i]) => VALORES[i].m === 'USD' ? p / S.macro.eurusd : VALORES[i].m === 'CHF' ? p * 1.07 : p
 const D: Record<string, number> = { expansion: .088, desaceleracion: .0, recesion: -.12, recuperacion: .19 }, SG: Record<string, number> = { expansion: .1, desaceleracion: .14, recesion: .22, recuperacion: .15 }
