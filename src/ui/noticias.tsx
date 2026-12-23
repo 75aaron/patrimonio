@@ -4,13 +4,16 @@ import { SECTORES } from '../datos/negocios.ts'
 import { CRISIS } from '../motor/macro.ts'
 import { FUENTES } from '../datos/fuentes.ts'
 import { ETAPAS } from '../motor/valor.ts'
-import { J, abrePartida, borraPartida, pest, sal, guarda, tostada } from './juego.ts'
+import { VALORES, idx } from '../motor/bolsa.ts'
+import { J, abrePartida, borraPartida, pest, sal, guarda, tostada, va } from './juego.ts'
+import { Ahora, Historia } from './actualidad.tsx'
 import { B, Cab, Cifra, Confirma, Linea, Medidor, Tabs, Vacio, n0, n1 } from './piezas.tsx'
-const T: Record<string, string> = { economia: 'Economía', mercado: 'Mercado', tuyo: 'Lo tuyo', rival: 'Competencia', bien: 'Buena noticia', mal: 'Problema' }
+const T: Record<string, string> = { economia: 'Economía', mercado: 'Mercado', tuyo: 'Lo tuyo', rival: 'Competencia', bien: 'Buena noticia', mal: 'Problema', mundo: 'El mundo', empresa: 'Empresas' }
 const FASE = { expansion: 'La economía crece', desaceleracion: 'La economía se enfría', recesion: 'Hay recesión', recuperacion: 'La economía se recupera' }
 export function Noticias({ S }: { S: Estado }) {
-  const t = J.pestana.not ?? 'todo', M = S.macro, l = S.noticias.filter(n => t === 'todo' || (t === 'tuyo' ? ['tuyo', 'bien', 'mal', 'rival'].includes(n.k) : ['economia', 'mercado'].includes(n.k)))
-  return <><Cab ic="noticias" t="Noticias" x={FASE[M.fase] + '.'} /><Tabs l={[['todo', 'Todo'], ['tuyo', 'Lo tuyo'], ['mundo', 'El mundo'], ['eco', 'Economía']]} a={t} on={k => pest('not', k)} /><div class="cuerpo">{t === 'eco' ? <Economia S={S} /> : l.length ? <section><div class="lista">{l.slice(0, 70).map(n => <article class="fila arr"><span><b>{n.t}</b>{n.x && <span class="t2" style={{ display: 'block', fontSize: '14.5px' }}>{n.x}</span>}</span><span class={`der peq nw ${n.k === 'mal' ? 'nal' : n.k === 'bien' ? 'ok' : 't2'}`}>{T[n.k]}<span class="t2" style={{ display: 'block' }}>{fechaTxt(n.d, true)}</span></span></article>)}</div></section> : <Vacio>Todavía no hay noticias.</Vacio>}</div></>
+  const { id } = J.nav; if (id) return <Historia S={S} id={id} />
+  const t = J.pestana.not ?? 'ahora', M = S.macro, l = S.noticias.filter(n => t === 'todo' || (t === 'tuyo' ? ['tuyo', 'bien', 'mal', 'rival'].includes(n.k) : ['economia', 'mercado', 'mundo', 'empresa'].includes(n.k)))
+  return <><Cab ic="noticias" t="Noticias" x={FASE[M.fase] + '.'} /><Tabs l={[['ahora', 'En marcha'], ['todo', 'Todo'], ['tuyo', 'Lo tuyo'], ['mundo', 'El mundo'], ['eco', 'Economía']]} a={t} on={k => pest('not', k)} /><div class="cuerpo">{t === 'ahora' ? <Ahora S={S} /> : t === 'eco' ? <Economia S={S} /> : l.length ? <section><div class="lista">{l.slice(0, 90).map(n => <article class="fila arr"><span><b>{n.t}</b>{n.x && <span class="t2" style={{ display: 'block', fontSize: '14.5px' }}>{n.x}</span>}{(n.v || n.h && S.mundo.hechos.some(h => h.id === n.h)) && <span class="chips" style={{ marginTop: '7px' }}>{n.h && S.mundo.hechos.some(h => h.id === n.h) && <button onClick={() => va({ p: 'noticias', id: 'h:' + n.h })}>A quién afecta</button>}{n.v?.map(t => <button onClick={() => va({ p: 'inversiones', id: 'v:' + t })}>{VALORES[idx[t]].n}</button>)}</span>}</span><span class={`der peq nw ${n.k === 'mal' ? 'nal' : n.k === 'bien' ? 'ok' : 't2'}`}>{T[n.k]}<span class="t2" style={{ display: 'block' }}>{fechaTxt(n.d, true)}</span></span></article>)}</div></section> : <Vacio>Todavía no hay noticias.</Vacio>}</div></>
 }
 function Economia({ S }: { S: Estado }) { const M = S.macro, h = M.hist, et = (i: number) => fechaTxt(h[i].d, true) + ' ' + fechaTxt(h[i].d).slice(-4), G: [string, 'euribor' | 'ipc' | 'vivienda', (v: number) => string][] = [['Euríbor', 'euribor', v => n1(v) + ' %'], ['Inflación', 'ipc', v => n1(v) + ' %'], ['Precio de la vivienda (2027 = 100)', 'vivienda', v => n0(v)]]
   return <>{M.crisis.filter(c => c.activa).map(c => <div class="aviso m">{CRISIS[c.id].n} en curso.</div>)}<div class="cifras"><Cifra t="Crecimiento" v={n1(M.pib) + ' %'} /><Cifra t="Inflación" v={n1(M.ipc) + ' %'} /><Cifra t="Paro" v={n1(M.paro) + ' %'} /><Cifra t="Euríbor" v={n1(M.euribor, 2) + ' %'} /></div>

@@ -1,3 +1,4 @@
+import { Portada } from './actualidad.tsx'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
 import type { Empresa, Estado } from '../motor/tipos.ts'
 import { eur, fecha, fechaTxt, lim, viva } from '../motor/base.ts'
@@ -104,5 +105,5 @@ export function App() {
     {S && m && J.fase === 'juego' && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <div class="marco sombra" key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></div>}</div></>}
     {(J.fase === 'inicio' || J.fase === 'juego') && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
     {J.tostadas.length > 0 && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 30 }}><div class="tostadas" role="status">{J.tostadas.map(t => <div key={t.id} class="tostada ch"><span class={t.k === 'mal' ? 'nal' : ''}>{t.t}</span></div>)}</div></div>}
-    {S && J.fase === 'juego' && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : J.dec ? <Decide S={S} /> : null)}</>
+    {S && J.fase === 'juego' && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : S.mundo.portada ? <Portada S={S} /> : J.dec ? <Decide S={S} /> : null)}</>
 }

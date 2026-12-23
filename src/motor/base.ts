@@ -19,7 +19,7 @@ export const eur = (v: number, dec = 0) => { const a = Math.abs(v); const s = v 
   if (dec === 0 && a >= 1e6) return s + (a / 1e6).toLocaleString('es-ES', { maximumFractionDigits: a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2 }) + ' M€'
   return s + a.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' as any }) + ' €' }
 export const pct = (v: number, d = 1) => (v * 100).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') + ' %'
-export const nota = (S: Estado, k: Noticia['k'], t: string, x?: string) => { S.noticias.unshift({ d: S.dia, t, x, k }); if (S.noticias.length > 160) S.noticias.length = 160 }
+export const nota = (S: Estado, k: Noticia['k'], t: string, x?: string, o?: { h?: string; v?: string[] }) => { const n: Noticia = { d: S.dia, t, x, k }; if (o?.h) n.h = o.h; if (o?.v?.length) n.v = o.v; S.noticias.unshift(n); if (S.noticias.length > 260) S.noticias.length = 260 }
 export const empresaDe = (S: Estado, i: string) => S.empresas.find(e => e.id === i)
 export const viva = (e: Empresa) => e.estado === 'activa' || e.estado === 'tramite'
 export const activas = (S: Estado) => S.empresas.filter(e => e.estado === 'activa')

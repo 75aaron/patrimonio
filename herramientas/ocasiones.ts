@@ -1,0 +1,33 @@
+// Fuerza cada historia y cada decisión del mundo, y comprueba que nada se rompe.
+import { avanzar, nuevaPartida } from '../src/motor/motor.ts'
+import { EVENTOS, decide, lanza } from '../src/motor/eventos.ts'
+import { OCASIONES } from '../src/motor/ocasiones.ts'
+import { fundarCero } from '../src/motor/empresa.ts'
+import { AUGES, GUERRAS, MODAS, EFCRISIS, NOMBRE, REPRE, TEMAS } from '../src/datos/hechos.ts'
+import { CRISIS } from '../src/motor/macro.ts'
+import { VALORES, comprar, idx } from '../src/motor/bolsa.ts'
+import { PLANES } from '../src/datos/planes.ts'
+import { NEGOCIOS } from '../src/datos/negocios.ts'
+import { calendario, efectos, estallaCrisis } from '../src/motor/exterior.ts'
+import { afecta, golpeEn, tocados } from '../src/motor/indicadores.ts'
+import type { Hecho } from '../src/motor/tipos.ts'
+let mal = 0; const ok = (c: any, t: string) => { if (!c) { mal++; console.log('MAL ', t) } }
+const malos = (o: any, r = '', v = new Set()): string[] => { if (typeof o === 'number') return Number.isFinite(o) ? [] : [r]; if (!o || typeof o !== 'object' || v.has(o)) return []; v.add(o); return Object.entries(o).flatMap(([k, x]) => malos(x, r + '.' + k, v)) }
+// el catálogo no nombra nada que no exista
+const ideas = new Set(Object.values(PLANES as any).flatMap((p: any) => p.ideas.map((i: any) => i.id))), negs = new Set(NEGOCIOS.map(n => n.id)), clave = (k: string, d: string) => { const [c, x] = k.split(':'); ok(k === 'prima' || c === 'v' && idx[x] !== undefined || c === 't' && TEMAS[x] || c === 's' && VALORES.some(v => v.s === x) || c === 'z' && ['*', 'ES', 'EU', 'US', 'G'].includes(x) || ['m:brent', 'm:oro', 'm:btc'].includes(k), `${d}: clave ${k}`); if (c !== 'v' && k !== 'prima' && k !== 'z:G') { ok(NOMBRE[k], `${d}: sin nombre ${k}`); ok(idx[REPRE[k]] !== undefined, `${d}: sin representante ${k}`) } }
+for (const t in TEMAS) for (const v in TEMAS[t].v) ok(idx[v] !== undefined, `tema ${t}: ${v}`)
+for (const [d, x] of [...Object.entries({ ...AUGES, ...MODAS })] as any) { for (const n in x.negs ?? {}) ok(negs.has(n), `${d}: negocio ${n}`); for (const i of x.ideas ?? []) ok(ideas.has(i), `${d}: idea ${i}`); for (const g of [...(x.golpes ?? []), ...(x.gana ?? []), ...(x.pierde ?? [])]) clave(g[0], d); if (x.tema) ok(TEMAS[x.tema], `${d}: tema`) }
+for (const d in GUERRAS) for (const g of GUERRAS[d].golpes) clave(g[0], d); for (const c in CRISIS) { ok(EFCRISIS[c], `crisis ${c} sin efecto`); for (const g of EFCRISIS[c] ?? []) clave(g[0], c) }
+const vistos: Record<string, number> = {}
+const prepara = (sem: number, neg: string) => { const S = nuevaPartida({ nombre: 'P', origen: 'analista', semilla: sem }); S.j.efectivo = 60000; const e = fundarCero(S, neg, 'Prueba'); if (typeof e === 'string') throw e; e.caja = 90000; for (let d = 0; d < 75; d++) { avanzar(S); S.decisiones = []; S.aviso = [] } e.caja = 90000; S.mundo.hechos = []; for (let k = 0; k < 6; k++) e.meses.push({ ...(e.meses[0] ?? { d: 0, neto: 0 }), ventas: 6000 } as any); return { S, e } }
+let s = 40; const D = (S: any) => { for (const d of [...S.decisiones]) { const v = EVENTOS[d.ev]; if (OCASIONES[d.ev]) vistos[d.ev] = (vistos[d.ev] ?? 0) + 1; ok(v.tit(S, d.dat) && v.txt(S, d.dat), d.ev); ok(!/undefined|NaN/.test(v.tit(S, d.dat) + v.txt(S, d.dat) + v.op.map(o => o.t + (o.d?.(S, d.dat) ?? '')).join()), `${d.ev}: texto con huecos: ${v.tit(S, d.dat)} ${v.txt(S, d.dat)}`); const l = v.op.map((o, i) => i).filter(i => !v.op[i].no?.(S, d.dat)); const r = decide(S, d, l[(s++) % l.length]); ok(typeof r === 'string' && !/undefined|NaN/.test(r), `${d.ev}: ${r}`) } }
+const historia = (k: 'guerra' | 'auge' | 'moda', d: string, f: string, neg: string) => { const { S } = prepara(s++, neg), h: Hecho = { id: 'x1', k, d, f, dia: S.dia, df: S.dia, fin: S.dia + 40, nov: S.dia + 10, z: 1, c: [] }; S.mundo.hechos.push(h); for (let i = 0; i < 340; i++) { avanzar(S); D(S); if (i === 20) { ok(efectos(h).length || k === 'moda', `${d}: efectos`); calendario(S) } S.mundo.portada = undefined } const b = malos(S); ok(!b.length, `${d}: ${b.slice(0, 3)}`) }
+const parte = +(process.argv[2] ?? 0), trozo = <T,>(l: T[]) => l.filter((_, i) => i % 3 === parte)
+for (const d of trozo(Object.keys(GUERRAS))) { historia('guerra', d, 'tension', 'moda'); historia('guerra', d, 'guerra', 'consultora') }
+for (const d of trozo(Object.keys(AUGES))) historia('auge', d, 'avance', Object.keys(AUGES[d].negs ?? { app: 1 }).find(n => ['app', 'ia', 'consultora', 'nutricion', 'agencia', 'saaspyme'].includes(n)) ?? 'app')
+for (const d of trozo(Object.keys(MODAS))) { const n = Object.keys(MODAS[d].negs).find(n => NEGOCIOS.find(x => x.id === n)!.cero); if (n) historia('moda', d, 'asoma', n) }
+for (const c of trozo(Object.keys(CRISIS))) { const { S, e } = prepara(s++, c === 'ciber' ? 'app' : 'dropship'); comprar(S, 'personal', 'IWDA', 9000); if (e.modelo === 'producto') e.op.coste = 8; S.macro.crisis.push({ id: c, aviso: 0, dura: 8, fuerza: 1, activa: true, pistas: 9 }); estallaCrisis(S, c, 1); ok(S.mundo.portada, `portada ${c}`); for (let i = 0; i < 260; i++) { avanzar(S); if (i === 40) S.mundo.vix = 35; if (e.modelo === 'producto' && !e.op.pedidos.length) e.op.pedidos.push({ u: 50, v: S.dia + 30, c: 8, q: 60 }); D(S); S.mundo.portada = undefined } const b = malos(S); ok(!b.length, `${c}: ${b.slice(0, 3)}`); ok(afecta(S, idx.IWDA), 'afecta') }
+if (!parte) { // cada decisión, una a una y con todas sus opciones
+  for (const k in OCASIONES) for (let o = 0; o < OCASIONES[k].op.length; o++) { const { S, e } = prepara(200 + o, 'consultora'); comprar(S, 'personal', 'NVDA', 5000); e.forma = 'sl'; e.op.pedidos = [{ u: 5, v: S.dia + 9, c: 3, q: 60 }]; e.op.coste = 5; e.op.precio = 20; S.mundo.hechos.push({ id: 'x', k: 'auge', d: 'ia', f: 'auge', dia: 0, df: 0, fin: S.dia + 99, nov: S.dia + 50, z: 1, c: [] }); const r = S.mercados.consultora.rivales[0]; lanza(S, k, { e: e.id, h: 'x', d: 'ia', n: 'Marta', enc: true, v: 1000, f: 90000, q: k === 'encargoPublico' ? 'algo' : .15, fondo: 'Fondo', u: 5, riv: r.n, t: 'NVDA' }); const d = S.decisiones.find(d => d.ev === k)!, no = OCASIONES[k].op[o].no?.(S, d.dat); if (no) console.log('  ', k, o, 'no se puede:', no); const t = decide(S, d, o); ok(t && !/undefined|NaN/.test(t), `${k}/${o}: ${t}`); for (let i = 0; i < 40; i++) avanzar(S); const b = malos(S); ok(!b.length, `${k}/${o}: ${b.slice(0, 3)}`) }
+  const g = tocados(GUERRAS.golfo.golpes); console.log('  guerra en el Golfo, suben:', g.sube.map(x => VALORES[x.i].n).join(', '), '· bajan:', g.baja.map(x => VALORES[x.i].n).join(', ')); ok(golpeEn(idx.BRENT, GUERRAS.golfo.golpes) > .3, 'el Brent sube en una guerra en el Golfo') }
+console.log('decisiones vistas', vistos, mal ? mal + ' fallos' : 'todo bien'); process.exit(mal ? 1 : 0)

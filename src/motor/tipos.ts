@@ -19,6 +19,8 @@ export interface Empresa {
   cero?: boolean; alta?: boolean; altaDia?: number; bolsillo?: boolean
   /** Qué hace y para quién · reparto de anuncios · euros al mes por área · lo que ya se nota (0 a 1) · proyectos en marcha y terminados */
   plan?: Plan0; mix?: Record<string, number>; areas?: Partial<Record<Area, number>>; niv?: Record<Area, number>; proys?: { id: string; fin: number }[]; hechos?: string[]
+  /** Historia del mundo a la que se ha sumado, con cuánto empuje, y lo que gastó en ello */
+  ola?: { h: string; f: number; e: number }
 }
 export interface Plan0 { idea: string; texto?: string; pub: string; pos: string; cobro?: string }
 export interface Prestamo { id: string; a: Cuenta; n: string; pend: number; ini: number; tin: number; cuota: number; meses: number; aval: boolean; inm?: string; impagos: number }
@@ -28,12 +30,21 @@ export interface Inmueble {
   obra?: { fin: number; nivel: 'lavado' | 'integral' | 'lujo'; coste: number }; impago?: number
 }
 export interface Promocion { id: string; de: Cuenta; dir: string; distrito: string; viv: number; m2: number; suelo: number; fase: 'licencia' | 'preventa' | 'obra' | 'entrega'; hasta: number; pre: number; vendidas: number; cobrado: number; credito: number; gastado: number; precioM2: number; costeM2: number; inicio: number }
-export interface Startup { id: string; n: string; que: string; pct: number; puesto: number; val: number; dia: number; salud: number; caja: number; estado: 'viva' | 'muerta' | 'vendida'; ult: string }
+/** `h`: tecnología de moda en la que trabaja */
+export interface Startup { h?: string; id: string; n: string; que: string; pct: number; puesto: number; val: number; dia: number; salud: number; caja: number; estado: 'viva' | 'muerta' | 'vendida'; ult: string }
 export interface Rival { n: string; real: boolean; peso: number; precio: number; calidad: number; salud: number; genio: number; activo: boolean }
 export interface Mercado { rivales: Rival[]; tend: number; tendMeses: number; tendN: string; ads: number }
 export interface Oportunidad { id: string; tipo: 'piso' | 'solar' | 'startup' | 'empresa' | 'encargo' | 'subasta' | 'lote' | 'contacto'; t: string; txt: string; vence: number; dat: any; distrito?: string }
 export interface Decision { id: string; ev: string; dia: number; vence: number; dat: any }
-export interface Noticia { d: number; t: string; x?: string; k: 'economia' | 'mercado' | 'tuyo' | 'rival' | 'bien' | 'mal' }
+/** `h`: historia de la que habla · `v`: valores que toca */
+export interface Noticia { d: number; t: string; x?: string; k: 'economia' | 'mercado' | 'tuyo' | 'rival' | 'bien' | 'mal' | 'mundo' | 'empresa'; h?: string; v?: string[] }
+/** Una historia del mundo: guerra, tecnología nueva o moda. `f`: fase · `df`: cuándo empezó la fase · `fin`: cuándo acaba · `nov`: próxima novedad · `z`: fuerza · `c`: cronología. */
+export interface Hecho { id: string; k: 'guerra' | 'auge' | 'moda'; d: string; f: string; dia: number; df: number; fin: number; nov: number; z: number; c: [number, string][]; ref?: number }
+export interface Golpeando { k: string; a: number; p: number; t: number }
+export interface Portada { t: string; x: string; h?: string; c?: string; sube: string[]; baja: string[]; mal: boolean }
+export interface Rumor { t: string; d: number; fin: number }
+/** El mundo de fuera: historias en marcha, golpes que aún se notan y lo que mira todo inversor. */
+export interface Exterior { hechos: Hecho[]; antes: { k: string; d: string; t: string; dia: number; fin: number }[]; golpes: Golpeando[]; bce: number; vix: number; pmi: number; prima: number; ciclo: number; ipc?: number; rumores: Rumor[]; hist: [d: number, vix: number, miedo: number, bono: number, pmi: number, bce: number][]; portada?: Portada }
 export interface Posicion { n: number; coste: number }
 /** Compra, venta o dividendo, tal como lo guarda la app de bolsa. */
 export interface Operacion { d: number; t: string; k: 'c' | 'v' | 'd'; n: number; p: number; e: number; g?: number; com?: number }
@@ -46,7 +57,11 @@ export interface Macro {
   fase: Fase; mesesFase: number; pib: number; ipc: number; euribor: number; paro: number; confianza: number; credito: number; vivienda: number; alquiler: number; precios: number; sueldos: number; ads: number; vc: number; eurusd: number; obra: number; liquidez: number
   demanda: Record<Sector, number>; crisis: { id: string; aviso: number; dura: number; fuerza: number; activa: boolean; pistas: number }[]; hist: { d: number; pib: number; ipc: number; euribor: number; paro: number; vivienda: number }[]
 }
-export interface Bolsa { z: Record<string, number>; s: Record<string, number>; sig: number; x: number[]; q: number[]; p: number[]; ayer: number[]; hist: number[][]; ruido: number[]; dia?: number[][] }
+export interface Bolsa { z: Record<string, number>; s: Record<string, number>; sig: number; x: number[]; q: number[]; p: number[]; ayer: number[]; hist: number[][]; ruido: number[]; dia?: number[][]
+  /** Temas (defensa, chips…) · petróleo, en logaritmo sobre el precio de salida · beneficio ya publicado de cada empresa y sus últimos cinco trimestres */
+  t: Record<string, number>; br: number; rep: number[]; trim: number[][]
+  /** PER medio de los últimos dos años de cada empresa, en logaritmo sobre el de salida */
+  med: number[] }
 export interface Jugador {
   n: string; origen: string; efectivo: number; empleo: null | { n: string; bruto: number; horas: number; desde: number }
   hab: { ventas: number; tecnica: number; obra: number; finanzas: number; gestion: number }
@@ -59,6 +74,6 @@ export interface Jugador {
 export interface Estado {
   v: number; semilla: number; rng: number; dia: number; cont: number; j: Jugador; macro: Macro; bolsa: Bolsa
   empresas: Empresa[]; mercados: Record<string, Mercado>; prestamos: Prestamo[]; inmuebles: Inmueble[]; promos: Promocion[]; startups: Startup[]
-  carteras: Record<Cuenta, Record<string, Posicion>>; inv: Record<Cuenta, Inversion>; sigue: string[]; ordenes: Orden[]; planes: Plan[]; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]
+  carteras: Record<Cuenta, Record<string, Posicion>>; inv: Record<Cuenta, Inversion>; sigue: string[]; ordenes: Orden[]; planes: Plan[]; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]; mundo: Exterior
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number }[]
 }

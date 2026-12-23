@@ -1,3 +1,4 @@
+import { empujeDe } from './exterior.ts'
 import { caraNombre } from '../datos/caras.ts'
 import type { Empleado, Empresa, Estado, Plan0 } from './tipos.ts'
 import { activas, elige, entre, entero, eur, id, lim, normal, nota, poisson, prob, suma, viva, fecha } from './base.ts'
@@ -88,7 +89,7 @@ export function compite(S: Estado, e: Empresa, precioRel: number, calidad: numbe
   for (const q of m.rivales) if (q.activo) { const k = q.peso * (.5 + q.salud / 100); w += k; u += k * (.022 * q.calidad - 1.75 * Math.min(q.precio, 1.5) + .0045 * q.peso) }
   const mia = .022 * calidad - 1.75 * precioRel + .011 * e.marca + .003 * (e.satis - 60) + (1 - mods(e).riv) * .85; return 2 / (1 + Math.exp((w ? u / w : -1) - mia))
 }
-const tend = (S: Estado, e: Empresa) => S.mercados[e.neg]?.tend ?? 1
+const tend = (S: Estado, e: Empresa) => (S.mercados[e.neg]?.tend ?? 1) * empujeDe(S, e)
 const sector = (S: Estado, e: Empresa) => S.macro.demanda[negocio(e.neg).sector]
 const sube = (S: Estado, k: 'ventas' | 'tecnica' | 'obra' | 'finanzas' | 'gestion', h: number) => { S.j.hab[k] = lim(S.j.hab[k] + h * .0042 * (1 - S.j.hab[k] / 100), 0, 100) }
 const publicidad = (S: Estado, e: Empresa) => { const pide = e.op.ads ?? 0; if (!pide) return 0; const v = Math.min(pide, (Math.max(0, e.caja) + (e.bolsillo ? Math.max(0, S.j.efectivo - 150) : 0)) / 1.21); gasta(S, e, v, 'marketing'); return v }

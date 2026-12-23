@@ -46,7 +46,7 @@ export const pest = (k: string, v: string) => { J.pestana[k] = v; pinta() }
 export const velocidad = (v: number) => { if (v) J.ant = v; J.vel = v; if (!v) guardaPronto(); pinta() }
 /* ---------- reloj ---------- */
 const MS = [0, 1900, 650, 170]
-export const parado = () => !!(J.dec || J.res || J.subida !== null)
+export const parado = () => !!(J.dec || J.res || J.subida !== null || J.S?.mundo.portada)
 function dia() {
   const S = J.S!; try { avanzar(S) } catch (e) { console.error(e); J.vel = 0; tostada('Algo ha fallado al avanzar el día. La partida guardada sigue a salvo.', 'mal'); return }
   for (const a of S.aviso) if (a.t === 'etapa') J.subida = S.etapa; else tostada(a.t); S.aviso = []
