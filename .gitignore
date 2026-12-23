@@ -1,0 +1,5 @@
+node_modules/
+dist/
+Patrimonio.app/
+.DS_Store
+*.log

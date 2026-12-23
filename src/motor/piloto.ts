@@ -1,0 +1,39 @@
+import type { Empresa, Estado } from './tipos.ts'
+import { empresaDe, entre, lim, prob, suma } from './base.ts'
+import { apretado, candidatos, necesaria, horas, contratar, costeMensual, costeUnidad, despedir, equipo, pedirStock, PROV } from './empresa.ts'
+import { negocio } from '../datos/negocios.ts'
+import { anunciar, costeObra, reformar } from './inmo.ts'
+import { rentaPiso, valorPiso } from './valor.ts'
+import { comprar, valorCartera, vender } from './bolsa.ts'
+import { valorFondo } from './fondo.ts'
+import { MUEBLES } from '../datos/marcas.ts'
+/** Lo que hace una directora o un director cuando le delegas la empresa. c = competencia (0,4 a 1,6). */
+export function pilota(S: Estado, e: Empresa, c: number) {
+  const o = e.op, n = negocio(e.neg), x = n?.x, u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto) / u.length : 0, fijo = costeMensual(e) + 400, meses = e.caja / Math.max(300, fijo)
+  const mejorDe = (puesto: string) => { const l = candidatos(S, e, puesto); return l.sort((a, b) => b.cv * 40000 - b.sueldo * (1.3 - c * .3) - (a.cv * 40000 - a.sueldo * (1.3 - c * .3)))[0] }
+  if (e.plantilla.length + 1 > 1 && apretado(e) < 1) { const sig = e.local === 'casa' ? 'coworking' : e.local === 'coworking' ? 'estudio' : e.local === 'estudio' ? 'planta' : 'sede'; if (meses > 2) e.local = sig }
+  if (e.modelo === 'producto') {
+    const dd = Math.max(o.ped30 * x.uds / 30, .25), lead = PROV[o.prov].dias, cam = suma(o.pedidos, (p: any) => p.u); const rot = (o.stock + cam) / dd
+    const margen = o.precio / (1 + x.iva) * x.uds - (o.coste || x.coste.portugal) * x.uds - x.envio, cac = x.cpc * S.macro.ads / Math.max(.004, x.cvr * .85), sano = margen * (1 + x.repite * 7 * c) / cac
+    o.ads = o.stock < 5 ? 0 : Math.round(lim(Math.max(6, dd / x.uds * margen * .42) * lim(sano, .3, 1.5) * entre(S, .85, 1.15), 0, Math.max(0, e.caja) / 85))
+    if (rot < lead + 26 / c) { const prov = c > .9 && dd * 75 > 500 && x.coste.china < x.coste.portugal * .8 && x.devol < .1 ? 'china' : dd * 60 >= 150 ? 'portugal' : 'local'; let q = Math.round(Math.max(PROV[prov].min, dd * lim(entre(S, 60, 95) / Math.sqrt(c), 45, 120))); const cu = costeUnidad(S, e, prov, q) * 1.21; if (q * cu > e.caja * .75) q = Math.floor(e.caja * .75 / cu); if (q >= PROV[prov].min) pedirStock(S, e, prov, q); else if (e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21) >= 50) pedirStock(S, e, 'local', Math.min(q > 50 ? q : 60, Math.floor(e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21)))) }
+    o.precio = Math.round(x.pvp * S.macro.precios * (c > .8 ? 1 + Math.min(.12, e.marca / 700) : entre(S, .88, 1.08)) * 2) / 2
+    if (o.ped30 > 240 && !o.tresPL && !e.plantilla.some(p => p.puesto === 'almacen')) o.tresPL = true
+    if (o.web < 62 && e.caja > 9000) { e.caja -= 1500; e.mes.otros += 1240; e.ivaSop += 260; o.web += 14 }
+    const nec = necesaria(S, e) - horas(S, e) / 38 - e.plantilla.length; if (nec > .5 / c && meses > 2.5) contratar(S, e, mejorDe(e.plantilla.length % 2 ? 'soporte' : 'marketing')); else if (nec < -1.6 && ben < 0 && e.plantilla.length) despedir(S, e, [...e.plantilla].sort((a, b) => a.prod - b.prod)[0].id)
+  } else if (e.modelo === 'saas') {
+    const mrr = o.clientes * o.precio, dev = e.plantilla.filter(p => p.puesto === 'programador').length, arpu = o.precio * x.margen, ltv = arpu / x.churn, cac = x.cpl * S.macro.ads / (x.conv * .85)
+    o.ads = o.fase === 'lanzado' ? Math.round(lim(Math.max(8, mrr * .22 / 30) * lim(ltv / cac / 2.2, .2, 1.8) * (e.ultRonda ? 1.7 : 1), 0, Math.max(0, e.caja) / 170)) : 0; o.foco = o.calidad < 62 ? 'producto' : 'ventas'
+    if (meses > 11 && dev < 1 + mrr / 9000 + (e.ultRonda ? 2 : 0) && e.caja > 42000) contratar(S, e, mejorDe('programador'))
+    if (x.ventas && mrr > 6000 && meses > 9 && e.plantilla.filter(p => p.puesto === 'comercial').length < mrr / 11000) contratar(S, e, mejorDe('comercial'))
+    if (necesaria(S, e) > e.plantilla.length + 1.6 && meses > 6) contratar(S, e, mejorDe('soporte')); if (meses < 5 && ben < -2000 && e.plantilla.length) despedir(S, e, [...e.plantilla].sort((a, b) => a.prod - b.prod)[0].id)
+    if (o.fase === 'lanzado' && !o.ronda && (meses < 9 || ben < 0) && o.rondas < 4 && prob(S, .16 * c)) o.ronda = { meses: 4 }
+  } else if (e.modelo === 'servicios') {
+    const pend = suma(o.proy, (p: any) => p.hrs - p.hec), nof = e.plantilla.filter(p => p.puesto === x.puesto).length, sem = pend / Math.max(18, 20 + nof * x.util); o.tarifa = +lim(.9 + o.fama / 190 + (sem > 7 ? .1 : sem < 2 ? -.09 : 0) * c, .75, 1.6).toFixed(2); o.max = c > .8 ? 9 : 14
+    if (sem > 6 && meses > 4 && ben > 500 && u.length > 2 && ben > (e.plantilla.length ? 1200 : 700)) contratar(S, e, mejorDe(x.puesto)); else if (sem < 1.6 && nof > 0 && ben < -1500 && u.length > 2) despedir(S, e, e.plantilla.filter(p => p.puesto === x.puesto).sort((a, b) => a.prod - b.prod)[0].id)
+    o.ads = sem < 4 ? Math.round(lim(e.caja / 900, 0, 60)) : 0; if (nof > 6 && ben > 7000 && !e.plantilla.some(p => p.puesto === 'comercial')) contratar(S, e, mejorDe('comercial'))
+  } else if (e.modelo === 'inmo') for (const i of S.inmuebles.filter(i => i.de === e.id)) { if (i.uso !== 'vacio') continue; if (i.estado < .55 && e.caja > costeObra(S, i, 'integral') * .7) reformar(S, i, 'integral'); else if (!i.anuncio) { if (e.neg === 'flip') anunciar(S, i, 'venta', Math.round(valorPiso(S, i) * 1.03 / 1000) * 1000); else anunciar(S, i, 'alquiler', Math.round(rentaPiso(S, i))) } }
+  else if (e.modelo === 'fondo') { const lib = o.caja - valorFondo(S, e) * .04; if (lib > 2000) comprar(S, e.id, 'IWDA', lib) }
+}
+/** Pone la mejor versión que cabe en el presupuesto de cada hueco de la oficina. */
+export function amuebla(S: Estado, e: Empresa, presupuesto: number) { for (const h of ['silla', 'mesa', 'luz', 'pared', 'cafe', 'planta'] as const) { const m = MUEBLES.filter(m => m.hueco === h && m.e <= presupuesto / 5).pop(); if (m && e.caja > m.e * 1.21 && m.img > (MUEBLES.find(q => q.id === e.decor[h])?.img ?? 0)) { e.caja -= m.e * 1.21; e.mes.otros += m.e; e.ivaSop += m.e * .21; e.decor[h] = m.id } } }
