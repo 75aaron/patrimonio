@@ -37,6 +37,10 @@ final class Partidas: NSObject, WKScriptMessageHandlerWithReply {
     case "escribe":
       guard let v = b["v"] as? String else { r(nil, "Falta el contenido"); return }
       do { if fm.fileExists(atPath: f.path) { try? fm.removeItem(at: copia); try? fm.copyItem(at: f, to: copia) }; try v.write(to: f, atomically: true, encoding: .utf8); r(true, nil) } catch { r(nil, error.localizedDescription) }
+    case "saca":
+      guard let v = b["v"] as? String, let n = b["n"] as? String, let w = m.webView?.window else { r(nil, "Falta el contenido"); return }
+      let p = NSSavePanel(); p.nameFieldStringValue = String(n.replacingOccurrences(of: "/", with: "-").prefix(90)); p.allowedContentTypes = [.json]; p.directoryURL = fm.urls(for: .desktopDirectory, in: .userDomainMask).first
+      p.beginSheetModal(for: w) { x in guard x == .OK, let u = p.url else { r(false, nil); return }; do { try v.write(to: u, atomically: true, encoding: .utf8); r(true, nil) } catch { r(nil, error.localizedDescription) } }
     case "borra": try? fm.removeItem(at: f); try? fm.removeItem(at: copia); r(true, nil)
     default: r(nil, "Petición no válida")
     }
@@ -69,6 +73,9 @@ final class Partidas: NSObject, WKScriptMessageHandlerWithReply {
     if a.navigationType == .linkActivated, u.scheme == "https" { NSWorkspace.shared.open(u) }; d(.cancel)
   }
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { if let u = a.request.url, u.scheme == "https" { NSWorkspace.shared.open(u) }; return nil }
+  func webView(_ w: WKWebView, runOpenPanelWith q: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler h: @escaping @MainActor @Sendable ([URL]?) -> Void) {
+    let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false; p.beginSheetModal(for: ventana) { x in h(x == .OK ? p.urls : nil) }
+  }
   #if PRUEBA
   /// Solo en la compilación de prueba: ejecuta pasos escritos en un archivo y guarda capturas.
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {

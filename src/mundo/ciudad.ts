@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { U } from './ambiente.ts'
+import { RUTA } from '../ruta.ts'
 const R = 6600, NG = 257
 let alt: Float32Array
 /** Altura del terreno en metros. x hacia el este, y hacia el norte. */
@@ -45,10 +46,19 @@ diffuseColor.rgb=tono(c,uSat*.96,uCalor);`)
   }
   return m
 }
-export async function cargaCiudad(esc: T.Scene, av: (k: number, t: string) => void) {
-  const f = (n: string) => fetch('ciudad/' + n), im = (n: string, srgb: boolean) => new T.TextureLoader().loadAsync('ciudad/' + n).then(t => { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t })
-  av(.04, 'Levantando el relieve')
-  const [rel, sue, mar, arb, via, edi] = await Promise.all([f('relieve.bin').then(r => r.arrayBuffer()), im('suelo.jpg', true), im('mar.png', false), f('arboles.bin').then(r => r.arrayBuffer()), f('vias.bin').then(r => r.arrayBuffer()), f('edificios.bin').then(r => r.arrayBuffer())])
+/** Lo que pesan los archivos de la ciudad, para enseñar cuánto falta mientras bajan por internet. */
+const PESO = 6.75e6
+export async function cargaCiudad(esc: T.Scene, av: (k: number, t: string) => void, ligero = false) {
+  let baj = 0, ult = 0; const t0 = performance.now()
+  const f = async (n: string) => {
+    const r = await fetch(RUTA + 'ciudad/' + n); if (!r.ok) throw new Error(n); if (!r.body) return r.blob(); const l = r.body.getReader(), p: BlobPart[] = []
+    for (; ;) { const { done, value } = await l.read(); if (done) break; p.push(value); baj += value.length; const t = performance.now(); if (t - ult > 90) { ult = t; av(.03 + .47 * Math.min(1, baj / PESO), t - t0 > 700 ? 'Descargando la ciudad' : 'Levantando el relieve') } } return new Blob(p)
+  }, b = async (n: string) => (await f(n)).arrayBuffer()
+  const im = async (n: string, srgb: boolean) => { const u = URL.createObjectURL(await f(n)); try { const t = await new T.TextureLoader().loadAsync(u); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = ligero ? 4 : 8; return t } finally { URL.revokeObjectURL(u) } }
+  /** En el móvil, lo que ya está en la gráfica no se guarda también en memoria. */
+  const suelta = (g: T.BufferGeometry) => { if (ligero) for (const a of [...Object.values(g.attributes), g.index!] as T.BufferAttribute[]) a.onUpload(function (this: any) { this.array = null }) }
+  av(.03, 'Levantando el relieve')
+  const [rel, sue, mar, arb, via, edi] = await Promise.all([b('relieve.bin'), im('suelo.jpg', true), im('mar.png', false), b('arboles.bin'), b('vias.bin'), b('edificios.bin')])
   const ri = new Int16Array(rel); alt = new Float32Array(NG * NG); for (let i = 0; i < alt.length; i++) alt[i] = Math.max(-.6, ri[i] / 10)
   // terreno
   const g = new T.PlaneGeometry(2 * R, 2 * R, NG - 1, NG - 1); g.rotateX(-Math.PI / 2); const gp = g.attributes.position as T.BufferAttribute; for (let i = 0; i < alt.length; i++) gp.setY(i, alt[i]); g.computeVertexNormals()
@@ -83,8 +93,8 @@ diffuseColor.rgb=tono(base,uSat,uCalor);`)
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos.slice(0, v * 4), 4)); G.setAttribute('dat', new T.BufferAttribute(dat.slice(0, v * 4), 4, true)); G.setAttribute('cen', new T.BufferAttribute(cen.slice(0, v * 2), 2)); G.setIndex(new T.BufferAttribute(v < 65535 ? new Uint16Array(ix.subarray(0, k)) : ix.slice(0, k), 1))
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y1 = 0; for (let i = 0; i < v; i++) { const x = pos[i * 4], y = pos[i * 4 + 1], z = pos[i * 4 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y > y1) y1 = y }
     G.boundingBox = new T.Box3(new T.Vector3(x0, 0, z0), new T.Vector3(x1, y1, z1)); G.boundingSphere = G.boundingBox.getBoundingSphere(new T.Sphere())
-    const M = new T.Mesh(G, mat); M.scale.setScalar(.25); M.castShadow = M.receiveShadow = true; M.matrixAutoUpdate = false; M.updateMatrix(); esc.add(M); celdas.push(M)
-    if (c % 6 === 0) { av(.2 + .7 * c / nc, 'Levantando 88.854 edificios'); await new Promise(r => setTimeout(r)) }
+    suelta(G); const M = new T.Mesh(G, mat); M.scale.setScalar(.25); M.castShadow = M.receiveShadow = true; M.matrixAutoUpdate = false; M.updateMatrix(); esc.add(M); celdas.push(M)
+    if (c % 6 === 0) { av(.5 + .45 * c / nc, 'Levantando 88.854 edificios'); await new Promise(r => setTimeout(r)) }
   }
   // árboles, por zonas para no dibujar los que no se ven
   const at = new Int16Array(arb), zonas = new Map<number, number[]>(); for (let i = 0; i < at.length; i += 2) { const k = Math.floor((at[i] / 4 + R) / 1650) * 10 + Math.floor((at[i + 1] / 4 + R) / 1650); (zonas.get(k) ?? zonas.set(k, []).get(k)!).push(i) }

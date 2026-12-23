@@ -1,4 +1,5 @@
 // Oficinas, casas y retrato de cuerpo entero: muebles y materiales fotografiados, personas escaneadas y luz que entra por la ventana.
+import { RUTA } from '../ruta.ts'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
@@ -36,11 +37,11 @@ const FONDO: Record<string, () => T.Material> = { ladrillo: () => superficie('re
 export class Interior {
   r: T.WebGLRenderer; esc = new T.Scene(); cam = new T.PerspectiveCamera(28, 1, .3, 90); az = .7; pol = 1.1; d = 11; dM = 11; azM = .7; polM = 1.1; foco = V(0, 1, 0); focoM = V(0, 1, 0); t = 0; raiz = new T.Group(); clave = ''; W = 1; H = 1
   sol = new T.DirectionalLight('#fff', 3); hemi = new T.HemisphereLight('#fff', '#888', .5); tipo = ''; rango = [4, 20]; eta = 0; fondo = new T.Color(); gente: T.Group[] = []; sucio = 90
-  private ac = new Acabado(); private amb: Record<string, T.Texture> = {}; private lamp: { l: T.PointLight; i: number }[] = []
-  constructor(r: T.WebGLRenderer) {
-    this.r = r; const p = new T.PMREMGenerator(r); this.esc.environment = this.amb.base = p.fromScene(new RoomEnvironment(), .04).texture
-    const h = new HDRLoader(); for (const k of ['interior', 'estudio']) h.load(`/luz/${k}.hdr`, x => { this.amb[k] = p.fromEquirectangular(x).texture; x.dispose(); this.sucio = 90 })
-    const s = this.sol; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -.0005; s.shadow.normalBias = .02; s.shadow.radius = 4; this.esc.add(s, s.target, this.hemi, this.raiz)
+  private ac: Acabado; private amb: Record<string, T.Texture> = {}; private lamp: { l: T.PointLight; i: number }[] = []
+  constructor(r: T.WebGLRenderer, ligero = false) {
+    this.r = r; this.ac = new Acabado(ligero ? 2 : 4); const p = new T.PMREMGenerator(r); this.esc.environment = this.amb.base = p.fromScene(new RoomEnvironment(), .04).texture
+    const h = new HDRLoader(); for (const k of ['interior', 'estudio']) h.load(`${RUTA}luz/${k}.hdr`, x => { this.amb[k] = p.fromEquirectangular(x).texture; x.dispose(); this.sucio = 90 })
+    const s = this.sol; s.castShadow = true; s.shadow.mapSize.set(ligero ? 1024 : 2048, ligero ? 1024 : 2048); s.shadow.bias = -.0005; s.shadow.normalBias = .02; s.shadow.radius = 4; this.esc.add(s, s.target, this.hemi, this.raiz)
   }
   talla(w: number, h: number) { this.W = w; this.H = h; this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
   gira(x: number, y: number) { const p = this.tipo.startsWith('persona'); this.azM = p ? this.azM - x * .008 : lim(this.azM - x * .005, .06, 1.48); this.polM = lim(this.polM - y * .004, p ? 1.1 : .62, 1.5) }
@@ -117,9 +118,9 @@ export class Interior {
   private sitio(e: EscenaInterior) {
     const q = SITIOS_3D[e.sitio ?? ''] ?? SITIOS_3D.cafeteria; this.sala(q.sala, e.vista); q.pon({ g: this.raiz, W: q.sala.w, D: q.sala.d, H: q.sala.h, luz: (p, c, i, r) => this.luces(p, c, i, r), gente: (v, gs, x, z, ry = 0, y = 0) => this.entra(figura(v.cara, cuerpoDe(v), { gesto: gs }, v.ropa), x, y, z, ry), tu: (gs: Gesto, x, z, ry = 0, y = 0) => this.entra(persona(e.aspecto, e.ropa, { gesto: gs }), x, y, z, ry), otros: e.gente ?? [] }); this.encuadra(q.sala.w, q.sala.d, q.sala.h, q.k ?? .84)
   }
-  pinta(dt: number, margen: number, a: Ambiente, menu = 0) {
+  pinta(dt: number, margen: number, a: Ambiente, menu = 0, alza = 0, libre = this.H) {
     this.t += dt; const f = 1 - Math.exp(-dt * 6); this.az += (this.azM - this.az) * f; this.pol += (this.polM - this.pol) * f; this.d += (this.dM - this.d) * f; this.foco.lerp(this.focoM, f); this.gente.forEach((p, i) => animaPersona(p, this.t, i * 1.7))
-    const per = this.tipo.startsWith('persona'), s = Math.sin(this.pol), c = this.cam, D = per ? this.d : this.d * Math.max(1, 1.32 * this.H / Math.max(200, this.W - margen - menu)), acerca = per ? lim((4.4 - this.d) / 2.6, 0, 1) * .62 : 0; c.position.set(this.foco.x + Math.sin(this.az) * s * D, this.foco.y + acerca + Math.cos(this.pol) * D, this.foco.z + Math.cos(this.az) * s * D); c.lookAt(this.foco.x, this.foco.y + acerca, this.foco.z); if (margen > 1 || menu) c.setViewOffset(this.W, this.H, (margen - menu) / 2, 0, this.W, this.H); else c.clearViewOffset(); c.updateProjectionMatrix()
+    const per = this.tipo.startsWith('persona'), s = Math.sin(this.pol), c = this.cam, alto = this.H / Math.max(120, libre), ancho = this.H / Math.max(200, this.W - margen - menu), D = this.d * (per ? 1 : Math.max(alto, 1.32 * ancho)), acerca = per ? lim((4.4 - this.d) / 2.6, 0, 1) * .62 : 0; c.position.set(this.foco.x + Math.sin(this.az) * s * D, this.foco.y + acerca + Math.cos(this.pol) * D, this.foco.z + Math.cos(this.az) * s * D); c.lookAt(this.foco.x, this.foco.y + acerca, this.foco.z); c.zoom = per && alto > 1.05 ? 1 / Math.max(alto, .55 * ancho) : 1; if (margen > 1 || menu || Math.abs(alza) > 1) c.setViewOffset(this.W, this.H, (margen - menu) / 2, alza, this.W, this.H); else c.clearViewOffset(); c.updateProjectionMatrix()
     const n = per ? 0 : a.noche, L = this.sol; L.color.set(per ? '#fff1e0' : a.sol); L.intensity = per ? 2.6 : 6.4 * (1 - n * .86); L.position.set(per ? -3 : -9, per ? 4.6 : 6.6 - n * 2.6, per ? 4.4 : 2.6); const e = per ? 1.7 : 9, sc = L.shadow.camera; if (sc.right !== e) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.near = 1; sc.far = 34; sc.updateProjectionMatrix() } L.target.position.set(0, per ? .9 : 0, 0)
     for (const q of this.lamp) q.l.intensity = q.i * (1.5 + n * 1.5); this.hemi.color.set(per ? '#ffffff' : a.cielo).lerp(new T.Color('#ffffff'), .55); this.hemi.groundColor.set('#8a7a68'); this.hemi.intensity = per ? .35 : .55 - n * .28; const E = this.amb[per ? 'estudio' : 'interior'] ?? this.amb.base; this.esc.environment = E; this.esc.environmentIntensity = per ? .85 : .78 - n * .4
     this.fondo.set(per ? ['#a5a097', '#a8b1a3', '#96a5b2', '#b5a388', '#171310'][this.eta] : ['#5d5a54', '#5c685c', '#4d5a66', '#4b4036', '#100e0c'][this.eta]); this.esc.background = this.fondo

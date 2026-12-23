@@ -1,4 +1,5 @@
 // Iconos, emblemas y retratos. Trazo recto y esquinas cortadas, como los chaflanes del Eixample.
+import { RUTA } from '../ruta.ts'
 import { CARAS, caraNombre, esMujer } from '../datos/caras.ts'
 const D: Record<string, string> = {
   ciudad: 'M3 21V9l5-3v15M8 21V4l6-2v19M14 21V10l7 3v8M2 21h20M11 7v0M11 11v0M11 15v0M17.500 15v0M17.500 18v0',
@@ -9,6 +10,7 @@ const D: Record<string, string> = {
   banco: 'M3 9.500 12 3.500l9 6zM5 9.500V18M9.700 9.500V18M14.300 9.500V18M19 9.500V18M3 18h18v3H3z',
   vida: 'M8.500 4.500 10.500 2.500h3l2 2v4l-2 2.500h-3l-2-2.500zM4 21.500V17l3.500-3h9l3.500 3v4.500',
   noticias: 'M4 3.500h13V20.500H6l-2-2zM17 8.500h3.500V18.500l-2 2H15M7.500 7.500h6v4h-6zM7.500 15h6M7.500 17.500h4',
+  menu: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   partida: 'M4 5.500h16M4 12h16M4 18.500h16M8 3.500v4M16 10v4M10.500 16.500v4',
   decidir: 'M12 2.500 21.500 12 12 21.500 2.500 12zM12 7.500v5.500M12 16v.5',
   casa: 'M3.500 11 12 3.500 20.500 11M6 9.500V20.500h12V9.500M10 20.500V14h4v6.500',
@@ -70,7 +72,7 @@ export function Logo({ n, c = '#2b6a9b', t = 44 }: { n: string; c?: string; t?: 
 export const Placa = ({ t, k = 44 }: { t: string; k?: number }) => <svg class="logo" width={k} height={k} viewBox="0 0 48 48" aria-hidden="true"><path d={OCTO} fill="var(--p2)" /><path d="M13.300 .5H34.700L47.500 13.300V34.700L34.700 47.500H13.300L.5 34.700V13.300Z" fill="none" stroke="var(--lin)" /><text x="24" y="28.500" text-anchor="middle" fill="var(--ink)" style={{ font: `680 ${t.length > 4 ? 10.5 : t.length > 3 ? 13 : 15}px 'Archivo Variable',sans-serif`, fontStretch: '85%' }}>{t}</text></svg>
 const FONDO = ['#c9cfc9', '#d6cdbf', '#c3cbd3', '#d5c8c4', '#cfd0c2', '#c8c4cf']
 /** Retrato de una persona. Sin `id`, la cara sale del nombre. */
-export const Cara = ({ id, n = '', t = 46 }: { id?: string; n?: string; t?: number }) => { const c = id ?? caraNombre(n); return <span class="cara" style={{ width: t + 'px', height: t + 'px', background: `linear-gradient(160deg,#f3f1ec,${FONDO[huella(c) % 6]})` }}><img src={`/foto/caras/${c}.webp`} alt={n} width={t} height={t} loading="lazy" draggable={false} /></span> }
+export const Cara = ({ id, n = '', t = 46 }: { id?: string; n?: string; t?: number }) => { const c = id ?? caraNombre(n); return <span class="cara" style={{ width: t + 'px', height: t + 'px', background: `linear-gradient(160deg,#f3f1ec,${FONDO[huella(c) % 6]})` }}><img src={`${RUTA}foto/caras/${c}.webp`} alt={n} width={t} height={t} loading="lazy" draggable={false} /></span> }
 export { CARAS, esMujer }
 export const IC_NEG: Record<string, string> = { dropship: 'caja', moda: 'percha', cosmetica: 'gota', hogar: 'lampara', nutricion: 'pesas', saaspyme: 'codigo', app: 'movil', ia: 'chispa', agencia: 'megafono', consultora: 'terminal', reformas: 'martillo', alquiler: 'llave', flip: 'rodillo', promotora: 'grua', gestora: 'columnas' }
 export const IC_CAT: Record<string, string> = { coche: 'coche', reloj: 'reloj', barco: 'barco', aire: 'avion', arte: 'marco' }

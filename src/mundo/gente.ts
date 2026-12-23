@@ -1,5 +1,6 @@
 // Personas de verdad: cuerpos y caras escaneados (Microsoft Rocketbox, licencia MIT) con gestos grabados.
 // La cara la eliges tú y el cuerpo lo pone la ropa: comparten esqueleto, así que cualquier cara va con cualquier conjunto.
+import { RUTA } from '../ruta.ts'
 import * as T from 'three'
 import { CARAS, caraDe } from '../datos/caras.ts'
 export { CARAS }
@@ -16,17 +17,17 @@ const lee = async (f: string): Promise<Lector> => { const r = await fetch(f); if
 const memo = <V,>(f: (k: string) => Promise<V>) => { const m = new Map<string, Promise<V>>(); return (k: string) => { let p = m.get(k); if (!p) { p = f(k); p.catch(() => m.delete(k)); m.set(k, p) } return p } }
 interface Molde { j: any; geo: Record<string, T.BufferGeometry>; inv: T.Matrix4[]; bind: T.Matrix4 }
 const molde = memo(async (id): Promise<Molde> => {
-  const { j, de } = await lee(`/gente/${id}.bin`), P = de('pos', Uint16Array), n = P.length / 4, pos = new Float32Array(n * 3), N0 = de('nor', Int8Array), nor = new Int8Array(n * 3), U = de('uv', Uint16Array), uv = new Float32Array(n * 2), [u0, v0, u1, v1] = j.uvm
+  const { j, de } = await lee(`${RUTA}gente/${id}.bin`), P = de('pos', Uint16Array), n = P.length / 4, pos = new Float32Array(n * 3), N0 = de('nor', Int8Array), nor = new Int8Array(n * 3), U = de('uv', Uint16Array), uv = new Float32Array(n * 2), [u0, v0, u1, v1] = j.uvm
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = j.min[k] + P[i * 4 + k] / 65535 * (j.max[k] - j.min[k]); nor[i * 3 + k] = N0[i * 4 + k] } uv[i * 2] = u0 + U[i * 2] / 65535 * (u1 - u0); uv[i * 2 + 1] = v0 + U[i * 2 + 1] / 65535 * (v1 - v0) }
   const A = { position: new T.BufferAttribute(pos, 3), normal: new T.BufferAttribute(nor, 3, true), uv: new T.BufferAttribute(uv, 2), skinIndex: new T.BufferAttribute(de('si', Uint8Array), 4), skinWeight: new T.BufferAttribute(de('sw', Uint8Array), 4, true) }, idx = de('idx', Uint16Array), geo: Record<string, T.BufferGeometry> = {}
   for (const [k, ini, c] of j.g) { const g = new T.BufferGeometry(); for (const a in A) g.setAttribute(a, (A as any)[a]); g.setIndex(new T.BufferAttribute(idx.slice(ini, ini + c), 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, 90, 0), 130); geo[k] = g }
   const I = de('inv', Float32Array); return { j, geo, bind: new T.Matrix4().fromArray(j.bind), inv: j.h.map((_: any, i: number) => new T.Matrix4().fromArray(I, i * 16)) }
 })
-const gestos = memo(async s => { const { j, de } = await lee(`/gente/gestos-${s}.bin`), m = new Map<string, T.AnimationClip>(); return (k: string, alto: number) => { const id = k + alto.toFixed(1); let c = m.get(id); if (c) return c; const q = j.c[k], D = de(k, Int16Array), P = de(k + '_p', Float32Array), dt = 1 / j.fps, dur = (q.n - 1) * dt, ts = Float32Array.from({ length: q.n }, (_, i) => i * dt), tr: T.KeyframeTrack[] = []; let o = 0
+const gestos = memo(async s => { const { j, de } = await lee(`${RUTA}gente/gestos-${s}.bin`), m = new Map<string, T.AnimationClip>(); return (k: string, alto: number) => { const id = k + alto.toFixed(1); let c = m.get(id); if (c) return c; const q = j.c[k], D = de(k, Int16Array), P = de(k + '_p', Float32Array), dt = 1 / j.fps, dur = (q.n - 1) * dt, ts = Float32Array.from({ length: q.n }, (_, i) => i * dt), tr: T.KeyframeTrack[] = []; let o = 0
   for (const [h, n] of q.h as [string, number][]) { const v = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) v[i] = D[o + i] / 32767; o += n * 4; tr.push(new T.QuaternionKeyframeTrack(h + '.quaternion', n > 1 ? ts : new Float32Array([0]), v)) }
   const base = s === 'f' ? 91.9 : 89.5, p = new Float32Array(q.n * 3); for (let i = 0; i < q.n; i++) { p[i * 3] = P[i * 3]; p[i * 3 + 1] = P[i * 3 + 1] * alto / base; p[i * 3 + 2] = k.startsWith('walk') ? 0 : P[i * 3 + 2] } tr.push(new T.VectorKeyframeTrack('Bip01.position', ts, p)); c = new T.AnimationClip(id, dur, tr); m.set(id, c); return c } })
-const cargador = new T.TextureLoader(), tex = memo(async k => { const [f, c] = k.split('|'), t = await cargador.loadAsync(`/gente/${f}.webp`); if (c) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t })
-const tonos = memo(async () => (await fetch('/gente/tonos.json')).json()), lin = (c: number[]) => new T.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear()
+const cargador = new T.TextureLoader(), tex = memo(async k => { const [f, c] = k.split('|'), t = await cargador.loadAsync(`${RUTA}gente/${f}.webp`); if (c) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t })
+const tonos = memo(async () => (await fetch(RUTA + 'gente/tonos.json')).json()), lin = (c: number[]) => new T.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear()
 /** Iguala la piel del cuerpo con la de la cara: solo toca lo que tiene color de piel. */
 function piel(m: T.MeshStandardMaterial, de: T.Color, a: T.Color, negro: boolean) {
   m.onBeforeCompile = s => { s.uniforms.uDe = { value: de }; s.uniforms.uA = { value: a }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDe,uA;').replace('#include <map_fragment>', `#include <map_fragment>

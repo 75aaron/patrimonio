@@ -1,11 +1,12 @@
 // Muebles y materiales fotografiados (Poly Haven, licencia CC0), empaquetados para que el juego pese poco.
 import * as T from 'three'
+import { RUTA } from '../ruta.ts'
 const memo = <V,>(f: (k: string) => Promise<V>) => { const m = new Map<string, Promise<V>>(); return (k: string) => { let p = m.get(k); if (!p) { p = f(k); p.catch(() => m.delete(k)); m.set(k, p) } return p } }
 const cargador = new T.TextureLoader()
-const textura = memo(async k => { const [f, c] = k.split('|'), t = await cargador.loadAsync(`/${f}.webp`); t.flipY = c.includes('v'); if (c.includes('c')) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t })
+const textura = memo(async k => { const [f, c] = k.split('|'), t = await cargador.loadAsync(`${RUTA}${f}.webp`); t.flipY = c.includes('v'); if (c.includes('c')) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t })
 interface Molde { min: number[]; max: number[]; p: { g: T.BufferGeometry; m: T.MeshStandardMaterial }[] }
 const molde = memo(async (id): Promise<Molde> => {
-  const r = await fetch(`/muebles/${id}.bin`); if (!r.ok) throw new Error(id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n
+  const r = await fetch(`${RUTA}muebles/${id}.bin`); if (!r.ok) throw new Error(id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n
   return { min: j.min, max: j.max, p: await Promise.all(j.m.map(async (m: any) => {
     const P = new Uint16Array(b, o + m.pos[0], m.pos[1]), N = new Int8Array(b, o + m.nor[0], m.nor[1]), U = new Uint16Array(b, o + m.uv[0], m.uv[1]), c = P.length / 4, pos = new Float32Array(c * 3), nor = new Int8Array(c * 3), uv = new Float32Array(c * 2), [u0, v0, u1, v1] = m.uvm
     for (let i = 0; i < c; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = j.min[k] + P[i * 4 + k] / 65535 * (j.max[k] - j.min[k]); nor[i * 3 + k] = N[i * 4 + k] } uv[i * 2] = u0 + U[i * 2] / 65535 * (u1 - u0); uv[i * 2 + 1] = v0 + U[i * 2 + 1] / 65535 * (v1 - v0) }

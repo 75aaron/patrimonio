@@ -1,3 +1,4 @@
+import { RUTA } from '../ruta.ts'
 import type { ComponentChildren as Hijos } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { eur } from '../motor/base.ts'
@@ -11,11 +12,14 @@ export const B = ({ children, on, pri, mal, peq, no, solo }: { children: Hijos; 
 export function Confirma({ children, si, on, peq }: { children: Hijos; si: string; on: () => void; peq?: boolean }) { const [a, s] = useState(false); return a ? <span class="fila ini g10"><B mal peq={peq} on={() => { s(false); on() }}>{si}</B><B peq={peq} on={() => s(false)}>Cancelar</B></span> : <B peq={peq} on={() => s(true)}>{children}</B> }
 export const Cifra = ({ t, v, x, k }: { t: string; v: Hijos; x?: Hijos; k?: 'ok' | 'nal' }) => <div class="cifra"><small>{t}</small><b class={k}>{v}</b>{x && <em>{x}</em>}</div>
 export const Medidor = ({ t, v, max = 100, mal, txt }: { t: string; v: number; max?: number; mal?: boolean; txt?: string }) => <div class="medidor"><span>{t}</span><div class={`barra ${mal ? 'm' : ''}`}><i style={{ width: Math.max(0, Math.min(100, v / max * 100)) + '%' }} /></div><b>{txt ?? n0(v)}</b></div>
-export const Tabs = ({ l, a, on }: { l: [string, string][]; a: string; on: (k: string) => void }) => <div class="tabs" role="tablist">{l.map(([k, t]) => <button role="tab" aria-selected={k === a} class={k === a ? 'on' : ''} onClick={() => on(k)}>{t}</button>)}</div>
+export const Tabs = ({ l, a, on }: { l: [string, string][]; a: string; on: (k: string) => void }) => {
+  const r = useRef<HTMLDivElement>(null); useEffect(() => { const c = r.current, b = c?.querySelector('.on'); if (c && b && c.scrollWidth > c.clientWidth + 1) { const q = c.getBoundingClientRect(), z = b.getBoundingClientRect(); c.scrollTo({ left: c.scrollLeft + z.left - q.left - (q.width - z.width) / 2, behavior: 'smooth' }) } }, [a])
+  return <div class="tabs" role="tablist" ref={r}>{l.map(([k, t]) => <button role="tab" aria-selected={k === a} class={k === a ? 'on' : ''} onClick={() => on(k)}>{t}</button>)}</div>
+}
 /** Cabecera de panel: con foto, con icono o solo con flecha de volver. */
 export const Cab = ({ t, x, atras, foto, ic, pre, children }: { t: Hijos; x?: Hijos; atras?: () => void; foto?: string; ic?: string; pre?: Hijos; children?: Hijos }) => {
   const v = atras && <button class="cerrar" aria-label="Volver" onClick={atras}><I n="atras" /></button>, c = <button class="cerrar" aria-label="Cerrar panel" onClick={() => va({ p: 'ciudad' })}><I n="cierra" t={17} /></button>, tx = <div><h1>{t}</h1>{x && <p>{x}</p>}</div>
-  return foto ? <div class="cab foto"><img src={`/foto/${foto}.webp`} alt="" draggable={false} /><div class="botones"><span>{v}</span>{c}</div><div class="sobre">{pre}{tx}{children}</div></div> : <div class="cab">{v}{pre ?? (ic && !atras ? <span class="marca oct"><I n={ic} t={25} /></span> : null)}{tx}{children}{c}</div>
+  return foto ? <div class="cab foto"><img src={`${RUTA}foto/${foto}.webp`} alt="" draggable={false} /><div class="botones"><span>{v}</span>{c}</div><div class="sobre">{pre}{tx}{children}</div></div> : <div class="cab">{v}{pre ?? (ic && !atras ? <span class="marca oct"><I n={ic} t={25} /></span> : null)}{tx}{children}{c}</div>
 }
 export const Seg = ({ l, a, on, lleno }: { l: [string, string][]; a: string; on: (k: string) => void; lleno?: boolean }) => <div class={`seg ${lleno ? 'lleno' : ''}`} role="tablist">{l.map(([k, t]) => <button role="tab" aria-selected={k === a} class={k === a ? 'on' : ''} onClick={() => on(k)}>{t}</button>)}</div>
 /** Anillo de 0 a 100. */
