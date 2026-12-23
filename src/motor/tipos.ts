@@ -1,7 +1,8 @@
 import type { Modelo, Sector } from '../datos/negocios.ts'
 import type { Hueco } from '../datos/marcas.ts'
+import type { Area } from '../datos/planes.ts'
 export type Cuenta = 'personal' | string
-export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean }
+export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string }
 export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number }
 export interface Empresa {
   id: string; n: string; neg: string; modelo: Modelo; forma: 'autonomo' | 'sl'; fundada: number; abre: number
@@ -14,7 +15,12 @@ export interface Empresa {
   mes: Omit<MesEmpresa, 'd' | 'neto' | 'caja' | 'kpi'>; meses: MesEmpresa[]
   fisc: { ventas: number; base: number; perdidas: number; aniosBen: number; ventasAnt: number; is: number }
   rojo: number; op: any; invertido: number; color: string; ultRonda?: { post: number; d: number }; clima: number
+  /** Empezó sin dinero · dada de alta (undefined = sí) · día del alta · los números rojos salen de tu cuenta */
+  cero?: boolean; alta?: boolean; altaDia?: number; bolsillo?: boolean
+  /** Qué hace y para quién · reparto de anuncios · euros al mes por área · lo que ya se nota (0 a 1) · proyectos en marcha y terminados */
+  plan?: Plan0; mix?: Record<string, number>; areas?: Partial<Record<Area, number>>; niv?: Record<Area, number>; proys?: { id: string; fin: number }[]; hechos?: string[]
 }
+export interface Plan0 { idea: string; texto?: string; pub: string; pos: string; cobro?: string }
 export interface Prestamo { id: string; a: Cuenta; n: string; pend: number; ini: number; tin: number; cuota: number; meses: number; aval: boolean; inm?: string; impagos: number }
 export interface Inmueble {
   id: string; de: Cuenta; dir: string; distrito: string; m2: number; estado: number; compra: number; gastos: number; dia: number; ajuste: number; sol: [number, number]
@@ -29,24 +35,30 @@ export interface Oportunidad { id: string; tipo: 'piso' | 'solar' | 'startup' | 
 export interface Decision { id: string; ev: string; dia: number; vence: number; dat: any }
 export interface Noticia { d: number; t: string; x?: string; k: 'economia' | 'mercado' | 'tuyo' | 'rival' | 'bien' | 'mal' }
 export interface Posicion { n: number; coste: number }
+/** Compra, venta o dividendo, tal como lo guarda la app de bolsa. */
+export interface Operacion { d: number; t: string; k: 'c' | 'v' | 'd'; n: number; p: number; e: number; g?: number; com?: number }
+/** Día, valor, lo que costó y lo ya ganado (ventas y dividendos). */
+export interface Inversion { h: [number, number, number, number][]; ops: Operacion[]; real: number; div: number; com: number }
+export interface Orden { id: string; c: Cuenta; t: string; k: 'compra' | 'venta' | 'tope'; lim: number; e: number; d: number }
+export interface Plan { c: Cuenta; t: string; e: number }
 export type Fase = 'expansion' | 'desaceleracion' | 'recesion' | 'recuperacion'
 export interface Macro {
   fase: Fase; mesesFase: number; pib: number; ipc: number; euribor: number; paro: number; confianza: number; credito: number; vivienda: number; alquiler: number; precios: number; sueldos: number; ads: number; vc: number; eurusd: number; obra: number; liquidez: number
   demanda: Record<Sector, number>; crisis: { id: string; aviso: number; dura: number; fuerza: number; activa: boolean; pistas: number }[]; hist: { d: number; pib: number; ipc: number; euribor: number; paro: number; vivienda: number }[]
 }
-export interface Bolsa { z: Record<string, number>; s: Record<string, number>; sig: number; x: number[]; q: number[]; p: number[]; ayer: number[]; hist: number[][]; ruido: number[] }
+export interface Bolsa { z: Record<string, number>; s: Record<string, number>; sig: number; x: number[]; q: number[]; p: number[]; ayer: number[]; hist: number[][]; ruido: number[]; dia?: number[][] }
 export interface Jugador {
   n: string; origen: string; efectivo: number; empleo: null | { n: string; bruto: number; horas: number; desde: number }
   hab: { ventas: number; tecnica: number; obra: number; finanzas: number; gestion: number }
   energia: number; red: number; credito: number; horas: Record<string, number>; baja: number
   hogar: string; hogarPropio?: string; nivel: number; ropa: string; armario: string[]; cosas: { id: string; e: number; v: number; d: number }[]
-  aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number }
+  aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string }
   fisc: { trabajo: number; ret: number; actividad: number; ahorro: number; retA: number }; deudaHacienda: { e: number; v: number }[]
-  insolvente: number; buscando: number; paro: number; prestigio: number
+  gim?: boolean; insolvente: number; buscando: number; paro: number; prestigio: number
 }
 export interface Estado {
   v: number; semilla: number; rng: number; dia: number; cont: number; j: Jugador; macro: Macro; bolsa: Bolsa
   empresas: Empresa[]; mercados: Record<string, Mercado>; prestamos: Prestamo[]; inmuebles: Inmueble[]; promos: Promocion[]; startups: Startup[]
-  carteras: Record<Cuenta, Record<string, Posicion>>; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]
+  carteras: Record<Cuenta, Record<string, Posicion>>; inv: Record<Cuenta, Inversion>; sigue: string[]; ordenes: Orden[]; planes: Plan[]; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number }[]
 }

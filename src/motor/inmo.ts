@@ -6,6 +6,7 @@ import { gasta } from './empresa.ts'
 import { hipoteca } from './banco.ts'
 import { rentaPiso, valorPiso } from './valor.ts'
 import { cuotaPrestamo } from './base.ts'
+import { mods } from './plan.ts'
 const caja = (S: Estado, de: Cuenta) => de === 'personal' ? S.j.efectivo : empresaDe(S, de)!.caja
 export const mueve = (S: Estado, de: Cuenta, v: number, c: 'otros' | 'local' | 'intereses' = 'otros', contable = true) => { if (de === 'personal') S.j.efectivo += v; else { const e = empresaDe(S, de)!; e.caja += v; if (contable) { if (v < 0) e.mes[c] -= v; else e.mes.ventas += v } } }
 const jitter = (S: Estado, d: string): [number, number] => { const c = distrito(d).c; return [Math.round(c[0] + normal(S, 0, 420)), Math.round(c[1] + normal(S, 0, 420))] }
@@ -29,6 +30,10 @@ export function comprarPiso(S: Estado, de: Cuenta, o: Oportunidad, conHipoteca: 
   if (hogar) { S.j.hogar = 'propio'; S.j.hogarPropio = k.id } S.ops = S.ops.filter(x => x !== o); S.j.red = lim(S.j.red + .5, 0, 100)
   nota(S, 'tuyo', `Compras ${k.dir}`, `${k.m2} m² en ${distrito(k.distrito).n} por ${eur(p)}, más ${eur(g)} de impuestos y gastos.`); S.logros.includes('piso') || S.logros.push('piso'); return ''
 }
+/** A quién se lo alquilas o vendes cambia el precio que se acepta y lo que tarda. */
+const planDe = (S: Estado, de: Cuenta) => de === 'personal' ? null : (e => e?.plan ? mods(e) : null)(empresaDe(S, de))
+export const refRenta = (S: Estado, i: Inmueble) => { const k = planDe(S, i.de); return Math.round(rentaPiso(S, i) * (k ? k.ref * (.88 + .12 * k.af) : 1)) }
+export const refVenta = (S: Estado, i: Inmueble) => { const k = planDe(S, i.de); return valorPiso(S, i) * (k ? k.ref * (.94 + .06 * k.af) : 1) }
 export const costeObra = (S: Estado, i: Inmueble, n: 'lavado' | 'integral' | 'lujo') => i.m2 * REFORMA_M2[n] * S.macro.precios * S.macro.obra * (activaReformas(S) ? .84 : 1)
 const activaReformas = (S: Estado) => S.empresas.some(e => e.neg === 'reformas' && e.estado === 'activa' && e.pct > .5)
 export function reformar(S: Estado, i: Inmueble, n: 'lavado' | 'integral' | 'lujo') {
@@ -46,15 +51,15 @@ export function diaInmuebles(S: Estado) {
   for (const i of [...S.inmuebles]) {
     if (i.obra && S.dia >= i.obra.fin) { const extra = i.obra.coste * (.5 + (prob(S, .34) ? entre(S, .05, .3) : 0)); mueve(S, i.de, -extra, 'otros', false); i.gastos += extra; i.estado = Math.max(i.estado, i.obra.nivel === 'lavado' ? Math.min(.62, i.estado + .25) : i.obra.nivel === 'integral' ? .93 : 1.12); if (i.obra.nivel === 'lujo') i.ajuste *= 1.05; i.uso = S.j.hogarPropio === i.id ? 'vivienda' : 'vacio'; i.obra = undefined; nota(S, 'bien', `Termina la obra de ${i.dir}`, `Último pago: ${eur(extra)}.`) }
     if (i.anuncio && i.uso !== 'obra') { const a = i.anuncio
-      if (a.tipo === 'venta') { const f = a.precio / valorPiso(S, i), p = .021 * Math.exp(-9.5 * (f - 1)) * S.macro.liquidez * (i.uso === 'alquilado' ? .3 : 1); if (prob(S, lim(p, 0, .3))) venderPiso(S, i, Math.round(a.precio * entre(S, .965, 1) / 500) * 500) }
-      else { const f = a.precio / rentaPiso(S, i); if (f <= 1.03 && prob(S, lim(.085 * Math.exp(-5 * (f - 1)), 0, .5))) { i.uso = 'alquilado'; i.renta = a.precio; i.anuncio = undefined; nota(S, 'bien', `Alquilas ${i.dir}`, `${eur(i.renta)} al mes.`) } } }
+      if (a.tipo === 'venta') { const f = a.precio / refVenta(S, i), p = .021 * (planDe(S, i.de)?.vel ?? 1) * Math.exp(-9.5 * (f - 1)) * S.macro.liquidez * (i.uso === 'alquilado' ? .3 : 1); if (prob(S, lim(p, 0, .3))) venderPiso(S, i, Math.round(a.precio * entre(S, .965, 1) / 500) * 500) }
+      else { const f = a.precio / refRenta(S, i); if (f <= 1.03 && prob(S, lim(.085 * Math.exp(-5 * (f - 1)), 0, .5))) { i.uso = 'alquilado'; i.renta = a.precio; i.anuncio = undefined; nota(S, 'bien', `Alquilas ${i.dir}`, `${eur(i.renta)} al mes.`) } } }
   }
 }
 export function mesInmuebles(S: Estado) {
   for (const i of S.inmuebles) { const v = valorPiso(S, i), fijo = v * .0034 / 12 + i.m2 * 1.15 + 22; mueve(S, i.de, -fijo, 'local')
     if (i.uso === 'alquilado') { if ((i.impago ?? 0) > S.dia) { if ((i.impago! - S.dia) < 32) { i.uso = 'vacio'; i.renta = 0; nota(S, 'tuyo', `Recuperas ${i.dir}`, 'El inquilino que no pagaba se ha ido.') } continue }
       mueve(S, i.de, i.renta); if (i.de === 'personal') S.j.fisc.actividad += (i.renta - fijo) * .5
-      if (prob(S, .0035 + Math.max(0, S.macro.paro - 10) * .0007)) { i.impago = S.dia + entero(S, 200, 480); nota(S, 'mal', `Tu inquilino de ${i.dir} deja de pagar`, 'El desahucio tardará meses.') } else if (prob(S, .018)) { i.uso = 'vacio'; i.renta = 0; i.estado = Math.max(.1, i.estado - .06); nota(S, 'tuyo', `Se va el inquilino de ${i.dir}`) } }
+      const kp = planDe(S, i.de); if (prob(S, (.0035 + Math.max(0, S.macro.paro - 10) * .0007) * (kp ? 1 - kp.cal * .45 : 1))) { i.impago = S.dia + entero(S, 200, 480); nota(S, 'mal', `Tu inquilino de ${i.dir} deja de pagar`, 'El desahucio tardará meses.') } else if (prob(S, .018 / (kp?.rep ?? 1))) { i.uso = 'vacio'; i.renta = 0; i.estado = Math.max(.1, i.estado - .06); nota(S, 'tuyo', `Se va el inquilino de ${i.dir}`) } }
     i.estado = Math.max(.05, i.estado - .0011) }
 }
 /* ---------- obra nueva ---------- */
@@ -64,14 +69,14 @@ export function generaSolar(S: Estado): Oportunidad {
 }
 export function comprarSolar(S: Estado, e: Empresa, o: Oportunidad): string {
   const g = o.dat.pide * (.10 + AJD_OBRA_NUEVA * .5), proy = o.dat.m2 * 82; if (e.caja < o.dat.pide + g + proy * .4) return `Necesitas ${eur(o.dat.pide + g + proy * .4)} para el solar, los impuestos y el proyecto.`
-  mueve(S, e.id, -(o.dat.pide + g + proy * .4), 'otros', false); S.promos.push({ id: id(S, 'q'), de: e.id, dir: o.t.replace('Solar en ', ''), distrito: o.distrito!, viv: o.dat.viv, m2: o.dat.m2, suelo: o.dat.pide, fase: 'licencia', hasta: S.dia + entero(S, 260, 480), pre: 0, vendidas: 0, cobrado: 0, credito: 0, gastado: o.dat.pide + g + proy * .4, precioM2: Math.round(o.dat.venta), costeM2: OBRA_NUEVA_M2, inicio: S.dia })
+  mueve(S, e.id, -(o.dat.pide + g + proy * .4), 'otros', false); S.promos.push({ id: id(S, 'q'), de: e.id, dir: o.t.replace('Solar en ', ''), distrito: o.distrito!, viv: o.dat.viv, m2: o.dat.m2, suelo: o.dat.pide, fase: 'licencia', hasta: S.dia + entero(S, 260, 480), pre: 0, vendidas: 0, cobrado: 0, credito: 0, gastado: o.dat.pide + g + proy * .4, precioM2: Math.round(o.dat.venta * mods(e).ref), costeM2: OBRA_NUEVA_M2 * mods(e).coste, inicio: S.dia })
   S.ops = S.ops.filter(x => x !== o); nota(S, 'tuyo', `Compras un solar en ${distrito(o.distrito!).n}`, `Pides licencia para ${o.dat.viv} viviendas.`); return ''
 }
 export function mesPromos(S: Estado) {
   for (const p of [...S.promos]) { const e = empresaDe(S, p.de); if (!e || !viva(e)) continue
-    const mer = distrito(p.distrito).venta * 1.24 * S.macro.vivienda, coste = p.m2 * p.costeM2 * S.macro.precios * S.macro.obra
+    const kp = mods(e), mer = distrito(p.distrito).venta * 1.24 * S.macro.vivienda * kp.ref * (.9 + .1 * kp.af), coste = p.m2 * p.costeM2 * S.macro.precios * S.macro.obra
     if (p.fase === 'licencia' && S.dia >= p.hasta) { p.fase = 'preventa'; const t = p.m2 * 82 * .6; mueve(S, p.de, -t, 'otros', false); p.gastado += t; nota(S, 'bien', `Licencia concedida en ${p.dir}`, 'Vende la mitad sobre plano y el banco financiará la obra.') }
-    if (p.fase === 'preventa' || p.fase === 'obra') { const f = p.precioM2 / mer, ritmo = p.viv * .062 * Math.exp(-5 * (f - 1)) * S.macro.liquidez * S.macro.demanda.construccion * (.8 + e.marca / 260); let n = Math.min(p.viv - p.vendidas, Math.floor(ritmo) + (prob(S, ritmo % 1) ? 1 : 0)); if (n > 0) { const v = n * p.m2 / p.viv * p.precioM2 * .2; p.vendidas += n; p.cobrado += v; mueve(S, p.de, v, 'otros', false) } const k = p.viv * 210 + 900; mueve(S, p.de, -k, 'otros', false); p.gastado += k }
+    if (p.fase === 'preventa' || p.fase === 'obra') { const f = p.precioM2 / mer, ritmo = p.viv * .062 * kp.vel * Math.exp(-5 * (f - 1)) * S.macro.liquidez * S.macro.demanda.construccion * (.8 + e.marca / 260); let n = Math.min(p.viv - p.vendidas, Math.floor(ritmo) + (prob(S, ritmo % 1) ? 1 : 0)); if (n > 0) { const v = n * p.m2 / p.viv * p.precioM2 * .2; p.vendidas += n; p.cobrado += v; mueve(S, p.de, v, 'otros', false) } const k = p.viv * 210 + 900; mueve(S, p.de, -k, 'otros', false); p.gastado += k }
     if (p.fase === 'preventa' && p.vendidas >= p.viv * .5) { if (S.macro.credito > .55) { p.fase = 'obra'; p.hasta = S.dia + entero(S, 540, 700); p.pre = coste / 20; nota(S, 'bien', `Empieza la obra en ${p.dir}`, `El banco financia el 80 % de los ${eur(coste)} de construcción.`) } }
     else if (p.fase === 'obra') { const c = coste / 20, prop = c * .2; mueve(S, p.de, -prop - p.credito * (S.macro.euribor + 2.4) / 1200, 'otros', false); p.credito += c * .8; p.gastado += prop + p.credito * (S.macro.euribor + 2.4) / 1200
       if (S.dia >= p.hasta) { const tot = p.vendidas * p.m2 / p.viv * p.precioM2, cobra = tot - p.cobrado, resto = p.viv - p.vendidas, vr = resto * p.m2 / p.viv * mer * .9, ing = cobra + vr - p.credito, ben = tot + vr - p.credito - p.gastado; mueve(S, p.de, ing, 'otros', false); e.mes.ventas += Math.max(0, ben); e.mes.otros += Math.max(0, -ben); S.promos = S.promos.filter(x => x !== p); e.marca = lim(e.marca + 12, 0, 100); S.j.prestigio = lim(S.j.prestigio + 5, 0, 100); nota(S, ben > 0 ? 'bien' : 'mal', `Entregas ${p.viv} viviendas en ${p.dir}`, `${ben > 0 ? 'Beneficio' : 'Pérdida'} de ${eur(Math.abs(ben))} antes de impuestos.`); S.aviso.push({ t: `Entregas ${p.viv} viviendas en ${p.dir}`, d: S.dia }) } }

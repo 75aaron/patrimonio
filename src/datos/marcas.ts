@@ -49,16 +49,16 @@ export interface Ropa { id: string; n: string; nf?: string; marca: string; e: nu
 // va = lo bien que encaja con cada entorno (0-1). Un traje de tres piezas en una obra no ayuda.
 export const nRopa = (r: Ropa, a: { sexo?: number }) => a.sexo === 1 && r.nf || r.n
 export const ROPA: Ropa[] = [
-  { id: 'basico', n: 'Vaqueros y camiseta', marca: 'Uniqlo y Decathlon', e: 0, img: 8, va: { creativo: .8, tecnico: .9, obra: .7, ejecutivo: .2 }, corte: 'camiseta', a: '#d9d8d2', b: '#3e5570', c: '#ececec' },
+  { id: 'basico', n: 'Camiseta y vaqueros', marca: 'Uniqlo y Decathlon', e: 0, img: 8, va: { creativo: .8, tecnico: .9, obra: .7, ejecutivo: .2 }, corte: 'camiseta', a: '#d9d8d2', b: '#3e5570', c: '#ececec' },
   { id: 'trabajo', n: 'Ropa de obra', marca: 'Würth', e: 180, img: 10, va: { creativo: .3, tecnico: .3, obra: 1, ejecutivo: .1 }, corte: 'obra', a: '#e07b1f', b: '#33383d', c: '#6b4a2c' },
-  { id: 'startup', n: 'Sudadera y zapatillas', marca: 'Carhartt y New Balance', e: 290, img: 22, va: { creativo: .95, tecnico: 1, obra: .5, ejecutivo: .3 }, corte: 'sudadera', a: '#39424e', b: '#22262b', c: '#c9cdd1' },
-  { id: 'smart', n: 'Camisa y chinos', marca: 'Massimo Dutti', e: 340, img: 34, va: { creativo: .85, tecnico: .85, obra: .85, ejecutivo: .65 }, corte: 'camisa', a: '#cfdbe6', b: '#b39c78', c: '#5a3f2b' },
-  { id: 'creativo', n: 'Todo negro de diseñador', marca: 'COS y Camper', e: 620, img: 42, va: { creativo: 1, tecnico: .85, obra: .4, ejecutivo: .5 }, corte: 'cuello', a: '#17181a', b: '#1f2022', c: '#111111' },
-  { id: 'blazer', n: 'Americana sin corbata', nf: 'Americana con blusa', marca: 'Boglioli', e: 1350, img: 56, va: { creativo: .9, tecnico: .8, obra: .75, ejecutivo: .85 }, corte: 'americana', a: '#2d3c55', b: '#8a8d90', c: '#3c2a1e' },
-  { id: 'traje', n: 'Traje azul marino', nf: 'Traje pantalón azul marino', marca: 'Hugo Boss', e: 980, img: 54, va: { creativo: .45, tecnico: .4, obra: .5, ejecutivo: .9 }, corte: 'traje', a: '#1d2940', b: '#1d2940', c: '#1a1210' },
-  { id: 'medida', n: 'Traje a medida', marca: 'Santa Eulalia', e: 3900, img: 78, va: { creativo: .6, tecnico: .5, obra: .55, ejecutivo: 1 }, corte: 'traje', a: '#3b3f45', b: '#3b3f45', c: '#2a1912' },
-  { id: 'discreto', n: 'Lujo discreto', marca: 'Loro Piana', e: 9800, img: 90, va: { creativo: .95, tecnico: .85, obra: .7, ejecutivo: .95 }, corte: 'cuello', a: '#cdbfa6', b: '#e9e2d3', c: '#8b6f50' },
-  { id: 'gala', n: 'Esmoquin', nf: 'Vestido de noche', marca: 'Tom Ford', e: 6200, img: 84, va: { creativo: .4, tecnico: .2, obra: .05, ejecutivo: .6 }, corte: 'esmoquin', a: '#0d0d10', b: '#0d0d10', c: '#08080a' },
+  { id: 'startup', n: 'Sudadera y zapatillas', nf: 'Polo y vaqueros', marca: 'Carhartt y New Balance', e: 290, img: 22, va: { creativo: .95, tecnico: 1, obra: .5, ejecutivo: .3 }, corte: 'sudadera', a: '#39424e', b: '#22262b', c: '#c9cdd1' },
+  { id: 'smart', n: 'Camisa y pantalón de vestir', nf: 'Americana clara y vaqueros', marca: 'Massimo Dutti', e: 340, img: 34, va: { creativo: .85, tecnico: .85, obra: .85, ejecutivo: .65 }, corte: 'camisa', a: '#cfdbe6', b: '#b39c78', c: '#5a3f2b' },
+  { id: 'creativo', n: 'Camiseta de diseñador y vaqueros', nf: 'Cárdigan largo y pantalón negro', marca: 'COS y Camper', e: 620, img: 42, va: { creativo: 1, tecnico: .85, obra: .4, ejecutivo: .5 }, corte: 'cuello', a: '#17181a', b: '#1f2022', c: '#111111' },
+  { id: 'blazer', n: 'Americana de cuadros sin corbata', nf: 'Chaqueta de punto cruzada', marca: 'Boglioli', e: 1350, img: 56, va: { creativo: .9, tecnico: .8, obra: .75, ejecutivo: .85 }, corte: 'americana', a: '#2d3c55', b: '#8a8d90', c: '#3c2a1e' },
+  { id: 'traje', n: 'Traje azul marino', nf: 'Traje pantalón negro', marca: 'Hugo Boss', e: 980, img: 54, va: { creativo: .45, tecnico: .4, obra: .5, ejecutivo: .9 }, corte: 'traje', a: '#1d2940', b: '#1d2940', c: '#1a1210' },
+  { id: 'medida', n: 'Traje a medida', nf: 'Traje de raya a medida', marca: 'Santa Eulalia', e: 3900, img: 78, va: { creativo: .6, tecnico: .5, obra: .55, ejecutivo: 1 }, corte: 'traje', a: '#3b3f45', b: '#3b3f45', c: '#2a1912' },
+  { id: 'discreto', n: 'Jersey de cachemir', nf: 'Chaqueta de ante y vaqueros', marca: 'Loro Piana', e: 9800, img: 90, va: { creativo: .95, tecnico: .85, obra: .7, ejecutivo: .95 }, corte: 'cuello', a: '#cdbfa6', b: '#e9e2d3', c: '#8b6f50' },
+  { id: 'gala', n: 'Traje negro de gala', nf: 'Conjunto de noche', marca: 'Tom Ford', e: 6200, img: 84, va: { creativo: .4, tecnico: .2, obra: .05, ejecutivo: .6 }, corte: 'esmoquin', a: '#0d0d10', b: '#0d0d10', c: '#08080a' },
 ]
 export interface Mueble { id: string; hueco: Hueco; n: string; marca: string; e: number; img: number; prod: number }
 export type Hueco = 'mesa' | 'silla' | 'luz' | 'pared' | 'suelo' | 'sofa' | 'planta' | 'almacen' | 'cafe'

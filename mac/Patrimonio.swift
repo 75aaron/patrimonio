@@ -53,7 +53,7 @@ final class Partidas: NSObject, WKScriptMessageHandlerWithReply {
     ventana = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1440, v.width - 40), height: min(900, v.height - 60)), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     ventana.title = "Patrimonio"; ventana.minSize = NSSize(width: 1080, height: 680); ventana.contentView = web; ventana.center(); ventana.setFrameAutosaveName("principal"); ventana.collectionBehavior = [.fullScreenPrimary]; ventana.delegate = self; ventana.isReleasedWhenClosed = false
     #if PRUEBA
-    if ProcessInfo.processInfo.environment["PEQUE"] == "1" { ventana.setContentSize(NSSize(width: 1080, height: 680)) }
+    let t = (ProcessInfo.processInfo.environment["TAMANO"] ?? "1080x680").split(separator: "x").compactMap { Double($0) }; if t.count == 2 { ventana.setContentSize(NSSize(width: t[0], height: t[1])) }
     #endif
     ventana.makeKeyAndOrderFront(nil); ventana.makeFirstResponder(web); NSApp.activate(ignoringOtherApps: true); abre()
   }

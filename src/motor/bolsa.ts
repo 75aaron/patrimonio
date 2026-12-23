@@ -1,5 +1,6 @@
-import type { Cuenta, Estado, Bolsa } from './tipos.ts'
+import type { Cuenta, Estado, Bolsa, Inversion, Operacion, Orden } from './tipos.ts'
 import { cola, empresaDe, entre, eur, fecha, lim, normal, nota, prob, r } from './base.ts'
+import pasado from '../datos/historia.json' with { type: 'json' }
 import datos from '../datos/valores.json' with { type: 'json' }
 import { TASA_TOBIN } from '../datos/fiscal.ts'
 import { enCrisis } from './macro.ts'
@@ -39,9 +40,40 @@ export function bolsaDia(S: Estado) {
     B.p[i] = Math.max(v.p * .004, v.p * Math.exp(lim(v.beta, .3, 2.2) * B.z[v.z] + .8 * B.s[v.s] + B.x[i]))
   }
   if (dw === 5) for (let i = 0; i < VALORES.length; i++) { const h = B.hist[i]; h.push(+B.p[i].toPrecision(5)); if (h.length > 320) h.shift() }
+  B.dia ??= VALORES.map((_, i) => [+B.ayer[i].toPrecision(5)]); for (let i = 0; i < VALORES.length; i++) { const h = B.dia[i]; h.push(+B.p[i].toPrecision(5)); if (h.length > 66) h.shift() }
+  cruza(S); anota(S)
 }
+/* ---------- la cuenta de valores: historia, órdenes y aportaciones ---------- */
+export const inv = (S: Estado, c: Cuenta): Inversion => (S.inv[c] ??= { h: [], ops: [], real: 0, div: 0, com: 0 })
+const apunta = (S: Estado, c: Cuenta, o: Operacion) => { const I = inv(S, c); I.ops.unshift(o); if (I.ops.length > 240) I.ops.length = 240 }
+export const costeCartera = (S: Estado, c: Cuenta) => { let s = 0; const P = S.carteras[c]; if (P) for (const t in P) s += P[t].coste; return s }
+const c2 = (v: number) => Math.round(v * 100) / 100
+/** Un punto al día. Lo que tiene más de un año se queda en un punto por semana. */
+function anota(S: Estado) { for (const c in S.inv) { const I = S.inv[c], h = I.h; if (!I.ops.length) continue; h.push([S.dia, c2(valorCartera(S, c)), c2(costeCartera(S, c)), c2(I.real + I.div)]); if (h.length > 620) I.h = h.filter((x, i) => i > h.length - 262 || i % 3 === 0) } }
+/** Órdenes a precio: se cumplen el primer día que la cotización llega. */
+function cruza(S: Estado) {
+  for (const o of [...S.ordenes]) { const p = S.bolsa.p[idx[o.t]], v = VALORES[idx[o.t]]; if (o.c !== 'personal' && !empresaDe(S, o.c)) { S.ordenes = S.ordenes.filter(x => x !== o); continue } if (o.k === 'venta' ? p < o.lim : p > o.lim) continue
+    S.ordenes = S.ordenes.filter(x => x !== o); if (o.k === 'compra') { const ok = comprar(S, o.c, o.t, o.e); nota(S, ok ? 'tuyo' : 'mal', ok ? `Se cumple tu orden de compra de ${v.n}` : `Tu orden de ${v.n} no se cumple`, ok ? `${eur(o.e)} al precio que pediste.` : 'No había dinero en la cuenta.'); S.aviso.push({ t: ok ? `Orden cumplida: compras ${v.n}` : `Sin dinero para la orden de ${v.n}`, d: S.dia }) }
+    else if (S.carteras[o.c]?.[o.t]) { const g = vender(S, o.c, o.t, o.e); nota(S, 'tuyo', `Se vende ${v.n} por tu orden`, `${g >= 0 ? 'Ganas' : 'Pierdes'} ${eur(Math.abs(g))}.`); S.aviso.push({ t: `Orden cumplida: vendes ${v.n}`, d: S.dia }) } }
+}
+export function ordena(S: Estado, o: Omit<Orden, 'id' | 'd'>) { S.ordenes.push({ ...o, id: 'o' + ++S.cont, d: S.dia }); return true }
+/** Aportaciones de cada mes. */
+export function planesMes(S: Estado) { for (const p of S.planes) { if (p.c !== 'personal' && !empresaDe(S, p.c)) continue; if (cajaDe(S, p.c) < p.e + 50 || !comprar(S, p.c, p.t, p.e)) nota(S, 'mal', `Este mes no se invierte en ${VALORES[idx[p.t]].n}`, 'No había dinero suficiente para tu aportación.') } S.planes = S.planes.filter(p => p.c === 'personal' || empresaDe(S, p.c)) }
+/* Los dos años anteriores a la partida son reales. */
+const FIN = Math.round((Date.parse(pasado.fin) - Date.UTC(2027, 0, 4)) / 864e5)
+/** Cotización de un valor: [día, precio]. Días negativos = antes de empezar. */
+export function serie(S: Estado, i: number, dias: number): [number, number][] {
+  const B = S.bolsa, d = B.dia?.[i] ?? [], des = S.dia - dias, dw = (fecha(S.dia).getUTCDay() + 6) % 7, fin = S.dia - Math.max(0, dw - 4), out: [number, number][] = []
+  let k = fin; if (dias <= 95) { for (let j = d.length - 1; j >= 0; j--) { out.push([k, d[j]]); k -= (((k % 7) + 7) % 7) === 0 ? 3 : 1 } }
+  const lim0 = out.length ? out[out.length - 1][0] : S.dia + 1, h = B.hist[i], uv = S.dia - ((dw + 3) % 7), sem: [number, number][] = []
+  for (let j = h.length - 1; j >= 0; j--) { const x = j === 0 && h.length < 320 ? 0 : uv - (h.length - 1 - j) * 7; if (x < lim0) sem.push([x, h[j]]) }
+  const p = (pasado.v as Record<string, number[]>)[VALORES[i].t] ?? []; for (let j = p.length - 1; j >= 0; j--) { const x = FIN - (p.length - 1 - j) * 7; if (x < lim0 && !(h.length >= 320 && x > uv - 319 * 7)) sem.push([x, p[j]]) }
+  const t = [...out, ...sem.sort((a, b) => b[0] - a[0])].reverse().filter(x => x[0] >= des); if (!t.length || t[t.length - 1][0] < S.dia) t.push([S.dia, B.p[i]]); return t
+}
+export const haceDias = (S: Estado, i: number, dias: number) => { const s = serie(S, i, dias + 6), o = S.dia - dias; let m = s[0]; for (const x of s) if (x[0] <= o) m = x; return m ? S.bolsa.p[i] / m[1] - 1 : 0 }
 export function dividendos(S: Estado) { // trimestrales, con el 19 % retenido
   for (const c in S.carteras) for (const t in S.carteras[c]) { const i = idx[t], v = VALORES[i]; if (!v.div) continue; const b = S.carteras[c][t].n * enEur(S, i) * v.div / 4
+    inv(S, c).div += c === 'personal' ? b * .81 : b; apunta(S, c, { d: S.dia, t, k: 'd', n: S.carteras[c][t].n, p: S.bolsa.p[i], e: c2(c === 'personal' ? b * .81 : b) })
     if (c === 'personal') { S.j.efectivo += b * .81; S.j.fisc.ahorro += b; S.j.fisc.retA += b * .19 } else { const e = empresaDe(S, c); if (e) { if (e.modelo === 'fondo') e.op.caja += b; else { e.caja += b; e.fisc.base += b } } } }
 }
 /** Lo que un análisis de la empresa sugiere que vale. Con más conocimientos de finanzas, menos ruido. */
@@ -52,11 +84,12 @@ export const comision = (e: number, v: Valor, compra: boolean) => 1 + e * (.0006
 export function comprar(S: Estado, c: Cuenta, t: string, importe: number) {
   const i = idx[t], v = VALORES[i], k = comision(importe, v, true); if (importe < 1 || cajaDe(S, c) < importe) return false
   const n = (importe - k) / enEur(S, i); if (n <= 0) return false
-  const P = (S.carteras[c] ??= {}), a = (P[t] ??= { n: 0, coste: 0 }); a.coste += importe; a.n += n; mueve(S, c, -importe); return true
+  const P = (S.carteras[c] ??= {}), a = (P[t] ??= { n: 0, coste: 0 }); a.coste += importe; a.n += n; mueve(S, c, -importe); inv(S, c).com += k; apunta(S, c, { d: S.dia, t, k: 'c', n, p: S.bolsa.p[i], e: c2(importe), com: c2(k) }); return true
 }
 export function vender(S: Estado, c: Cuenta, t: string, frac = 1) {
   const a = S.carteras[c]?.[t]; if (!a) return 0; const i = idx[t], n = a.n * frac, b = n * enEur(S, i), k = comision(b, VALORES[i], false), g = b - k - a.coste * frac
   if (c === 'personal') S.j.fisc.ahorro += g; else { const e = empresaDe(S, c); if (e && e.modelo !== 'fondo') e.fisc.base += g }
+  const I = inv(S, c); I.real += g; I.com += k; apunta(S, c, { d: S.dia, t, k: 'v', n, p: S.bolsa.p[i], e: c2(b - k), g: c2(g), com: c2(k) })
   mueve(S, c, b - k); a.n -= n; a.coste *= 1 - frac; if (frac >= .999) delete S.carteras[c][t]; return g
 }
 export const valorCartera = (S: Estado, c: Cuenta) => { let s = 0; const P = S.carteras[c]; if (P) for (const t in P) s += P[t].n * enEur(S, idx[t]); return s }

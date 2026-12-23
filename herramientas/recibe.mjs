@@ -1,0 +1,4 @@
+// Guarda en public/foto las imágenes que dibuja la página de fotos (solo desde esta máquina).
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+const base = path.resolve(process.argv[2])
+http.createServer((q, r) => { r.setHeader('Access-Control-Allow-Origin', 'http://localhost:5188'); r.setHeader('Access-Control-Allow-Headers', '*'); if (q.method !== 'POST') return r.end('ok'); const n = decodeURIComponent(q.url.slice(1)); if (!/^[a-z0-9_-]+\/[A-Za-z0-9_-]+\.webp$/.test(n)) { r.statusCode = 400; return r.end() } const b = []; q.on('data', d => b.push(d)); q.on('end', () => { const f = path.join(base, n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.concat(b)); r.end('ok') }) }).listen(5199, '127.0.0.1', () => console.log('listo'))

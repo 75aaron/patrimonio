@@ -1,6 +1,6 @@
 // Juega cientos de partidas con jugadores simulados de distinta habilidad y compara con los datos reales del INE.
 import { nuevaPartida, avanzar } from '../src/motor/motor.ts'
-import { fundar, costeSegunForma, repartir, aportar, cerrar } from '../src/motor/empresa.ts'
+import { fundar, fundarCero, costeSegunForma, repartir, aportar, cerrar } from '../src/motor/empresa.ts'
 import { pilota, amuebla } from '../src/motor/piloto.ts'
 import { NEGOCIOS, negocio } from '../src/datos/negocios.ts'
 import { patrimonio, valorPiso } from '../src/motor/valor.ts'
@@ -11,18 +11,20 @@ import { decide, EVENTOS } from '../src/motor/eventos.ts'
 import { fecha, activas } from '../src/motor/base.ts'
 const N = +(process.argv[2] ?? 60), ANIOS = +(process.argv[3] ?? 6), base = +(process.argv[4] ?? 0), solo = process.argv[5]
 const oris: Record<string, string> = { online: 'administrativo', tecnologia: 'programador', construccion: 'paleta', finanzas: 'analista' }
-const ids = solo ? [solo] : ['moda', 'cosmetica', 'hogar', 'nutricion', 'saaspyme', 'app', 'ia', 'agencia', 'consultora', 'reformas']
+const ids = solo ? [solo] : ['dropship', 'moda', 'cosmetica', 'hogar', 'nutricion', 'saaspyme', 'app', 'ia', 'agencia', 'consultora', 'reformas']
 const filas: any[] = []; const t0 = Date.now()
 for (const nid of ids) for (let k = 0; k < N; k++) {
   const n = negocio(nid), c = Math.max(.45, Math.min(1.5, .95 + ((k * 7919) % 100 / 100 - .5) * .9)), org = nid === 'agencia' ? 'administrativo' : oris[n.sector], S = nuevaPartida({ nombre: 'Bot Prueba', origen: org, semilla: base + k * 101 + nid.length * 7 })
   S.j.nivel = 0; if (['alquiler', 'flip', 'promotora', 'gestora'].includes(nid)) S.j.efectivo += costeSegunForma(n, 'sl') * 1.15; let e: any = null, ini = 0, fin = 0; const F: number[] = []
-  const forma = n.soloSL || n.modelo !== 'servicios' ? 'sl' : 'autonomo', need = costeSegunForma(n, forma)
+  const forma = n.soloSL || n.modelo !== 'servicios' ? 'sl' : 'autonomo', CERO = !!process.env.CERO && !!n.cero, need = CERO ? 0 : costeSegunForma(n, forma)
   for (let d = 0; d < ANIOS * 365 + (e ? 0 : 1100); d++) {
-    avanzar(S); if (!e && S.j.efectivo > need * 1.3 + 2500) { const x = fundar(S, nid, 'Prueba', forma, Math.min(S.j.efectivo - 2000, need * 1.3)); if (typeof x !== 'string') { e = x; ini = S.dia } }
+    avanzar(S); if (!e && CERO && d > 5) { const x = fundarCero(S, nid, 'Prueba'); if (typeof x !== 'string') { e = x; ini = S.dia } }
+    if (!e && !CERO && S.j.efectivo > need * 1.3 + 2500) { const x = fundar(S, nid, 'Prueba', forma, Math.min(S.j.efectivo - 2000, need * 1.3)); if (typeof x !== 'string') { e = x; ini = S.dia } }
     if (e && !fin && e.estado !== 'activa' && e.estado !== 'tramite') fin = S.dia
     if (e && S.dia - ini > ANIOS * 365) break
     for (const q of [...S.decisiones]) { const E = EVENTOS[q.ev]; let i = 0; if (q.ev === 'ofertaCompra') i = 2; if (q.ev === 'amigo') i = 1; if (q.ev === 'sinCaja') i = S.j.efectivo > q.dat.v * .8 && c > .7 ? 0 : (S.vistos['apl' + q.dat.e] ? (e.meses.slice(-6).reduce((a: number, m: any) => a + m.neto, 0) < -3000 ? 2 : 3) : 1); if (E.op[i].no?.(S, q.dat)) i = E.calla; if (E.op[i].no?.(S, q.dat)) i = E.op.length - 1; decide(S, q, i) }
     if (e && e.estado === 'activa' && fecha(S.dia).getUTCDay() === 1) { pilota(S, e, c); const u = e.meses.slice(-4), b = u.length > 3 ? u.reduce((a: number, m: any) => a + m.neto, 0) / 4 : 0
+      if (CERO && e.caja < 500 && S.j.efectivo > 4000 && c > .8 && n.modelo !== 'servicios' && (e.op.fase !== 'desarrollo')) aportar(S, e, 600)
       if (S.j.empleo && b > S.j.empleo.bruto / 12 * .9 && e.meses.length > 5) { S.j.empleo = null; S.j.horas[e.id] = 50 }
       if (!S.j.empleo && S.j.efectivo < 2500 && e.caja > 6000) repartir(S, e, forma === 'sl' ? 3000 : 2500); if (S.dia % 28 === 0 && c > .9) amuebla(S, e, 600)
       if (S.dia % 35 === 0 && e.caja < 5000 && e.meses.length > 3) { const o = ofertas(S, e.id).find(o => !o.no && o.max > 5000); if (o) pedir(S, e.id, o, Math.min(o.max, 20000)) }

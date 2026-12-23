@@ -17,9 +17,9 @@ export const ORIGENES: Origen[] = [
 ]
 export const horasTotal = (S: Estado) => (S.j.empleo?.horas ?? 0) + suma(activas(S), e => S.j.horas[e.id] ?? 0)
 export const confort = (S: Estado) => (S.j.hogar === 'propio' ? 4 : HOGARES.find(h => h.id === S.j.hogar)?.confort ?? 0) + NIVEL_VIDA[S.j.nivel].confort
-export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) - 33) * 2 + confort(S) * 1.5, 4, 100)
+export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) - 33) * 2 + confort(S) * 1.5 + (S.j.gim ? 7 : 0), 4, 100)
 export function diaJugador(S: Estado) { const j = S.j; if (j.baja > 0) { j.baja--; j.energia = Math.min(100, j.energia + 1.1); return } j.energia += (energiaObjetivo(S) - j.energia) * .021; if (j.energia < 17 && prob(S, .012)) { j.baja = entero(S, 18, 40); nota(S, 'mal', 'Tu cuerpo dice basta', `Agotamiento: ${j.baja} días de baja. Tus empresas siguen sin ti.`); S.aviso.push({ t: 'Agotamiento: estás de baja', d: S.dia }) } }
-export const gastoMensual = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + NIVEL_VIDA[j.nivel].mes * M.precios + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
+export const gastoMensual = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + (j.gim ? 52 : 0)) * M.precios + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
 export function mesJugador(S: Estado) {
   const j = S.j
   if (j.empleo) { const b = j.empleo.bruto / 12, n = netoMensual(j.empleo.bruto); j.efectivo += n; j.fisc.trabajo += b; j.fisc.ret += b * .935 - n; if (S.dia - j.empleo.desde > 200 && prob(S, S.macro.fase === 'recesion' ? .022 : .0025)) { const ind = j.empleo.bruto / 365 * 20 * Math.min(12, (S.dia - j.empleo.desde) / 365 + 1.5); j.efectivo += ind; j.paro = 9; nota(S, 'mal', 'Te despiden', `${j.empleo.n} recorta plantilla. Cobras ${eur(ind)} y nueve meses de paro.`); S.aviso.push({ t: 'Te despiden de tu empleo', d: S.dia }); j.empleo = null } }

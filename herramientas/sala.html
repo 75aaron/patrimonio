@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="module">
+// Hoja de revisión de interiores. ?t=oficina&k=sede | ?t=casa&k=piso | ?t=sitio&k=banco | ?t=persona ; &a=giro &p=altura &e=etapa &z=zoom
+import * as T from 'three'; import { Interior } from '/src/mundo/interior.ts'; import { AMBIENTES } from '/src/mundo/ambiente.ts'; import { caraNombre, ropaNombre } from '/src/datos/caras.ts'
+const Q=new URLSearchParams(location.search),q=(k,d)=>Q.get(k)??d,cv=document.getElementById('c'),r=new T.WebGLRenderer({canvas:cv,antialias:true,stencil:true,preserveDrawingBuffer:true});r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.setPixelRatio(1.5)
+const I=new Interior(r),t=q('t','oficina'),k=q('k','estudio'),et=+q('e',2),N=['Marta Vila','Jordi Puig','Laia Serra','Pau Ferrer','Núria Soler','Marc Roca','Clara Bosch','Oriol Mas']
+const cz=document.createElement('canvas');cz.width=1024;cz.height=512;const x=cz.getContext('2d'),g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#7fa8cc');g.addColorStop(.55,'#dfe6e4');g.addColorStop(.56,'#a89f90');g.addColorStop(1,'#8d8577');x.fillStyle=g;x.fillRect(0,0,1024,512);const vista=new T.CanvasTexture(cz);vista.colorSpace=T.SRGBColorSpace
+const D={0:{},1:{mesa:'m1',silla:'s1',luz:'l1',pared:'p1',suelo:'f1',sofa:'v1',planta:'g1',almacen:'a1',cafe:'c1'},2:{mesa:'m2',silla:'s2',luz:'l2',pared:'p2',suelo:'f2',sofa:'v2',planta:'g2',almacen:'a2',cafe:'c1'},3:{mesa:'m3',silla:'s2',luz:'l3',pared:'p3',suelo:'f3',sofa:'v3',planta:'g3',almacen:'a2',cafe:'c2'},4:{mesa:'m4',silla:'s3',luz:'l4',pared:'p4',suelo:'f4',sofa:'v4',planta:'g3',almacen:'a3',cafe:'c2'}}
+const G=N.slice(0,+q('g',4)).map(n=>({cara:caraNombre(n),ropa:ropaNombre(n)})),s=()=>{const w=innerWidth,h=innerHeight;r.setSize(w,h,false);I.talla(w,h)};s();addEventListener('resize',s)
+I.pon({tipo:t,aspecto:{piel:1,pelo:0,tono:1,cuerpo:1,sexo:+q('s',0),cara:q('c',undefined)},ropa:q('r','smart'),local:k,hogar:k,sitio:k,decor:D[q('d',et)],gente:t==='oficina'?G:[],etapa:et,vista})
+if(Q.has('a'))I.az=I.azM=+q('a');if(Q.has('p'))I.pol=I.polM=+q('p');I.dM*=+q('z',1);I.d=I.dM;let a=performance.now(),n=0,ms=0;const b=()=>{const z=performance.now();I.pinta(Math.min(.1,(z-a)/1000),0,AMBIENTES[et]);r.getContext().finish();ms+=performance.now()-z;n++;a=z;window.info=()=>({n,ms:ms/n,tri:r.info.render.triangles});requestAnimationFrame(b)};b();window.I=I
+</script>

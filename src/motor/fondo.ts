@@ -1,6 +1,7 @@
 import type { Empresa, Estado, Oportunidad, Startup } from './tipos.ts'
 import { activas, elige, empresaDe, entre, entero, eur, id, lim, normal, nota, prob, suma } from './base.ts'
 import { valorCartera, vender, idx } from './bolsa.ts'
+import { mods, niv } from './plan.ts'
 import { gasta, equipo, nuevaEmpresa, vende, NOMBRES } from './empresa.ts'
 import { imagenEmpresa, reputacion } from './imagen.ts'
 import { cuotaPrestamo } from './base.ts'
@@ -9,13 +10,13 @@ export const valorFondo = (S: Estado, e: Empresa) => e.op.caja + valorCartera(S,
 const refIdx = (S: Estado) => S.bolsa.p[idx.IWDA] / S.macro.eurusd
 export function diaFondo(S: Estado, e: Empresa) { const o = e.op; if (e.estado !== 'activa') return; if (!o.ref) o.ref = refIdx(S) / 100; const v = valorFondo(S, e); if (o.aum > 0 && v > 0) o.vl *= v / o.aum; o.aum = v }
 export function mesFondo(S: Estado, e: Empresa) {
-  const o = e.op, x = negocio('gestora').x; if (e.estado !== 'activa') return
+  const o = e.op, x = negocio('gestora').x, kp = mods(e); if (e.estado !== 'activa') return
   const saca = (v: number) => { if (o.caja < v) for (const t of Object.keys(S.carteras[e.id] ?? {})) { if (o.caja >= v) break; const p = S.carteras[e.id][t], val = p.n * S.bolsa.p[idx[t]]; vender(S, e.id, t, lim((v - o.caja) / Math.max(1, val) * 1.15, .05, 1)) } const r = Math.min(v, Math.max(0, o.caja)); o.caja -= r; return r }
-  if (o.aum > 1000) { const g = saca(o.aum * x.gestion / 12); vende(S, e, g, 0) }
+  if (o.aum > 1000) { const g = saca(o.aum * x.gestion * kp.ref / 12); vende(S, e, g, 0) }
   if (o.hist.length % 12 === 11 && o.vl > o.hwm) { const ex = saca(o.aum * (1 - o.hwm / o.vl) * x.exito); vende(S, e, ex, 0); o.hwm = o.vl }
   o.hist.push({ d: S.dia, vl: +o.vl.toFixed(2), ref: +(refIdx(S) / o.ref).toFixed(2), aum: Math.round(o.aum) }); if (o.hist.length > 120) o.hist.shift()
   const n = Math.min(24, o.hist.length - 1), rel = n > 2 ? (o.vl / o.hist[o.hist.length - 1 - n].vl) / ((refIdx(S) / o.ref) / o.hist[o.hist.length - 1 - n].ref) - 1 : 0, edad = lim(o.hist.length / 36, .12, 1), rep = reputacion(S) / 100, img = imagenEmpresa(S, e) / 100, dem = S.macro.demanda.finanzas * S.mercados.gestora.tend, com = 1 + equipo(e, 'comercial') * .8
-  const entra = Math.max(0, (22000 + o.aum * .021) * (.25 + S.j.red / 38) * (.35 + rep * 1.3 + img * .5) * (.4 + edad) * lim(1 + rel * 9, .05, 3.4) * dem * com * Math.exp(normal(S, -.2, .55))), sale = o.aum * lim(.009 - rel * .11 + (S.macro.fase === 'recesion' ? .012 : 0), .003, .16)
+  const entra = Math.max(0, (22000 + o.aum * .021) * kp.dem * kp.af * (kp.exige ? lim((rep * 100 - kp.exige + 34) / 34, .2, 1.15) : 1) * (e.plan?.pub === 'instituciones' && o.hist.length < 24 ? .2 : 1) * (1 + (niv(e, 'marca') + niv(e, 'clientes')) * .25) * (.25 + S.j.red / 38) * (.35 + rep * 1.3 + img * .5) * (.4 + edad) * lim(1 + rel * 9, .05, 3.4) * dem * com * Math.exp(normal(S, -.2, .55))), sale = o.aum * lim(.009 - rel * .11 + (S.macro.fase === 'recesion' ? .012 : 0), .003, .16)
   const s = saca(sale); o.caja += entra; o.aum = valorFondo(S, e); o.clientes = Math.max(0, Math.round(o.clientes + entra / 38000 - o.clientes * (s / Math.max(1, o.aum + s)))); o.neto = entra - s
   if (sale > o.aum * .06 && o.aum > 2e5) nota(S, 'mal', `Tus clientes retiran ${eur(s)}`, 'Llevas tiempo por detrás del mercado.')
   if (!e.plantilla.some(p => p.puesto === 'compliance') && o.aum > 3e6) { o.comp++; if (o.comp === 3) nota(S, 'mal', 'La CNMV te da un aviso', 'Con más de 3 M€ gestionados necesitas a alguien de cumplimiento normativo.'); if (o.comp > 7 && prob(S, .2)) { gasta(S, e, 40000 + o.aum * .004, 'otros', 0); S.j.prestigio = lim(S.j.prestigio - 6, 0, 100); nota(S, 'mal', 'Multa de la CNMV'); o.comp = 3 } } else o.comp = 0

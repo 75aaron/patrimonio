@@ -11,7 +11,11 @@ export const ventas12 = (e: Empresa) => suma(e.meses.slice(-12), x => x.ventas)
 export const rentasPersonales = (S: Estado) => suma(S.inmuebles.filter(i => i.de === 'personal' && i.uso === 'alquilado'), i => i.renta)
 export const ingresoPersonal = (S: Estado) => (S.j.empleo ? netoMensual(S.j.empleo.bruto) : 0) + suma(S.empresas.filter(e => e.estado === 'activa'), e => e.sueldoPropio ? netoMensual(e.sueldoPropio) : e.forma === 'autonomo' ? Math.max(0, beneficio12(e) / 12 * .7) : 0) + rentasPersonales(S) * .7
 export const sobrecoste = (S: Estado) => (68 - S.j.credito) * .045 + ostentacion(S, patrimonio(S)) * 1.6 - (reputacion(S) - 40) * .008
-export function ofertas(S: Estado, de: Cuenta): Oferta[] {
+/** Lo que te rebaja tu gestora si te has reunido con ella hace menos de tres meses. */
+export const trato = (S: Estado) => S.dia - (S.vistos.gestora ?? -999) < 90 ? (S.vistos.gestoraK ?? 0) * .7 : 0
+/** Lo que te ofrece hoy el banco para una cuenta. */
+export const ofertas = (S: Estado, de: Cuenta) => ofertas0(S, de).map(o => o.tin ? { ...o, tin: +Math.max(1.5, o.tin - trato(S)).toFixed(2) } : o)
+function ofertas0(S: Estado, de: Cuenta): Oferta[] {
   const M = S.macro, j = S.j, out: Oferta[] = [], sp = sobrecoste(S), tiene = (n: string) => S.prestamos.some(p => p.a === de && p.n === n)
   if (j.insolvente > 0) return [{ id: 'no', n: 'Bancos cerrados', max: 0, tin: 0, meses: 0, aval: false, no: `Apareces en los ficheros de morosos. Te quedan ${Math.ceil(j.insolvente / 12)} año(s).`, frase: '' }]
   if (de === 'personal') {
@@ -55,7 +59,7 @@ export function prestamosMes(S: Estado) {
 export interface Hipoteca { entrada: number; presta: number; tin: number; meses: number; cuota: number; no?: string }
 export function hipoteca(S: Estado, de: Cuenta, precio: number, uso: 'hogar' | 'inversion', rentaEsperada = 0): Hipoteca {
   const M = S.macro, ltv = (uso === 'hogar' ? .8 : de === 'personal' ? .65 : .6) * lim(.35 + .65 * M.credito, .4, 1), presta = precio * ltv
-  const tin = +(M.euribor + (uso === 'hogar' ? -.1 : 1.15) + Math.max(-.2, sobrecoste(S)) * .5).toFixed(2), meses = uso === 'hogar' ? 360 : 300, cuota = cuotaPrestamo(presta, tin / 100, meses)
+  const tin = +(M.euribor + (uso === 'hogar' ? -.1 : 1.15) + Math.max(-.2, sobrecoste(S)) * .5 - trato(S) * .4).toFixed(2), meses = uso === 'hogar' ? 360 : 300, cuota = cuotaPrestamo(presta, tin / 100, meses)
   let no: string | undefined
   if (S.j.insolvente > 0 || S.j.credito < 42) no = 'Con tu historial ningún banco te da una hipoteca.'
   else if (de === 'personal') { if (cuotas(S, 'personal') + cuota > (ingresoPersonal(S) + rentaEsperada * .65) * .36) no = 'La cuota pasaría del 35 % de tus ingresos.' }

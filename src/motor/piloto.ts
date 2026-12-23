@@ -7,6 +7,8 @@ import { rentaPiso, valorPiso } from './valor.ts'
 import { comprar, valorCartera, vender } from './bolsa.ts'
 import { valorFondo } from './fondo.ts'
 import { MUEBLES } from '../datos/marcas.ts'
+import { mods, refPrecio } from './plan.ts'
+import { costeBajo, pasarASL } from './empresa.ts'
 /** Lo que hace una directora o un director cuando le delegas la empresa. c = competencia (0,4 a 1,6). */
 export function pilota(S: Estado, e: Empresa, c: number) {
   const o = e.op, n = negocio(e.neg), x = n?.x, u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto) / u.length : 0, fijo = costeMensual(e) + 400, meses = e.caja / Math.max(300, fijo)
@@ -14,10 +16,10 @@ export function pilota(S: Estado, e: Empresa, c: number) {
   if (e.plantilla.length + 1 > 1 && apretado(e) < 1) { const sig = e.local === 'casa' ? 'coworking' : e.local === 'coworking' ? 'estudio' : e.local === 'estudio' ? 'planta' : 'sede'; if (meses > 2) e.local = sig }
   if (e.modelo === 'producto') {
     const dd = Math.max(o.ped30 * x.uds / 30, .25), lead = PROV[o.prov].dias, cam = suma(o.pedidos, (p: any) => p.u); const rot = (o.stock + cam) / dd
-    const margen = o.precio / (1 + x.iva) * x.uds - (o.coste || x.coste.portugal) * x.uds - x.envio, cac = x.cpc * S.macro.ads / Math.max(.004, x.cvr * .85), sano = margen * (1 + x.repite * 7 * c) / cac
-    o.ads = o.stock < 5 ? 0 : Math.round(lim(Math.max(6, dd / x.uds * margen * .42) * lim(sano, .3, 1.5) * entre(S, .85, 1.15), 0, Math.max(0, e.caja) / 85))
-    if (rot < lead + 26 / c) { const prov = c > .9 && dd * 75 > 500 && x.coste.china < x.coste.portugal * .8 && x.devol < .1 ? 'china' : dd * 60 >= 150 ? 'portugal' : 'local'; let q = Math.round(Math.max(PROV[prov].min, dd * lim(entre(S, 60, 95) / Math.sqrt(c), 45, 120))); const cu = costeUnidad(S, e, prov, q) * 1.21; if (q * cu > e.caja * .75) q = Math.floor(e.caja * .75 / cu); if (q >= PROV[prov].min) pedirStock(S, e, prov, q); else if (e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21) >= 50) pedirStock(S, e, 'local', Math.min(q > 50 ? q : 60, Math.floor(e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21)))) }
-    o.precio = Math.round(x.pvp * S.macro.precios * (c > .8 ? 1 + Math.min(.12, e.marca / 700) : entre(S, .88, 1.08)) * 2) / 2
+    const margen = o.precio / (1 + x.iva) * x.uds - (o.bajo && o.stock < 2 ? costeBajo(S, e) : o.coste || x.coste.portugal * mods(e).coste) * x.uds - x.envio, cac = x.cpc * S.macro.ads / Math.max(.004, x.cvr * .85), sano = margen * (1 + x.repite * 7 * c) / cac
+    o.ads = o.stock < 5 && !o.bajo ? 0 : Math.round(lim(Math.max(6, dd / x.uds * margen * .42) * lim(sano, .3, 1.5) * entre(S, .85, 1.15), 0, Math.max(0, e.caja) / 85))
+    if (rot < lead + 26 / c && !(o.bajo && (o.ped30 < 22 || e.caja < 1500))) { const prov = c > .9 && dd * 75 > 500 && x.coste.china < x.coste.portugal * .8 && x.devol < .1 ? 'china' : dd * 60 >= 150 ? 'portugal' : 'local'; let q = Math.round(Math.max(PROV[prov].min, dd * lim(entre(S, 60, 95) / Math.sqrt(c), 45, 120))); const cu = costeUnidad(S, e, prov, q) * 1.21; if (q * cu > e.caja * .75) q = Math.floor(e.caja * .75 / cu); if (q >= PROV[prov].min) pedirStock(S, e, prov, q); else if (e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21) >= 50) pedirStock(S, e, 'local', Math.min(q > 50 ? q : 60, Math.floor(e.caja * .8 / (costeUnidad(S, e, 'local', 60) * 1.21)))) }
+    o.precio = Math.round(refPrecio(S, e) * (c > .8 ? 1 + Math.min(.12, e.marca / 700) : entre(S, .88, 1.08)) * 2) / 2
     if (o.ped30 > 240 && !o.tresPL && !e.plantilla.some(p => p.puesto === 'almacen')) o.tresPL = true
     if (o.web < 62 && e.caja > 9000) { e.caja -= 1500; e.mes.otros += 1240; e.ivaSop += 260; o.web += 14 }
     const nec = necesaria(S, e) - horas(S, e) / 38 - e.plantilla.length; if (nec > .5 / c && meses > 2.5) contratar(S, e, mejorDe(e.plantilla.length % 2 ? 'soporte' : 'marketing')); else if (nec < -1.6 && ben < 0 && e.plantilla.length) despedir(S, e, [...e.plantilla].sort((a, b) => a.prod - b.prod)[0].id)
@@ -27,7 +29,7 @@ export function pilota(S: Estado, e: Empresa, c: number) {
     if (meses > 11 && dev < 1 + mrr / 9000 + (e.ultRonda ? 2 : 0) && e.caja > 42000) contratar(S, e, mejorDe('programador'))
     if (x.ventas && mrr > 6000 && meses > 9 && e.plantilla.filter(p => p.puesto === 'comercial').length < mrr / 11000) contratar(S, e, mejorDe('comercial'))
     if (necesaria(S, e) > e.plantilla.length + 1.6 && meses > 6) contratar(S, e, mejorDe('soporte')); if (meses < 5 && ben < -2000 && e.plantilla.length) despedir(S, e, [...e.plantilla].sort((a, b) => a.prod - b.prod)[0].id)
-    if (o.fase === 'lanzado' && !o.ronda && (meses < 9 || ben < 0) && o.rondas < 4 && prob(S, .16 * c)) o.ronda = { meses: 4 }
+    if (o.fase === 'lanzado' && !o.ronda && (meses < 9 || ben < 0) && o.rondas < 4 && prob(S, .16 * c)) { if (e.forma !== 'sl') pasarASL(S, e); if (e.forma === 'sl') o.ronda = { meses: 4 } }
   } else if (e.modelo === 'servicios') {
     const pend = suma(o.proy, (p: any) => p.hrs - p.hec), nof = e.plantilla.filter(p => p.puesto === x.puesto).length, sem = pend / Math.max(18, 20 + nof * x.util); o.tarifa = +lim(.9 + o.fama / 190 + (sem > 7 ? .1 : sem < 2 ? -.09 : 0) * c, .75, 1.6).toFixed(2); o.max = c > .8 ? 9 : 14
     if (sem > 6 && meses > 4 && ben > 500 && u.length > 2 && ben > (e.plantilla.length ? 1200 : 700)) contratar(S, e, mejorDe(x.puesto)); else if (sem < 1.6 && nof > 0 && ben < -1500 && u.length > 2) despedir(S, e, e.plantilla.filter(p => p.puesto === x.puesto).sort((a, b) => a.prod - b.prod)[0].id)

@@ -6,7 +6,7 @@ export interface Pin { id: string; x: number; y: number; h?: number }
 const lim = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 export class Mundo {
   r: T.WebGLRenderer; esc = new T.Scene(); cam = new T.PerspectiveCamera(32, 1, 5, 40000); luz: Luz; c!: Ciudad; interior: Interior; modo: 'ciudad' | 'interior' = 'ciudad'
-  v = { x: -100, z: -100, d: 2600, az: .5, pol: .95 }; m = { ...this.v }; corre = true; margen = 0; margenM = 0; sucio = true; pines: Pin[] = []; alPintar: (p: { id: string; x: number; y: number; ve: boolean; d: number }[]) => void = () => { }; fps = 0
+  v = { x: -100, z: -100, d: 2600, az: .5, pol: .95 }; m = { ...this.v }; corre = true; margen = 0; margenM = 0; menu = 0; sucio = true; pines: Pin[] = []; alPintar: (p: { id: string; x: number; y: number; ve: boolean; d: number }[]) => void = () => { }; fps = 0
   private t0 = 0; private sombra = new T.Vector4(1e9, 0, 0, 0); private tec = new Set<string>(); private ult = 0; private tmp = new T.Vector3(); private giro = 0
   cv: HTMLCanvasElement
   constructor(cv: HTMLCanvasElement, etapa: number) { this.cv = cv
@@ -43,12 +43,12 @@ export class Mundo {
     const f = 1 - Math.exp(-dt * 7); let dif = 0; for (const k of ['x', 'z', 'd', 'az', 'pol'] as const) { const d = m[k] - v[k]; v[k] += d * f; dif += Math.abs(d) / (k === 'az' || k === 'pol' ? .002 : v.d * .0006) } this.margen += (this.margenM - this.margen) * f; dif += Math.abs(this.margenM - this.margen)
     const amb = this.luz.paso(dt); this.sucio = dif > 1 || amb
     if (this.corre) U.tiempo.value += dt
-    if (this.modo === 'interior') { this.sucio = this.interior.pinta(dt, this.margen, this.luz.a) && false || this.sucio; this.alPintar([]); return }
+    if (this.modo === 'interior') { this.sucio = this.interior.pinta(dt, this.margen, this.luz.a, this.menu) && false || this.sucio; this.alPintar([]); return }
     const W = this.cv.clientWidth, H = this.cv.clientHeight, y = terreno(v.x, -v.z), s = Math.sin(v.pol), cy = v.d * Math.cos(v.pol); let px = v.x + Math.sin(v.az) * v.d * s, pz = v.z + Math.cos(v.az) * v.d * s; const py = Math.max(y + cy, terreno(px, -pz) + 45); this.cam.position.set(px, py, pz); this.cam.lookAt(v.x, y + v.d * .02, v.z); this.cam.near = Math.max(4, v.d * .05); this.cam.far = 42000; if (this.margen > 1) this.cam.setViewOffset(W, H, this.margen / 2, 0, W, H); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld()
     this.luz.niebla.near = v.d * 1.1 + 900; this.luz.niebla.far = (v.d * 2.6 + 7200) / this.luz.a.niebla
     const rad = lim(v.d * .85, 260, 3600), sm = this.sombra; if (amb || Math.hypot(v.x - sm.x, v.z - sm.z) > rad * .22 || Math.abs(rad - sm.w) > sm.w * .16) { sm.set(v.x, 0, v.z, rad); this.luz.enfoca(this.tmp.set(v.x - Math.sin(v.az) * rad * .25, y, v.z - Math.cos(v.az) * rad * .25), rad * 1.35) }
     const cerca = v.d < 2900; for (const a of this.c.arboles) a.visible = cerca; this.c.autos.visible = v.d < 2300; if (this.c.autos.visible && (this.corre || this.sucio)) this.c.mueve(this.corre ? dt : 0, this.tmp.set(v.x, 0, v.z), v.d * 1.25 + 300)
     this.r.toneMappingExposure = this.luz.expo * .8; this.r.render(this.esc, this.cam)
-    const out = this.pines.map(p => { const w = this.tmp.set(p.x, terreno(p.x, p.y) + (p.h ?? 30), -p.y).project(this.cam); return { id: p.id, x: (w.x + 1) / 2 * W, y: (1 - w.y) / 2 * H, ve: w.z < 1 && Math.abs(w.x) < 1.05 && Math.abs(w.y) < 1.05, d: v.d } }); this.alPintar(out)
+    const out = this.pines.map(p => { const w = this.tmp.set(p.x, terreno(p.x, p.y) + (p.h ?? 30), -p.y).project(this.cam); const f = w.z < 1 ? 1 : -9; return { id: p.id, x: (w.x * f + 1) / 2 * W, y: (1 - w.y * f) / 2 * H, ve: w.z < 1 && Math.abs(w.x) < 1.05 && Math.abs(w.y) < 1.05, d: v.d } }); this.alPintar(out)
   }
 }

@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#c9c6bf;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+import * as T from 'three'; import { figura, persona, animaPersona, CARAS } from '/src/mundo/gente.ts'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+const q=new URLSearchParams(location.search),v=q.get('v')??'f',W=innerWidth,H=innerHeight
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(devicePixelRatio);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1;document.body.append(r.domElement)
+const s=new T.Scene();s.background=new T.Color('#b9b5ac');s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.55
+const l=new T.DirectionalLight('#fff1df',2.6);l.position.set(-3,5,5);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.camera.left=-7;l.shadow.camera.right=7;l.shadow.bias=-.0005;l.shadow.normalBias=.02;s.add(l)
+const p=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:'#a9a59c',roughness:.9}));p.rotation.x=-Math.PI/2;p.receiveShadow=true;s.add(p)
+const L=[],R=['basico','trabajo','startup','smart','creativo','blazer','traje','medida','discreto','gala']
+const sx=v[0]==='m'?0:1,cara=+(q.get('c')??0)
+if(v.length===1)CARAS[sx].forEach((c,i)=>L.push(figura(c)))
+else if(v[1]==='r')R.forEach(x=>L.push(persona({sexo:sx,cara:CARAS[sx][cara],piel:1,pelo:0,tono:0,cuerpo:0},x)))
+else if(v[1]==='g')['quieto','habla','mesa','silla','piensa','movil','anda'].forEach(x=>L.push(figura(CARAS[sx][cara],undefined,{gesto:x})))
+L.forEach((g,i)=>{g.position.x=(i-(L.length-1)/2)*.95;s.add(g)})
+const z=q.get('z'),c=new T.PerspectiveCamera(z?14:24,W/H,.1,60);if(z){const x=(+z-(L.length-1)/2)*.95;c.position.set(x-.5,1.62,3.4);c.lookAt(x,1.5,0)}else{c.position.set(0,1.5,L.length*1.32/ (W/H) *1.75);c.lookAt(0,.93,0)}
+const t0=performance.now();window.T0=()=>{const t=(performance.now()-t0)/1000;L.forEach((g,i)=>animaPersona(g,t,i*1.7));r.render(s,c)};const b=()=>{T0();requestAnimationFrame(b)};b()
+</script>
