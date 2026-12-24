@@ -7,7 +7,7 @@ export interface Mod { dem?: number; riv?: number; mvp?: number; ref?: number; r
 export interface Idea { id: string; n: string; x: string; af: Record<string, number>; m: Mod }
 export interface Publico { id: string; n: string; x: string; m: Mod; exige?: number }
 export interface Canal { id: string; n: string; cf: number; marca: number; af: Record<string, number> }
-export interface Proyecto { id: string; n: string; x: string; e: number; dias: number; pide?: [que: 'ventas' | 'clientes' | 'sl' | 'fama' | 'historial', cuanto: number]; m: Mod; marca?: number }
+export interface Proyecto { id: string; n: string; x: string; e: number; dias: number; pide?: [que: 'ventas' | 'clientes' | 'sl' | 'fama' | 'historial' | 'gente' | 'aum', cuanto: number]; m: Mod; marca?: number }
 const I = (id: string, n: string, x: string, af: Record<string, number>, m: Mod = {}): Idea => ({ id, n, x, af, m })
 /* ---------- públicos ---------- */
 const GENTE: Publico[] = [

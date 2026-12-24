@@ -3,6 +3,7 @@ import { cuotaPrestamo, empresaDe, id, lim, nota, suma, eur, viva } from './base
 import { netoMensual } from '../datos/fiscal.ts'
 import { imagenEmpresa, ostentacion, reputacion } from './imagen.ts'
 import { patrimonio } from './valor.ts'
+import { opcion } from './departamentos.ts'
 export interface Oferta { id: string; n: string; max: number; tin: number; meses: number; aval: boolean; no?: string; frase: string }
 export const cuotas = (S: Estado, de: Cuenta) => suma(S.prestamos.filter(p => p.a === de), p => p.cuota)
 export const deuda = (S: Estado, de: Cuenta) => suma(S.prestamos.filter(p => p.a === de), p => p.pend)
@@ -29,7 +30,7 @@ function ofertas0(S: Estado, de: Cuenta): Oferta[] {
   const e = empresaDe(S, de)!, b = beneficio12(e), serv = cuotas(S, de) * 12, edad = (S.dia - e.fundada) / 30, img = imagenEmpresa(S, e)
   out.push({ id: 'micro', n: 'Microcrédito para negocios', max: 30000 * Math.min(1, M.credito + .1), tin: +(M.euribor + 3.4 + Math.max(0, sp) * .5).toFixed(2), meses: 72, aval: true, no: tiene('Microcrédito para negocios') ? 'Solo se concede uno por empresa.' : edad > 36 ? 'Es para empresas de menos de tres años.' : j.credito < 45 ? 'Tu historial no llega al mínimo.' : e.modelo === 'inmo' || e.modelo === 'fondo' ? 'No financia inversión ni inmuebles.' : undefined, frase: 'Como los de MicroBank: piden plan de negocio, no garantías.' })
   const max = Math.max(0, (b * .55 - serv) * 3.7) * M.credito * lim(j.credito / 68, .3, 1.15) * (.88 + img / 420)
-  out.push({ id: 'pyme', n: 'Préstamo para la empresa', max: Math.floor(max / 1000) * 1000, tin: +(M.euribor + 1.92 + sp + (edad < 24 ? .9 : 0)).toFixed(2), meses: 60, aval: max > 60000 || j.credito < 70, no: edad < 12 ? 'El banco pide al menos un año de cuentas.' : max < 3000 ? 'Tus beneficios no cubren otra cuota.' : undefined, frase: 'Te prestan según lo que ganas, no según lo que sueñas.' })
+  out.push({ id: 'pyme', n: 'Préstamo para la empresa', max: Math.floor(max / 1000) * 1000, tin: +(M.euribor + 1.92 + sp + (edad < 24 ? .9 : 0) - (opcion(e, 'cuentas').id === 'auditor' ? .35 : 0) - (e.plantilla.some(p => p.puesto === 'financiero') ? .3 : 0)).toFixed(2), meses: 60, aval: max > 60000 || j.credito < 70, no: edad < 12 ? 'El banco pide al menos un año de cuentas.' : max < 3000 ? 'Tus beneficios no cubren otra cuota.' : undefined, frase: 'Te prestan según lo que ganas, no según lo que sueñas.' })
   if (e.modelo === 'saas') { const cap = Math.min(300000, e.invertido * .9) * M.credito; out.push({ id: 'enisa', n: 'Préstamo participativo ENISA', max: Math.floor(cap / 1000) * 1000, tin: +(M.euribor + 3.75).toFixed(2), meses: 84, aval: false, no: tiene('Préstamo participativo ENISA') ? 'Ya tienes uno.' : e.op.fase !== 'lanzado' ? 'Piden el producto en el mercado.' : cap < 25000 ? 'Piden que tú y tus socios hayáis puesto al menos lo mismo (mínimo 25.000 €).' : undefined, frase: 'Público y sin aval, para empresas con innovación.' }) }
   return out
 }

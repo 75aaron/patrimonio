@@ -1,5 +1,6 @@
 import type { Estado, Jugador } from './tipos.ts'
-import { activas, empresaDe, entre, eur, fecha, id, lim, nota, prob, suma, viva } from './base.ts'
+import { activas, empresaDe, entre, eur, fecha, id, lim, nota, opera, prob, suma, viva } from './base.ts'
+import { mesMesa, arrancaMesa } from './mesa.ts'
 import { macroInicial, macroMes } from './macro.ts'
 import { bolsaAlDia, bolsaDia, bolsaInicial, bono10, dividendos, planesMes } from './bolsa.ts'
 import { empujones, exteriorDia, exteriorInicial, mundoMes } from './exterior.ts'
@@ -37,21 +38,21 @@ function diaOps(S: Estado) {
   if (n('startup') < 5 && prob(S, .018 + S.j.red * .0006)) S.ops.push(generaStartup(S)); if (n('empresa') < 5 && prob(S, .014 + S.j.red * .0005)) S.ops.push(generaEmpresa(S))
 }
 /** Partidas guardadas antes de que existiera algún negocio. */
-export function ponAlDia(S: Estado) { const m = mercadosIniciales({ ...S, rng: S.rng } as Estado); for (const k in m) S.mercados[k] ??= m[k]; S.inv ??= {}; S.sigue ??= []; S.ordenes ??= []; S.planes ??= []; S.mundo ??= exteriorInicial(S); S.macro.demanda = { ...macroInicial().demanda, ...S.macro.demanda }; bolsaAlDia(S); for (const e of S.empresas) completa(S, e); S.j.animo ??= 62; S.j.cercanos ??= 60; caracter(S); if (!S.rel) { S.rel = {}; if (S.dia > 60) { conoce(S); if (S.j.red > 25) conoce(S) } } return S }
+export function ponAlDia(S: Estado) { const m = mercadosIniciales({ ...S, rng: S.rng } as Estado); for (const k in m) S.mercados[k] ??= m[k]; S.inv ??= {}; S.sigue ??= []; S.ordenes ??= []; S.planes ??= []; S.mundo ??= exteriorInicial(S); S.macro.demanda = { ...macroInicial().demanda, ...S.macro.demanda }; bolsaAlDia(S); for (const e of S.empresas) { completa(S, e); if (e.modelo === 'fondo') arrancaMesa(S, e) } S.j.animo ??= 62; S.j.cercanos ??= 60; caracter(S); if (!S.rel) { S.rel = {}; if (S.dia > 60) { conoce(S); if (S.j.red > 25) conoce(S) } } return S }
 /** Avanza un día. Todo lo que pasa en el juego pasa aquí. */
 export function avanzar(S: Estado) {
   S.dia++; const f = fecha(S.dia), D = f.getUTCDate(), m = f.getUTCMonth(), lunes = f.getUTCDay() === 1
   exteriorDia(S); bolsaDia(S, S.dia % 7 === 5 || S.dia % 7 === 6 ? {} : empujones(S)); diaJugador(S); seViste(S); diaOcio(S); seViste(S); for (const e of S.empresas) { diaEmpresa(S, e); if (e.modelo === 'fondo') diaFondo(S, e) } diaInmuebles(S); diaOps(S); diaAcciones(S); diaFichajes(S)
-  if (lunes) { const h = S.mundo.hist; h.push([S.dia, +S.mundo.vix.toFixed(1), miedo(S), +bono10(S).toFixed(2), +S.mundo.pmi.toFixed(1), S.mundo.bce]); if (h.length > 260) h.shift(); S.hist.push({ d: S.dia, v: Math.round(patrimonio(S)) }); if (S.hist.length > 1600) S.hist = S.hist.filter((_, i) => i % 2 === 0); for (const e of activas(S)) if (e.delega) { const d = e.plantilla.find(p => p.puesto === 'director'); if (d) pilota(S, e, d.prod * (.6 + d.animo / 175)) } }
+  if (lunes) { const h = S.mundo.hist; h.push([S.dia, +S.mundo.vix.toFixed(1), miedo(S), +bono10(S).toFixed(2), +S.mundo.pmi.toFixed(1), S.mundo.bce]); if (h.length > 260) h.shift(); S.hist.push({ d: S.dia, v: Math.round(patrimonio(S)) }); if (S.hist.length > 1600) S.hist = S.hist.filter((_, i) => i % 2 === 0); for (const e of S.empresas.filter(opera)) if (e.delega) { const d = e.plantilla.find(p => p.puesto === 'director'); if (d) pilota(S, e, d.prod * (.6 + d.animo / 175)) } }
   if (D === 1) {
-    mundoMes(S, macroMes(S)); mesInmuebles(S); for (const e of S.empresas) { mesEmpresa(S, e); if (e.modelo === 'fondo') mesFondo(S, e) } mesPromos(S); prestamosMes(S); mesJugador(S); mesRivales(S); mesStartups(S); mesEventos(S); mesAcciones(S); planesMes(S); mesEtapas(S)
+    mundoMes(S, macroMes(S)); mesInmuebles(S); for (const e of S.empresas) { mesEmpresa(S, e); if (e.modelo === 'fondo' && viva(e)) { mesFondo(S, e); mesMesa(S, e) } } mesPromos(S); prestamosMes(S); mesJugador(S); mesRivales(S); mesStartups(S); mesEventos(S); mesAcciones(S); planesMes(S); mesEtapas(S)
     if (m % 3 === 0) dividendos(S)
     if (m === 0) { cierreAnual(S, f.getUTCFullYear() - 1); cierreFiscal(S) }
-    for (const e of activas(S)) { if (e.delega && e.caja > 0) continue; if (e.rojo > 12 && e.rojo < 76) lanza(S, 'sinCaja', { e: e.id, v: Math.max(2500, Math.round((-e.caja + costeMensual(e) * 2 + 1500) / 500) * 500) }) }
+    for (const e of S.empresas.filter(opera)) { if (e.delega && e.caja > 0) continue; if (e.rojo > 12 && e.rojo < 76) lanza(S, 'sinCaja', { e: e.id, v: Math.max(2500, Math.round((-e.caja + costeMensual(e) * 2 + 1500) / 500) * 500) }) }
     if (S.j.efectivo < -Math.max(3500, ingresoPersonal(S) * 2.5) && S.dia - (S.vistos.rojoP ?? -999) > 75) lanza(S, 'personalRojo', {})
     if (S.j.efectivo < -Math.max(16000, ingresoPersonal(S) * 9) && !S.decisiones.some(d => d.ev === 'personalRojo')) concursoPersonal(S)
   }
   if (D === 20 && m % 3 === 0) ivaTrimestre(S); if (D === 25 && m === 6) pagarSociedades(S)
-  vencimientosHacienda(S); caducan(S); for (const e of [...activas(S)]) if (e.rojo > 78) cerrar(S, e, 'concurso')
+  vencimientosHacienda(S); caducan(S); for (const e of S.empresas.filter(opera)) if (e.rojo > 78) cerrar(S, e, 'concurso')
   if (lunes) { ocasiones(S, lanza) }
 }

@@ -5,7 +5,7 @@ import { eur, fechaTxt, pct } from '../motor/base.ts'
 import { negocio } from '../datos/negocios.ts'
 import { AREAS, COBRO, PLANES, POSICION, PROPIA, canales, type Area } from '../datos/planes.ts'
 import { enCanal, enPapel, escala, falta, idea, inversionMes, lanzaProyecto, modsPlan, niv, ponCanal, ponPlan, proyectosDe, publico, resumen } from '../motor/plan.ts'
-import { haz } from './juego.ts'
+import { haz, pest } from './juego.ts'
 import { B, Barra, Confirma } from './piezas.tsx'
 import { I } from './iconos.tsx'
 export const nIdea = (e: Empresa) => !e.plan ? null : e.plan.idea === 'propia' ? e.plan.texto || 'Idea propia' : idea(e.neg, e.plan.idea)?.n ?? null
@@ -28,7 +28,7 @@ export function Plan({ S, e }: { S: Estado; e: Empresa }) {
   const pos = POSICION.find(x => x.id === e.plan!.pos)?.n, co = COBRO[e.neg]?.find(x => x.id === e.plan!.cobro)?.n, L: [string, string, string, string][] = [['idea', 'Qué hace', nIdea(e) ?? '', e.plan.idea === 'propia' ? 'Tu propia idea' : idea(e.neg, e.plan.idea)?.x ?? ''], ['pub', 'Para quién', publico(e.neg, e.plan.pub)?.n ?? '', publico(e.neg, e.plan.pub)?.x ?? ''], ...(conPos(e.neg) ? [['como', 'Cómo se vende', [pos, co].filter(Boolean).join(', '), POSICION.find(x => x.id === e.plan!.pos)?.x ?? ''] as [string, string, string, string]] : [])]
   return <><section><h2>A qué os dedicáis</h2><div class="lista">{L.map(([k, t, v, x]) => <div class="col g10"><div class="fila"><span class="fila ini"><span class="icp"><I n={k === 'idea' ? 'chispa' : k === 'pub' ? 'equipo' : 'diana'} /></span><span><small class="bl">{t}</small><b>{v}</b><small class="bl">{x}</small></span></span>{ab !== k && <B peq on={() => { sa(k); sb(e.plan!) }}>Cambiar</B>}</div>
       {ab === k && <>{k === 'idea' ? <QueHace neg={e.neg} p={b} set={set} /> : k === 'pub' ? <ParaQuien neg={e.neg} p={b} set={set} /> : <Como neg={e.neg} p={b} set={set} />}<Resumen neg={e.neg} p={b} />{!libre && <p class="peq nal">{pre[k]}</p>}<div class="fila ini g10">{libre ? <B peq pri no={!cambia || !listo(b)} on={pon}>Guardar</B> : cambia && listo(b) ? <Confirma peq si="Sí, cambiar" on={pon}>Cambiar el plan</Confirma> : null}<B peq on={() => sa('')}>Dejarlo como está</B></div></>}</div>)}</div></section>
-    {e.modelo !== 'inmo' && e.modelo !== 'participada' && <Invertir S={S} e={e} />}{proyectosDe(e).length > 0 && <Proyectos S={S} e={e} />}</>
+    {e.modelo !== 'inmo' && e.modelo !== 'participada' && <Invertir S={S} e={e} />}{(e.proys?.length ?? 0) > 0 && <Proyectos S={S} e={e} l={proyectosDe(e).filter(p => e.proys!.some(x => x.id === p.id))} t="Proyectos en marcha" />}{proyectosDe(e).length > 0 && <section class="col g10"><h2>Proyectos para crecer</h2><p>Hay {proyectosDe(e).filter(p => !e.hechos?.includes(p.id)).length} por hacer, repartidos entre los departamentos.</p><B solo on={() => pest('e' + e.id, 'dep')}>Ver departamentos</B></section>}</>
 }
 /* ---------- en qué se gasta el dinero ---------- */
 function Invertir({ S, e }: { S: Estado; e: Empresa }) {
@@ -36,8 +36,8 @@ function Invertir({ S, e }: { S: Estado; e: Empresa }) {
   return <section class="col g10"><div class="fila"><h2 style={{ margin: 0 }}>En qué inviertes cada mes</h2><b class="nw">{eur(tot)} al mes</b></div><p class="t2 peq">Se nota poco a poco: tarda un par de meses en subir y otros tantos en perderse si lo dejas.{m && tot > 0 && m.ventas > 0 ? ` Es un ${pct(tot / m.ventas, 0)} de lo que vendiste el último mes.` : ''}</p>
     {L.map(a => { const v = e.areas?.[a] ?? 0, n = niv(e, a); return <div class="col"><Barra t={AREAS[a].n} v={Math.min(v, max)} max={max} paso={10} set={x => haz(() => { (e.areas ??= {})[a] = x })} x={AREAS[a].x[e.modelo] ?? AREAS[a].x.d} /><div class="medidor" style={{ gridTemplateColumns: '166px 1fr 74px' }}><span class="t2 peq">Se nota</span><div class="barra"><i style={{ width: n * 100 + '%' }} /></div><b class="peq">{n < .05 ? 'nada' : n < .3 ? 'un poco' : n < .6 ? 'bastante' : 'mucho'}</b></div></div> })}</section>
 }
-function Proyectos({ S, e }: { S: Estado; e: Empresa }) {
-  return <section><h2>Proyectos para crecer</h2><div class="lista">{proyectosDe(e).map(p => { const ya = e.hechos?.includes(p.id), en = e.proys?.find(x => x.id === p.id), f = falta(S, e, p), c = p.e * S.macro.precios * 1.21; return <div class="fila"><span class="cre"><b>{p.n}</b><small class="bl">{p.x} {!ya && !en && `Unos ${p.dias} días.`}</small></span>{ya ? <span class="et v">Hecho</span> : en ? <span class="t2 peq nw">listo el {fechaTxt(en.fin, true)}</span> : f ? <span class="t2 peq der" style={{ maxWidth: '150px' }}>{f}</span> : <Confirma peq si={`Sí, pagar ${eur(c)}`} on={() => haz(S => lanzaProyecto(S, e, p.id), 'En marcha.')}>{eur(c)}</Confirma>}</div> })}</div></section>
+export function Proyectos({ S, e, l = proyectosDe(e), t = 'Proyectos para crecer' }: { S: Estado; e: Empresa; l?: ReturnType<typeof proyectosDe>; t?: string }) {
+  return <section><h2>{t}</h2><div class="lista">{l.map(p => { const ya = e.hechos?.includes(p.id), en = e.proys?.find(x => x.id === p.id), f = falta(S, e, p), c = p.e * S.macro.precios * 1.21; return <div class="fila"><span class="cre"><b>{p.n}</b><small class="bl">{p.x} {!ya && !en && `Unos ${p.dias} días.`}</small></span>{ya ? <span class="et v">Hecho</span> : en ? <span class="t2 peq nw">listo el {fechaTxt(en.fin, true)}</span> : f ? <span class="t2 peq der" style={{ maxWidth: '150px' }}>{f}</span> : <Confirma peq si={`Sí, pagar ${eur(c)}`} on={() => haz(S => lanzaProyecto(S, e, p.id), 'En marcha.')}>{eur(c)}</Confirma>}</div> })}</div></section>
 }
 /* ---------- anuncios, canal a canal ---------- */
 export function Canales({ S, e, max }: { S: Estado; e: Empresa; max: number }) {

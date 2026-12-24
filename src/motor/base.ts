@@ -20,8 +20,14 @@ export const eur = (v: number, dec = 0) => { const a = Math.abs(v); const s = v 
   return s + a.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' as any }) + ' €' }
 export const pct = (v: number, d = 1) => (v * 100).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') + ' %'
 export const nota = (S: Estado, k: Noticia['k'], t: string, x?: string, o?: { h?: string; v?: string[] }) => { const n: Noticia = { d: S.dia, t, x, k }; if (o?.h) n.h = o.h; if (o?.v?.length) n.v = o.v; S.noticias.unshift(n); if (S.noticias.length > 260) S.noticias.length = 260 }
-export const empresaDe = (S: Estado, i: string) => S.empresas.find(e => e.id === i)
+/** `e12` es la cuenta de la empresa (en una gestora, el dinero de sus clientes) y `e12:p`, el capital propio de la gestora. */
+export const propia = (c: string) => c.endsWith(':p')
+export const empresaDe = (S: Estado, i: string) => { const k = propia(i) ? i.slice(0, -2) : i; return S.empresas.find(e => e.id === k) }
 export const viva = (e: Empresa) => e.estado === 'activa' || e.estado === 'tramite'
 export const activas = (S: Estado) => S.empresas.filter(e => e.estado === 'activa')
+/** Una gestora trabaja desde el primer día con su propio dinero, aunque la CNMV aún no le deje llevar el de otros. */
+export const opera = (e: Empresa) => e.estado === 'activa' || e.estado === 'tramite' && e.modelo === 'fondo'
 export const suma = <T,>(a: T[], f: (x: T) => number) => { let s = 0; for (const x of a) s += f(x); return s }
 export const cuotaPrestamo = (p: number, tin: number, m: number) => { const i = tin / 12; return i ? p * i / (1 - (1 + i) ** -m) : p / m }
+/** Dos cifras y ceros: 26.222 se queda en 26.000. */
+export const redondo = (v: number) => { if (v < 100) return Math.round(v); const p = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p }

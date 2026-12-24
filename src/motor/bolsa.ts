@@ -1,5 +1,5 @@
-import type { Cuenta, Estado, Bolsa, Inversion, Operacion, Orden } from './tipos.ts'
-import { cola, empresaDe, entre, eur, fecha, lim, normal, nota, prob, r } from './base.ts'
+import type { Cuenta, Empresa, Estado, Bolsa, Inversion, Operacion, Orden } from './tipos.ts'
+import { cola, empresaDe, entre, eur, fecha, lim, normal, nota, prob, propia, r } from './base.ts'
 import pasado from '../datos/historia.json' with { type: 'json' }
 import datos from '../datos/valores.json' with { type: 'json' }
 import { TASA_TOBIN } from '../datos/fiscal.ts'
@@ -136,12 +136,16 @@ export const rentaDiv = (S: Estado, i: number) => { const v = VALORES[i], B = S.
 export function dividendos(S: Estado) { // trimestrales, con el 19 % retenido
   for (const c in S.carteras) for (const t in S.carteras[c]) { const i = idx[t], y = rentaDiv(S, i); if (!y) continue; const b = S.carteras[c][t].n * enEur(S, i) * y / 4
     inv(S, c).div += c === 'personal' ? b * .81 : b; apunta(S, c, { d: S.dia, t, k: 'd', n: S.carteras[c][t].n, p: S.bolsa.p[i], e: c2(c === 'personal' ? b * .81 : b) })
-    if (c === 'personal') { S.j.efectivo += b * .81; S.j.fisc.ahorro += b; S.j.fisc.retA += b * .19 } else { const e = empresaDe(S, c); if (e) { if (e.modelo === 'fondo') e.op.caja += b; else { e.caja += b; e.fisc.base += b } } } }
+    if (c === 'personal') { S.j.efectivo += b * .81; S.j.fisc.ahorro += b; S.j.fisc.retA += b * .19 } else { const e = empresaDe(S, c); if (e) { if (deClientes(e, c)) e.op.caja += b; else { e.caja += b; e.fisc.base += b } } } }
 }
 /** Lo que un análisis de la empresa sugiere que vale. Con más conocimientos de finanzas, menos ruido. */
 export const estimacion = (S: Estado, i: number) => { const v = VALORES[i]; if (v.etf || v.pe === null && v.bpa === null || v.s === 'materias' || v.s === 'cripto') return null; const err = .34 * (1 - S.j.hab.finanzas / 135); return S.bolsa.p[i] * Math.exp(S.bolsa.q[i] - S.bolsa.x[i] + S.bolsa.ruido[i] * err) }
-export const cajaDe = (S: Estado, c: Cuenta) => c === 'personal' ? S.j.efectivo : (() => { const e = empresaDe(S, c)!; return e.modelo === 'fondo' ? e.op.caja : e.caja })()
-const mueve = (S: Estado, c: Cuenta, v: number) => { if (c === 'personal') S.j.efectivo += v; else { const e = empresaDe(S, c)!; if (e.modelo === 'fondo') e.op.caja += v; else e.caja += v } }
+/** En una gestora hay dos bolsillos: el dinero de los clientes y el suyo. */
+export const deClientes = (e: Empresa, c: Cuenta) => e.modelo === 'fondo' && !propia(c)
+export const cajaDe = (S: Estado, c: Cuenta) => c === 'personal' ? S.j.efectivo : (() => { const e = empresaDe(S, c)!; return deClientes(e, c) ? e.op.caja : e.caja })()
+/** Entra dinero en una cuenta y la ganancia tributa donde toca. */
+export const cobraEn = (S: Estado, c: Cuenta, v: number, g: number) => { mueve(S, c, v); if (c === 'personal') S.j.fisc.ahorro += g; else { const e = empresaDe(S, c); if (e && !deClientes(e, c)) e.fisc.base += g } }
+export const mueve = (S: Estado, c: Cuenta, v: number) => { if (c === 'personal') S.j.efectivo += v; else { const e = empresaDe(S, c)!; if (deClientes(e, c)) e.op.caja += v; else e.caja += v } }
 export const comision = (e: number, v: Valor, compra: boolean) => 1 + e * (.0006 + (v.m !== 'EUR' ? .0025 : 0) + (compra && v.z === 'ES' && !v.etf && (v.cap ?? 0) > 1e9 ? TASA_TOBIN : 0))
 export function comprar(S: Estado, c: Cuenta, t: string, importe: number) {
   const i = idx[t], v = VALORES[i], k = comision(importe, v, true); if (importe < 1 || cajaDe(S, c) < importe) return false
@@ -150,7 +154,7 @@ export function comprar(S: Estado, c: Cuenta, t: string, importe: number) {
 }
 export function vender(S: Estado, c: Cuenta, t: string, frac = 1) {
   const a = S.carteras[c]?.[t]; if (!a) return 0; const i = idx[t], n = a.n * frac, b = n * enEur(S, i), k = comision(b, VALORES[i], false), g = b - k - a.coste * frac
-  if (c === 'personal') S.j.fisc.ahorro += g; else { const e = empresaDe(S, c); if (e && e.modelo !== 'fondo') e.fisc.base += g }
+  if (c === 'personal') S.j.fisc.ahorro += g; else { const e = empresaDe(S, c); if (e && !deClientes(e, c)) e.fisc.base += g }
   const I = inv(S, c); I.real += g; I.com += k; apunta(S, c, { d: S.dia, t, k: 'v', n, p: S.bolsa.p[i], e: c2(b - k), g: c2(g), com: c2(k) })
   mueve(S, c, b - k); a.n -= n; a.coste *= 1 - frac; if (frac >= .999) delete S.carteras[c][t]; return g
 }

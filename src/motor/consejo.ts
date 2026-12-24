@@ -1,11 +1,23 @@
 import type { Empresa, Estado } from './tipos.ts'
 import { eur, suma } from './base.ts'
-import { PROV, encajeVisible } from './empresa.ts'
+import { PROV, encajeVisible, gastoFijo } from './empresa.ts'
+import { enCurso, mesa, nota100 } from './mesa.ts'
 import { cabida, manos, manosPide, margenCliente, precioRel } from './local.ts'
 const n1 = (v: number) => v.toFixed(1).replace('.', ',')
 import { negocio } from '../datos/negocios.ts'
+/** En una casa de inversión lo urgente es otra cosa: informes listos, encargos y dinero parado. */
+function consejoFondo(S: Estado, e: Empresa): { x: string; t?: string; mal?: boolean } | null {
+  const m = mesa(e), l = m.tratos.find(t => t.inf?.v === 'bien' && !t.inf.pega), of = m.enc.filter(x => !x.si), h = S.j.horas[e.id] ?? 0, meses = e.caja / Math.max(300, gastoFijo(S, e)), vivas = m.pos.some(p => p.ok === 'viva')
+  if (h < 3 && !e.plantilla.length) return { x: 'Nadie trabaja aquí. Ponte horas o contrata a alguien.', t: 'equipo', mal: true }; if (!e.plan) return null
+  if (l) return { x: `El informe de ${l.n} sale bien. Quedan ${Math.max(1, l.vence - S.dia)} días para invertir.`, t: 'dia:ops' }
+  if (of.length && enCurso(e) < 2) return { x: meses < 9 ? `Queda dinero para ${Math.max(1, Math.round(meses))} meses y hay ${of.length === 1 ? 'un encargo' : `${of.length} encargos`} esperando respuesta.` : 'Hay encargos esperando respuesta: pagan las nóminas mientras la casa crece.', t: 'dia:enc', mal: meses < 5 }
+  if (meses < 5) return null; if (!vivas && !m.tratos.some(t => t.he !== undefined)) return { x: 'El dinero está parado. Pide que estudien una de las oportunidades o compra algo en bolsa.', t: 'dia:ops' }
+  if (e.estado === 'activa' && !m.fondos.length && nota100(S, e) > 24 && e.plantilla.some(p => p.puesto === 'analista')) return { x: 'Ya tenéis algo de historia que enseñar. Es buen momento para lanzar vuestro primer fondo.', t: 'dia:fondos' }
+  return null
+}
 /** Lo más urgente de una empresa, dicho como lo diría alguien con experiencia. `t`: pestaña donde se arregla. */
 export function consejo(S: Estado, e: Empresa): { x: string; t?: string; mal?: boolean } | null {
+  if (e.modelo === 'fondo' && e.caja >= 0 && (e.estado === 'tramite' || e.estado === 'activa')) { const c = consejoFondo(S, e); if (c) return c }
   if (e.estado === 'tramite' || e.caja < 0) return null
   const o = e.op, ult = e.meses.slice(-3).filter(m => m.neto < 0), gasto = ult.length ? -suma(ult, m => m.neto) / ult.length : 0, horas = S.j.horas[e.id] ?? 0, meses = gasto ? e.caja / gasto : 99
   if (!e.delega && horas < 3 && !e.plantilla.length) return { x: 'Nadie trabaja aquí. Ponte horas o contrata a alguien.', t: 'equipo', mal: true }

@@ -10,6 +10,7 @@ import { MUEBLES } from '../datos/marcas.ts'
 import { mods, refPrecio } from './plan.ts'
 import { costeBajo, pasarASL } from './empresa.ts'
 import { mudar } from './acciones.ts'
+import { pilotaMesa } from './mesa.ts'
 import { abrirTienda, cabida, carta, costeReforma, costeTienda, manos, manosPide, redondo, refPlato, reformaLocal, tiendas } from './local.ts'
 /** Lo que hace una directora o un director cuando le delegas la empresa. c = competencia (0,4 a 1,6). */
 export function pilota(S: Estado, e: Empresa, c: number) {
@@ -45,7 +46,7 @@ export function pilota(S: Estado, e: Empresa, c: number) {
     o.nivel = c > .75 ? 2 : 1; o.ads = o.colas > .3 ? 0 : Math.round(lim(v3 * .035 / 30, 5, Math.max(0, e.caja) / 110)); if (o.interior < 46 && e.caja > costeReforma(S, e) * 2) reformaLocal(S, e)
     if (!o.unico && c > .8 && ben > 3200 && u.length > 2 && e.meses.length > 11 && T.length === o.tiendas.length && T.length < 12 && e.satis > 55) { const t = { d: ['gr', 'ei', 'mt', 'sg', 'lc', 'sm'][T.length % 6], m2: x.m2, calle: 'barrio' }; if (e.caja > costeTienda(S, e, t) * 1.21 + fijo * 2.5) { if (e.forma !== 'sl') pasarASL(S, e); abrirTienda(S, e, t) } }
   } else if (e.modelo === 'inmo') for (const i of S.inmuebles.filter(i => i.de === e.id)) { if (i.uso !== 'vacio') continue; if (i.estado < .55 && e.caja > costeObra(S, i, 'integral') * .7) reformar(S, i, 'integral'); else if (!i.anuncio) { if (e.neg === 'flip') anunciar(S, i, 'venta', Math.round(valorPiso(S, i) * 1.03 / 1000) * 1000); else anunciar(S, i, 'alquiler', Math.round(rentaPiso(S, i))) } }
-  else if (e.modelo === 'fondo') { const lib = o.caja - valorFondo(S, e) * .04; if (lib > 2000) comprar(S, e.id, 'IWDA', lib) }
+  else if (e.modelo === 'fondo') { pilotaMesa(S, e, c); const propio = e.caja - fijo * 9; if (propio > 40000 && valorCartera(S, e.id + ':p') < e.caja) comprar(S, e.id + ':p', 'IWDA', propio * .25); if (e.estado !== 'activa') return; const lib = o.caja - valorFondo(S, e) * .04; if (lib > 2000) comprar(S, e.id, 'IWDA', lib) }
 }
 /** Pone la mejor versión que cabe en el presupuesto de cada hueco de la oficina. */
 export function amuebla(S: Estado, e: Empresa, presupuesto: number) { for (const h of ['silla', 'mesa', 'luz', 'pared', 'cafe', 'planta'] as const) { const m = MUEBLES.filter(m => m.hueco === h && m.e <= presupuesto / 5).pop(); if (m && e.caja > m.e * 1.21 && m.img > (MUEBLES.find(q => q.id === e.decor[h])?.img ?? 0)) { e.caja -= m.e * 1.21; e.mes.otros += m.e; e.ivaSop += m.e * .21; e.decor[h] = m.id } } }

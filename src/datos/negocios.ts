@@ -106,4 +106,5 @@ export const PUESTOS: Record<string, { n: string; sueldo: number; ss?: 'obra' }>
   monitor: { n: 'Entrenadores', sueldo: 20400 }, profesor: { n: 'Profesorado', sueldo: 21800 }, tienda: { n: 'Dependientes', sueldo: 19600 }, limpieza: { n: 'Limpieza', sueldo: 18900 }, encargado: { n: 'Encargado de local', sueldo: 27800 },
   asesor: { n: 'Asesoría', sueldo: 27800 }, arquitecto: { n: 'Arquitectura', sueldo: 31500 }, instalador: { n: 'Instalaciones', sueldo: 27500, ss: 'obra' }, creativo: { n: 'Creación audiovisual', sueldo: 26500 },
   analista: { n: 'Análisis de inversiones', sueldo: 42000 }, compliance: { n: 'Cumplimiento normativo', sueldo: 46000 }, director: { n: 'Dirección general', sueldo: 62000 },
+  financiero: { n: 'Finanzas y contabilidad', sueldo: 33500 }, rrhh: { n: 'Recursos humanos', sueldo: 30500 }, abogado: { n: 'Asesoría jurídica', sueldo: 38500 }, disenador: { n: 'Diseño y producto', sueldo: 33000 }, gestor: { n: 'Gestión de inmuebles', sueldo: 31500 },
 }

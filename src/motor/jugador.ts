@@ -1,5 +1,5 @@
 import type { Estado, Jugador } from './tipos.ts'
-import { activas, entero, entre, eur, lim, normal, nota, prob, suma, elige, viva } from './base.ts'
+import { opera, activas, entero, entre, eur, lim, normal, nota, prob, suma, elige, viva } from './base.ts'
 import { COMPRAS, HOGARES, NIVEL_VIDA, ROPA } from '../datos/marcas.ts'
 import { irpf, irpfAhorro, impPatrimonio, netoMensual, SMI } from '../datos/fiscal.ts'
 import { imagenPersonal, ostentacion } from './imagen.ts'
@@ -20,7 +20,7 @@ export const ORIGENES: Origen[] = [
   { id: 'analista', n: 'Banca de inversión', txt: 'Analizas empresas en Diagonal. Buen sueldo, buenos contactos y ninguna vida.', dif: 'Más fácil', ahorro: 34000, empleo: { n: 'Análisis en un banco de inversión', bruto: 52000, horas: 52 }, hab: { ventas: 20, tecnica: 16, obra: 4, finanzas: 60, gestion: 24 }, red: 30, credito: 76, hogar: 'piso' },
   { id: 'familiar', n: 'Negocio familiar con deudas', txt: 'Heredas la empresa de reformas de tu padre: clientes fieles, dos oficiales y 64.000 € por pagar.', dif: 'Difícil', ahorro: 11000, empleo: { n: '', bruto: 0, horas: 0 }, hab: { ventas: 24, tecnica: 8, obra: 44, finanzas: 14, gestion: 26 }, red: 26, credito: 51, hogar: 'padres' },
 ]
-export const horasTotal = (S: Estado) => (S.j.empleo?.horas ?? 0) + suma(activas(S), e => S.j.horas[e.id] ?? 0)
+export const horasTotal = (S: Estado) => (S.j.empleo?.horas ?? 0) + suma(S.empresas.filter(opera), e => S.j.horas[e.id] ?? 0)
 export const confort = (S: Estado) => (S.j.hogar === 'propio' ? 4 : HOGARES.find(h => h.id === S.j.hogar)?.confort ?? 0) + NIVEL_VIDA[S.j.nivel].confort
 export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) - 33) * 2 + confort(S) * 1.5 + (S.j.gim ? 7 : 0) + ((S.j.animo ?? 62) - 62) * .16, 4, 100)
 export function diaJugador(S: Estado) { const j = S.j; if (j.baja > 0) { j.baja--; j.energia = Math.min(100, j.energia + 1.1); return } j.energia += (energiaObjetivo(S) - j.energia) * .021; if (j.energia < 17 && prob(S, .012)) { j.baja = entero(S, 18, 40); nota(S, 'mal', 'Tu cuerpo dice basta', `Agotamiento: ${j.baja} días de baja. Tus empresas siguen sin ti.`); S.aviso.push({ t: 'Agotamiento: estás de baja', d: S.dia }) } }

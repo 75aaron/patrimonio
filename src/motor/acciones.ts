@@ -1,6 +1,6 @@
 // Decisiones que solo toma quien juega: mudanzas, muebles, sueldos, ropa, casa, contactos y venta de empresas.
 import type { Empresa, Estado } from './tipos.ts'
-import { fecha, activas, elige, entre, entero, eur, lim, nota, prob, suma } from './base.ts'
+import { opera, fecha, activas, elige, entre, entero, eur, lim, nota, prob, suma } from './base.ts'
 import { ingresoPersonal } from './banco.ts'
 import { alquilerLocal, costeUnidad, gasta, pedirStock, PROV } from './empresa.ts'
 import { negocio } from '../datos/negocios.ts'
@@ -54,7 +54,7 @@ export function vivirEn(S: Estado, id: string): Res {
 }
 /** Contestan los caseros y acaban las obras de las oficinas. */
 export function diaMudanzas(S: Estado) {
-  const j = S.j, b = j.busca; for (const e of activas(S)) if (e.mudanza && S.dia >= e.mudanza.dia) entra(S, e, e.mudanza.local, e.mudanza.d)
+  const j = S.j, b = j.busca; for (const e of S.empresas.filter(opera)) if (e.mudanza && S.dia >= e.mudanza.dia) entra(S, e, e.mudanza.local, e.mudanza.d)
   if (!b || S.dia < b.d) return; j.busca = undefined; const h = HOGARES.find(x => x.id === b.id)!; if (!prob(S, b.p)) { j.efectivo += b.c; nota(S, 'mal', 'El casero ha elegido a otro', `${h.n}. Te devuelven los ${eur(b.c)}.`); return S.aviso.push({ t: 'El piso se lo queda otra persona', d: S.dia }) }
   const v = j.fianza ?? 0; j.efectivo += v; j.fianza = h.mes * S.macro.alquiler * (h.id === 'habitacion' ? 1 : 3); j.hogar = h.id; j.desdeCasa = S.dia; S.aviso.push({ t: 'Te dan las llaves', d: S.dia }); nota(S, 'bien', `Te mudas: ${h.n.toLowerCase()}`, v ? `Recuperas ${eur(v)} de la fianza anterior.` : 'Ya tienes las llaves.')
 }

@@ -3,11 +3,13 @@ import type { Relacion } from './relaciones.ts'
 import type { CasaMia, Hucha, Proy2 } from './ahorro.ts'
 import type { Modelo, Sector } from '../datos/negocios.ts'
 import type { Hueco } from '../datos/marcas.ts'
-import type { Area } from '../datos/planes.ts'
+import type { Area, Mod } from '../datos/planes.ts'
 export type Cuenta = 'personal' | string
 export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string
   /** Carácter (se descubre con el tiempo: vis 2 = se sabe) · estudios · años de oficio · prácticas · media jornada · cuánto puede mejorar · día del último curso */
-  ras?: string[]; vis?: number; estudio?: string; centro?: string; anos?: number; edad?: number; beca?: boolean; media?: boolean; pot?: number; curso?: number }
+  ras?: string[]; vis?: number; estudio?: string; centro?: string; anos?: number; edad?: number; beca?: boolean; media?: boolean; pot?: number; curso?: number
+  /** Escalón de su carrera (ver datos/carrera.ts) · día del último ascenso · le has prometido uno */
+  cat?: number; asc?: number; prom?: number }
 export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number }
 export interface Empresa {
   id: string; n: string; neg: string; modelo: Modelo; forma: 'autonomo' | 'sl'; fundada: number; abre: number
@@ -30,7 +32,11 @@ export interface Empresa {
   contrato?: { fin: number; fianza: number }; mudanza?: { local: string; d: string; dia: number }
   /** Historia del mundo a la que se ha sumado, con cuánto empuje, y lo que gastó en ello */
   ola?: { h: string; f: number; e: number }
+  /** Normas de cada departamento · empujones que duran unas semanas · última vez que se hizo cada cosa · objetivo del trimestre · empresa que la compró */
+  pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string
 }
+/** Objetivo del trimestre: qué se mide, de dónde se parte, a dónde hay que llegar y cuánto se ha apostado. */
+export interface Reto { q: 'ventas' | 'beneficio' | 'clientes'; niv: number; ini: number; v: number; d: number; fin: number }
 export interface Plan0 { idea: string; texto?: string; pub: string; pos: string; cobro?: string }
 export interface Prestamo { id: string; a: Cuenta; n: string; pend: number; ini: number; tin: number; cuota: number; meses: number; aval: boolean; inm?: string; impagos: number }
 export interface Inmueble {
@@ -40,7 +46,7 @@ export interface Inmueble {
 }
 export interface Promocion { id: string; de: Cuenta; dir: string; distrito: string; viv: number; m2: number; suelo: number; fase: 'licencia' | 'preventa' | 'obra' | 'entrega'; hasta: number; pre: number; vendidas: number; cobrado: number; credito: number; gastado: number; precioM2: number; costeM2: number; inicio: number }
 /** `h`: tecnología de moda en la que trabaja */
-export interface Startup { h?: string; id: string; n: string; que: string; pct: number; puesto: number; val: number; dia: number; salud: number; caja: number; estado: 'viva' | 'muerta' | 'vendida'; ult: string }
+export interface Startup { /** cuenta que puso el dinero */ de?: Cuenta; h?: string; id: string; n: string; que: string; pct: number; puesto: number; val: number; dia: number; salud: number; caja: number; estado: 'viva' | 'muerta' | 'vendida'; ult: string }
 export interface Rival { n: string; real: boolean; peso: number; precio: number; calidad: number; salud: number; genio: number; activo: boolean }
 export interface Mercado { rivales: Rival[]; tend: number; tendMeses: number; tendN: string; ads: number }
 export interface Oportunidad { id: string; tipo: 'piso' | 'solar' | 'startup' | 'empresa' | 'encargo' | 'subasta' | 'lote' | 'contacto'; t: string; txt: string; vence: number; dat: any; distrito?: string }
