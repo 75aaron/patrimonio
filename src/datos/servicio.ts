@@ -22,13 +22,13 @@ export const GRUPOS_S = { asiste: 'Tu mano derecha', casa: 'En casa', cuida: 'Pa
 /** Lo que se ocupa de hacer cada semana, sin que se lo pidas. */
 export interface Fijo { id: string; n: string; x: string; ic: string; tope?: [string, number[]] }
 export const FIJOS: Fijo[] = [
+  { id: 'caja', n: 'Dinero siempre a mano', x: 'Tú pones la cantidad. Lo que sobre gana intereses y vuelve en cuanto haga falta.', ic: 'hucha', tope: ['Cuánto quieres tener', [2000, 5000, 15000, 50000, 200000]] },
   { id: 'agenda', n: 'Contestar lo que está a punto de caducar', x: 'Elige por ti cuando quedan tres días y no has dicho nada. Lo grave no lo toca.', ic: 'calendario' },
   { id: 'plazo', n: 'Pedir más tiempo', x: 'Consigue dos semanas más para cada decisión.', ic: 'reloj' },
   { id: 'ocio', n: 'Llenarte el tiempo libre', x: 'Reserva planes cuando te ve sin ánimo.', ic: 'copa', tope: ['Al mes, como mucho', [100, 300, 800, 2000, 6000]] },
   { id: 'suyos', n: 'Que no olvides a los tuyos', x: 'Cumpleaños, flores y comidas de domingo.', ic: 'corazon', tope: ['Al mes, como mucho', [60, 150, 400]] },
   { id: 'gente', n: 'Cuidar a tus contactos', x: 'Un mensaje a tiempo para que nadie se enfríe.', ic: 'apreton' },
   { id: 'cobros', n: 'Perseguir facturas', x: 'Tus empresas cobran unos días antes.', ic: 'papel' },
-  { id: 'caja', n: 'Mover el dinero de tus cuentas', x: 'Lo que sobra gana intereses y vuelve si hace falta.', ic: 'hucha', tope: ['Dejar siempre a mano', [2000, 5000, 15000, 50000, 200000]] },
   { id: 'gangas', n: 'Vigilar los inmuebles', x: 'Te avisa cuando sale algo por debajo de precio y ya lo ha regateado.', ic: 'busca' },
   { id: 'descanso', n: 'Defender tu descanso', x: 'Quita reuniones que sobran: aguantas mejor.', ic: 'cama' },
   { id: 'equipo', n: 'Contestar a tus responsables', x: 'Aprueba lo razonable que te propongan en tus empresas.', ic: 'equipo', tope: ['Hasta', [500, 2000, 8000, 30000]] },

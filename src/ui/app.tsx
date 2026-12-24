@@ -32,7 +32,7 @@ import { lugar } from './visita.ts'
 import { teVes } from './cosas.tsx'
 import { Hoy, pendientes } from './hoy.tsx'
 import { acierto, apunta, mejorOpcion, resuelve } from '../motor/mando.ts'
-import { cuenta, mano } from '../motor/servicio.ts'
+import { cuenta, mano, tienes } from '../motor/servicio.ts'
 import { compra, loQueLlevas } from '../motor/llevar.ts'
 import { JOYAS } from '../datos/joyas.ts'
 import { tipoInm } from '../datos/inmuebles.ts'
@@ -105,7 +105,7 @@ function Navega({ S }: { S: Estado }) {
 }
 function Meta({ S }: { S: Estado }) {
   if (!S.meta) return S.empresas.some(viva) ? null : <div class="meta sombra"><button class="ch" onClick={() => { J.pestana.emp = 'abrir'; va({ p: 'empresas' }) }}><I n="chispa" t={26} /><span class="cre"><b>Empieza tu primer negocio</b><p>Hay más de veinte que se montan con 0 €.</p></span></button></div>
-  const n = negocio(S.meta), c = minimo(n), h = Math.max(0, S.j.efectivo), a = ahorroMes(S), f = c - h
+  const n = negocio(S.meta), c = minimo(n), h = Math.max(0, tienes(S)), a = ahorroMes(S), f = c - h
   return <div class="meta sombra"><button class="ch" onClick={() => va({ p: 'empresas', id: 'n:' + n.id })}><I n="diana" t={26} /><span class="cre"><b>{f > 0 ? `Meta: ${n.n.toLowerCase()}` : `Ya puedes abrir: ${n.n.toLowerCase()}`}</b><span class="prog"><i style={{ width: (c ? Math.min(100, h / c * 100) : 100) + '%' }} /></span><p>{f > 0 ? <>{eur(h)} de {eur(c)}. {a > 50 ? `Ahorrando ${eur(a)} al mes, ${f / a > 60 ? 'más de cinco años' : `${Math.ceil(f / a)} ${Math.ceil(f / a) === 1 ? 'mes' : 'meses'}`}.` : 'Con esta vida no ahorras nada cada mes.'}</> : 'Pulsa para ponerle nombre.'}</p></span></button></div> }
 /* ---------- panel: a la derecha, o una hoja que sube desde abajo en el móvil ---------- */
 function Hoja({ children }: { children: any }) {

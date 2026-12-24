@@ -22,7 +22,7 @@ import { patrimonio } from './valor.ts'
 import { completa, diaFichajes } from './fichajes.ts'
 import { mesEtapas } from './etapas.ts'
 import { cuotaPrestamo } from './base.ts'
-import { diaServicio, mesServicio } from './servicio.ts'
+import { cuadra, diaServicio, mesServicio } from './servicio.ts'
 import { mesBienes } from './bienes.ts'
 export const VERSION = 1
 export function nuevaPartida(c: { nombre: string; origen: string; aspecto?: Jugador['aspecto']; ropa?: string; modo?: string; meta?: string | null; semilla?: number }): Estado {
@@ -52,7 +52,7 @@ export function avanzar(S: Estado) {
     if (m % 3 === 0) dividendos(S)
     if (m === 0) { cierreAnual(S, f.getUTCFullYear() - 1); cierreFiscal(S) }
     for (const e of S.empresas.filter(opera)) { if (e.delega && e.caja > 0) continue; if (e.rojo > 12 && e.rojo < 76) lanza(S, 'sinCaja', { e: e.id, v: Math.max(2500, Math.round((-e.caja + costeMensual(e) * 2 + 1500) / 500) * 500) }) }
-    if (S.j.efectivo < -Math.max(3500, ingresoPersonal(S) * 2.5) && S.dia - (S.vistos.rojoP ?? -999) > 75) lanza(S, 'personalRojo', {})
+    cuadra(S, false); if (S.j.efectivo < -Math.max(3500, ingresoPersonal(S) * 2.5) && S.dia - (S.vistos.rojoP ?? -999) > 75) lanza(S, 'personalRojo', {})
     if (S.j.efectivo < -Math.max(16000, ingresoPersonal(S) * 9) && !S.decisiones.some(d => d.ev === 'personalRojo')) concursoPersonal(S)
   }
   if (D === 20 && m % 3 === 0) ivaTrimestre(S); if (D === 25 && m === 6) pagarSociedades(S)

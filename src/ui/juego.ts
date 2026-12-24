@@ -1,4 +1,5 @@
 // Estado de la partida en pantalla, reloj y guardado.
+import { conTodo, cuadra } from '../motor/servicio.ts'
 import { useEffect, useState } from 'preact/hooks'
 import type { Estado } from '../motor/tipos.ts'
 import type { Mundo } from '../mundo/mundo.ts'
@@ -69,7 +70,7 @@ export function instala(S: Estado) { J.llega = null; empieza(S); guarda(); tosta
 let nt = 0
 export function tostada(t: string, k?: string) { const id = ++nt; J.tostadas = [...J.tostadas.slice(-2), { id, t, k }]; setTimeout(() => { J.tostadas = J.tostadas.filter(x => x.id !== id); pinta() }, 4200); pinta() }
 /** Ejecuta una acción del jugador. Si devuelve un texto es el motivo por el que no se puede. */
-export function haz(f: (S: Estado) => any, bien?: string) { const S = J.S; if (!S) return false; const r = f(S); const mal = r === false || typeof r === 'string' && r !== ''; if (mal) tostada(typeof r === 'string' ? r : 'Ahora mismo no se puede.', 'mal'); else if (bien) tostada(bien); guardaPronto(); pinta(); return !mal }
+export function haz(f: (S: Estado) => any, bien?: string) { const S = J.S; if (!S) return false; const falla = (r: any) => r === false || typeof r === 'string' && r !== ''; let r = f(S); if (falla(r)) r = conTodo(S, f, falla) ?? r; const mal = falla(r); if (!mal) cuadra(S, false); if (mal) tostada(typeof r === 'string' ? r : 'Ahora mismo no se puede.', 'mal'); else if (bien) tostada(bien); guardaPronto(); pinta(); return !mal }
 export const va = (n: Nav) => { if (n.p !== 'sitios' || n.id !== J.dentro) J.dentro = null; J.viaje = null; J.nav = n; J.probar = J.prueba = null; J.mas = false; if (n.p === 'ciudad') J.hoja = 'media'; pinta() }
 /** Vas a un sitio: la cámara vuela por la ciudad y al llegar entras. */
 export function ir(id: string) { const S = J.S; if (!S || J.viaje) return; llegas(S, id); J.dentro = null; J.nav = { p: 'sitios', id }; J.viaje = id; pinta(); setTimeout(() => { if (J.viaje !== id) return; J.viaje = null; J.dentro = id; guardaPronto(); pinta() }, 1450) }

@@ -12,6 +12,8 @@ import { apunta, aprueba, mejorOpcion } from './mando.ts'
 import { cuesta, falta as faltaPlan, haz as hazPlan } from './ocio.ts'
 import { OCIO } from '../datos/ocio.ts'
 import { pon, saca } from './ahorro.ts'
+import { cajaDe } from './bolsa.ts'
+import type { Cuenta } from './tipos.ts'
 import { consejo } from './consejo.ts'
 import { generaInmueble } from './inmo.ts'
 import { tipoInm } from '../datos/inmuebles.ts'
@@ -55,7 +57,21 @@ export const cabeFijos = (S: Estado) => { const m = mano(S); return m ? oficio(m
 export const activos = (S: Estado) => FIJOS.filter(f => S.j.casa?.fijo[f.id]?.on)
 export const hace = (S: Estado, f: string) => !!mano(S) && !!S.j.casa?.fijo[f]?.on
 const recorta = (S: Estado) => { const l = activos(S), n = cabeFijos(S); if (n) for (const f of l.slice(n)) S.j.casa!.fijo[f.id].on = false }
-export function cambiaFijo(S: Estado, id: string, tope?: number): Res { const C = S.j.casa; if (!C || !mano(S)) return 'No tienes a nadie que lo haga.'; const f = FIJOS.find(f => f.id === id)!, a = C.fijo[id]; if (tope !== undefined) { C.fijo[id] = { on: true, tope }; return true } if (a?.on) { a.on = false; return true } if (activos(S).length >= cabeFijos(S)) return `${mano(S)!.n.split(' ')[0]} no da para más de ${cabeFijos(S)}. Quita otro antes.`; C.fijo[id] = { on: true, tope: a?.tope ?? f.tope?.[1][1] }; return true }
+export function cambiaFijo(S: Estado, id: string, tope?: number): Res { const C = S.j.casa; if (!C || !mano(S)) return 'No tienes a nadie que lo haga.'; const f = FIJOS.find(f => f.id === id)!, a = C.fijo[id]; if (tope !== undefined) { C.fijo[id] = { on: true, tope: Math.max(0, Math.round(tope)) }; if (id === 'caja') cuadra(S, true); return true } if (a?.on) { a.on = false; return true } if (activos(S).length >= cabeFijos(S)) return `${mano(S)!.n.split(' ')[0]} no da para más de ${cabeFijos(S)}. Quita otro antes.`; C.fijo[id] = { on: true, tope: a?.tope ?? f.tope?.[1][1] }; if (id === 'caja') cuadra(S, true); return true }
+/** Lo que la asistencia tiene dando intereses por ti: vuelve al momento si compras algo que cuesta más de lo que llevas a mano. */
+const aparte = (S: Estado) => S.j.casa?.fijo.caja?.on && mano(S) ? S.ahorro?.find(h => h.t === 'cuenta') : undefined
+export const tienes = (S: Estado) => S.j.efectivo + (aparte(S)?.v ?? 0)
+export const saldo = (S: Estado, c: Cuenta) => c === 'personal' ? tienes(S) : cajaDe(S, c)
+/** Hace algo con todo tu dinero delante y luego vuelve a apartar lo que sobre. Si no sale, todo queda como estaba. */
+export function conTodo<T>(S: Estado, f: (S: Estado) => T, falla: (r: T) => boolean): T | undefined {
+  const h = aparte(S); if (!h || h.v < 1) return undefined; const v = h.v; S.j.efectivo += v; h.v = 0; h.e = 0; const r = f(S), pone = falla(r) ? v : lim(S.j.efectivo - (S.j.casa!.fijo.caja.tope ?? 5000), 0, v); S.j.efectivo -= pone; h.v += pone; h.e += pone; if (h.v < 1) S.ahorro = S.ahorro!.filter(x => x !== h); if (!falla(r) && v - pone > 400) cuenta(S, `Trae ${eur(v - pone)} a tu cuenta`, 'Te hacía falta para pagar.'); return r
+}
+/** Deja en tu cuenta justo lo que has pedido: lo que sobra se va a dar intereses y lo que falta vuelve. */
+export function cuadra(S: Estado, sobra: boolean) {
+  const F = S.j.casa?.fijo.caja; if (!F?.on || !mano(S)) return; const M = F.tope ?? 5000, h = S.ahorro?.find(h => h.t === 'cuenta'), dif = S.j.efectivo - M, ruido = Math.max(400, M * .08)
+  if (sobra && dif > Math.max(50, M * .03)) { const v = Math.floor(dif / 10) * 10; if (pon(S, 'cuenta', v) === true && v > ruido) cuenta(S, `Pone ${eur(v)} a dar intereses`, `Te deja ${eur(S.j.efectivo)} a mano.`) }
+  else if (dif < -1 && h && h.v > 1) { const v = Math.min(h.v, -dif); if (saca(S, h.id, v) === true && v > ruido) cuenta(S, `Trae ${eur(v)} a tu cuenta`, S.j.efectivo >= M - 2 ? `Vuelves a tener ${eur(S.j.efectivo)} a mano.` : 'Es todo lo que quedaba dando intereses.') }
+}
 export function cuenta(S: Estado, t: string, x?: string, mal?: boolean) { const C = S.j.casa!; C.parte.unshift({ d: S.dia, t, ...(x ? { x } : {}), ...(mal ? { mal } : {}) }); if (C.parte.length > 40) C.parte.length = 40 }
 /* ---------- recados ---------- */
 export const cabeRecados = (S: Estado) => { const m = mano(S); return m ? oficio(m.r).sueltos ?? 0 : 0 }
@@ -83,13 +99,12 @@ export function diaServicio(S: Estado) {
   if (C.rec.length) { const l = C.rec.filter(q => q.fin <= S.dia); if (l.length) { C.rec = C.rec.filter(q => q.fin > S.dia); for (const q of l) acaba(S, q) } }
   if (!m) return; const k = m.k, F = C.fijo, n1 = m.n.split(' ')[0]
   if (F.agenda?.on || F.plazo?.on) for (const d of [...S.decisiones]) { const v = EVENTOS[d.ev], q = d.vence - S.dia; if (F.plazo?.on && q === 5 && !d.dat?.pro && !v.grave) { d.vence += 14; d.dat = { ...d.dat, pro: 1 }; cuenta(S, 'Ha conseguido dos semanas más', v.tit(S, d.dat)) } else if (F.agenda?.on && d.vence - S.dia === 3 && !v.grave) { const t = v.tit(S, d.dat), i = mejorOpcion(S, d, .4 + k * .8), x = decide(S, d, i); cuenta(S, t, `Ha contestado por ti: ${v.op[i].t[0].toLowerCase()}${v.op[i].t.slice(1)}. ${x}`) } }
-  if (S.dia % 7 !== 2) return
+  cuadra(S, S.dia % 7 === 2); if (S.dia % 7 !== 2) return
   /* una vez por semana */
   if (F.ocio?.on && !S.j.fuera && !S.j.baja && (S.j.animo ?? 62) < 74) { const lleva = S.vistos.srvOcioM === Math.floor(S.dia / 30) ? S.vistos.srvOcio ?? 0 : 0, tope = (F.ocio.tope ?? 300) * S.macro.precios - lleva, l = OCIO.filter(p => p.dias < 4 && !faltaPlan(S, p) && cuesta(S, p) <= Math.min(tope, S.j.efectivo * .3)).sort((a, b) => b.animo / (1 + (S.vistos['on' + b.id] ?? 0) * .25) - a.animo / (1 + (S.vistos['on' + a.id] ?? 0) * .25)); const p = l[0]; if (p) { const c = cuesta(S, p); if (hazPlan(S, p.id) === true) { S.vistos.srvOcioM = Math.floor(S.dia / 30); S.vistos.srvOcio = lleva + c; cuenta(S, `Te ha reservado: ${p.n[0].toLowerCase()}${p.n.slice(1)}`, c ? `${eur(c)}. ${p.x}` : p.x) } } }
   if (F.suyos?.on && (S.j.cercanos ?? 60) < 82 && S.dia % 14 < 7) { const c = Math.min((F.suyos.tope ?? 60) / 2, S.j.efectivo * .05); if (c > 8) { S.j.efectivo -= c; S.j.cercanos = lim((S.j.cercanos ?? 60) + 2.2 + Math.log10(c) * k, 0, 100); if (prob(S, .3)) cuenta(S, elige(S, ['Flores para tu madre', 'Ha reservado mesa para el domingo con los tuyos', 'Se ha acordado de un cumpleaños que tú no', 'Un regalo para tu sobrina']), `${eur(c)}.`) } }
   if (F.gente?.on) { const l = conocidos(S).filter(x => S.dia - S.rel![x.id].ult > 45 && S.rel![x.id].a > 0); for (const x of l.slice(0, 2)) suma_a(S, x.id, 1.6 + k * 1.6) }
   if (F.cobros?.on) for (const e of activas(S)) for (const c of e.porCobrar) if (c.q !== 'Ayuda pública' && c.v > S.dia + 3) c.v -= prob(S, k * .7) ? 3 : 1
-  if (F.caja?.on) { const min = (F.caja.tope ?? 5000), h = S.ahorro?.find(h => h.t === 'cuenta'), M = S.prestamos.length ? min * 1.1 : min; if (S.j.efectivo > M * 1.6 + 500 && patrimonio(S) > 0) { const v = Math.floor((S.j.efectivo - M * 1.2) / 100) * 100; if (v >= 100 && pon(S, 'cuenta', v) === true && v > 400) cuenta(S, `Pone ${eur(v)} a dar intereses`, 'En tu cuenta remunerada.') } else if (S.j.efectivo < M * .6 && h && h.v > 50) { const v = Math.min(h.v, M - S.j.efectivo); if (saca(S, h.id, v) === true) cuenta(S, `Trae ${eur(v)} a tu cuenta`, 'Se estaba quedando corta.') } }
   if (F.gangas?.on) for (const o of S.ops) if ((o.tipo === 'piso') && !o.dat.mano) { const v = valorPiso(S, { ...o.dat, distrito: o.distrito! }), r = o.dat.pide / v; if (r < .955 && prob(S, .25 + k * .4)) { o.dat.mano = true; if (!o.dat.regateado) { o.dat.regateado = true; o.dat.pide = Math.round(o.dat.pide * (1 - .012 - k * .018) / 500) * 500 } cuenta(S, `Mira ${o.t}`, `${tipoInm(o.dat.tipo).n} en ${distrito(o.distrito!).n} por ${eur(o.dat.pide)}: un ${Math.round((1 - o.dat.pide / v) * 100)} % por debajo de lo que vale.`); S.aviso.push({ t: `${n1} ha visto una ganga en ${distrito(o.distrito!).n}`, d: S.dia }) } }
   if (F.equipo?.on) for (const e of activas(S)) for (const o of [...e.prop ?? []]) if (o.k !== 'echa' && o.c <= (F.equipo.tope ?? 2000) && (o.mes ?? 0) <= (F.equipo.tope ?? 2000) && S.dia - o.d > 4 && e.caja > o.c * 3) { const r = aprueba(S, e, o.id); if (!r.mal) cuenta(S, `Da el visto bueno en ${e.n}`, `${o.t}. ${r.t}`) }
 }

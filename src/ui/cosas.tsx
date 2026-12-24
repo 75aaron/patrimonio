@@ -1,4 +1,5 @@
 // Tus cosas: lo que conduces, lo que llevas puesto, lo que tienes en casa y lo que podrías comprarte.
+import { tienes } from '../motor/servicio.ts'
 import { useState } from 'preact/hooks'
 import type { Estado } from '../motor/tipos.ts'
 import { eur, pct } from '../motor/base.ts'
@@ -22,7 +23,7 @@ const mira = (id: string | null) => { J.prueba = id; if (id && F.f === 'alto') J
 const precio = (S: Estado, c: Compra) => c.e * S.macro.precios
 const luego = (S: Estado, c: Compra) => [c.mes ? `${eur(c.mes * S.macro.precios)} al mes` : '', c.dep > .03 ? `pierde un ${pct(c.dep, 0)} al año` : c.dep < 0 ? 'suele ganar valor' : c.dep < .015 ? 'conserva su valor' : ''].filter(Boolean).join(', ').replace(/^./, l => l.toUpperCase())
 /** El concesionario solo deja las llaves a quien podría comprarlo. */
-export const puedeProbar = (S: Estado, c: Compra) => S.j.efectivo >= precio(S, c) * .35
+export const puedeProbar = (S: Estado, c: Compra) => tienes(S) >= precio(S, c) * .35
 const Pieza = ({ c }: { c: Compra }) => <span class="icp gr" style={c.color ? { background: `linear-gradient(150deg,color-mix(in srgb,${c.color} 62%,#fff),${c.color} 60%)`, color: '#fff' } : undefined}><I n={IC_CAT[c.cat]} t={26} /></span>
 /* ---------- lo que ya tienes ---------- */
 function Mia({ S, c, i }: { S: Estado; c: Compra; i: number }) {
@@ -36,7 +37,7 @@ function Mia({ S, c, i }: { S: Estado; c: Compra; i: number }) {
 }
 /* ---------- lo que está en venta ---------- */
 function EnVenta({ S, c }: { S: Estado; c: Compra }) {
-  const f = foto(c.id), p = precio(S, c), falta = p - S.j.efectivo, co = c.cat === 'coche', ver = encima(c) && !J.paseo
+  const f = foto(c.id), p = precio(S, c), falta = p - tienes(S), co = c.cat === 'coche', ver = encima(c) && !J.paseo
   const compraYa = falta > 0 ? <span class="t2 peq">Te faltan {eur(falta)}</span> : <Confirma peq si={`Sí, pagar ${eur(p)}`} on={() => { if (haz(S => comprarCosa(S, c.id), `${c.n}: tuyo.`) && encima(c)) mira(c.id) }}>Comprar</Confirma>
   if (!f) return <div class="fila arr"><span class="fila ini cre"><Pieza c={c} /><span class="cre"><b>{c.n}</b><small class="bl">{c.frase}</small><small class="bl">{luego(S, c)}</small></span></span><span class="col der nw" style={{ alignItems: 'flex-end' }}><b>{eur(p)}</b>{compraYa}</span></div>
   return <div class={`tj ficha cosa ${J.prueba === c.id ? 'mirada' : ''}`}>{ver ? <button class="im" aria-label={`Probarte: ${c.n}`} onClick={() => mira(J.prueba === c.id ? null : c.id)}><img src={f} alt="" loading="lazy" draggable={false} /></button> : <span class="im"><img src={f} alt="" loading="lazy" draggable={false} /></span>}
@@ -44,12 +45,12 @@ function EnVenta({ S, c }: { S: Estado; c: Compra }) {
 }
 /** Arriba del todo, lo que te estás probando. */
 function Probador({ S }: { S: Estado }) {
-  const c = J.prueba ? compra(J.prueba) : undefined; if (!c || J.paseo) return null; const ya = S.j.cosas.some(q => q.id === c.id), p = precio(S, c), falta = p - S.j.efectivo
+  const c = J.prueba ? compra(J.prueba) : undefined; if (!c || J.paseo) return null; const ya = S.j.cosas.some(q => q.id === c.id), p = precio(S, c), falta = p - tienes(S)
   return <div class="probador"><span class="cre"><b>{c.n}</b><small class="bl">{c.cat === 'joya' ? DONDE[JOYAS[c.id].en] : 'En tu muñeca'}{ya ? '' : `, ${eur(p)}`}</small></span>{!ya && falta <= 0 && <B pri peq on={() => haz(S => comprarCosa(S, c.id), `${c.n}: tuyo.`)}>Comprar</B>}{ya && !llevaPuesto(S, c.id) && <B pri peq on={() => haz(S => ponte(S, c.id))}>Ponértelo</B>}<B peq on={() => mira(null)}>Alejar</B></div>
 }
 /** Escaparate de una categoría, con lo que ya tienes de ella. */
 export function Tienda({ S, c }: { S: Estado; c: string }) {
-  const [solo, ss] = useState(false), mias = S.j.cosas.map((x, i) => ({ i, d: compra(x.id)! })).filter(q => q.d?.cat === c), l = COMPRAS.filter(x => x.cat === c && !mias.some(m => m.d.id === x.id)).sort((a, b) => a.e - b.e), v = l.filter(x => !solo || precio(S, x) <= S.j.efectivo), conFoto = l.some(x => foto(x.id)), caja = conFoto ? 'rej' : 'lista', casa = c === 'hogar' || c === 'diseno'
+  const [solo, ss] = useState(false), mias = S.j.cosas.map((x, i) => ({ i, d: compra(x.id)! })).filter(q => q.d?.cat === c), l = COMPRAS.filter(x => x.cat === c && !mias.some(m => m.d.id === x.id)).sort((a, b) => a.e - b.e), v = l.filter(x => !solo || precio(S, x) <= tienes(S)), conFoto = l.some(x => foto(x.id)), caja = conFoto ? 'rej' : 'lista', casa = c === 'hogar' || c === 'diseno'
   return <><Probador S={S} />{casa && <section class="col g10"><Medidor t="Comodidad en casa" v={Math.min(100, confort(S) / 22 * 100)} /><p class="t2 peq">Descansas mejor y aguantas semanas más largas. Lo grande no cabe en cualquier piso.</p></section>}
     {mias.length > 0 && <section class={conFoto ? 'liso' : ''}><h2>Lo tuyo</h2><div class={caja}>{mias.map(({ i, d }) => <Mia key={i + d.id} S={S} c={d} i={i} />)}</div></section>}
     <section class={conFoto ? 'liso' : ''}><div class="fila"><h2>En venta</h2></div>{l.length > 12 && <div style={{ marginBottom: '12px' }}><Interruptor t="Solo lo que puedes pagar hoy" v={solo} on={() => ss(!solo)} /></div>}{v.length ? <div class={caja}>{v.map(x => <EnVenta key={x.id} S={S} c={x} />)}</div> : <p class="t2">Con {eur(S.j.efectivo)} todavía no te llega para nada de esto.</p>}</section>

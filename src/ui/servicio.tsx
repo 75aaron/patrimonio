@@ -5,6 +5,7 @@ import { activas, eur, fechaTxt } from '../motor/base.ts'
 import { FIJOS, GRUPOS_S, OFICIOS, RECADOS, oficio, type Fijo, type Oficio, type Papel, type Recado } from '../datos/servicio.ts'
 import { activos, aspirantes, cabeFijos, cabeRecados, cambiaFijo, costeServicio, cuestaMes, emplea, encarga, faltaRecado, gente, mano, pega, prescinde, tiene } from '../motor/servicio.ts'
 import { confort } from '../motor/jugador.ts'
+import { interes } from '../motor/ahorro.ts'
 import { TIPOS, tipoInm } from '../datos/inmuebles.ts'
 import { DISTRITOS } from '../datos/barcelona.ts'
 import { esMujer } from '../datos/caras.ts'
@@ -12,7 +13,7 @@ import { empresario } from '../datos/empresarios.ts'
 import { conocidos } from '../motor/relaciones.ts'
 import { compra } from '../motor/llevar.ts'
 import { J, haz, pest } from './juego.ts'
-import { B, Barra, Cifra, Confirma, Medidor, Seg } from './piezas.tsx'
+import { B, Barra, Cifra, Confirma, Importe, Medidor, Seg, n1 } from './piezas.tsx'
 import { Cara, I } from './iconos.tsx'
 const uno = (g: { n: string }) => g.n.split(' ')[0], queEs = (r: Papel, n: string) => { const o = oficio(r); return esMujer(uno({ n })) && o.nf ? o.nf : o.n }
 const vale = (k: number) => k > 1.15 ? 'De lo mejor que hay' : k > .95 ? 'Con mucha experiencia' : k > .78 ? 'Cumple bien' : 'Le queda por aprender', paga = (g: { sueldo: number; mes: number }) => g.sueldo ? `${eur(g.sueldo)} al año` : `${eur(g.mes)} al mes`
@@ -38,9 +39,9 @@ function Pide({ S, r }: { S: Estado; r: Recado }) {
 }
 /* ---------- encargos fijos ---------- */
 function Siempre({ S, f }: { S: Estado; f: Fijo }) {
-  const a = S.j.casa?.fijo[f.id], on = !!a?.on
+  const a = S.j.casa?.fijo[f.id], on = !!a?.on, rinde = S.ahorro?.find(h => h.t === 'cuenta')
   return <div class="col g10"><button class="fila" role="switch" aria-checked={on} onClick={() => haz(S => cambiaFijo(S, f.id))}><span class="fila ini cre"><span class={`icp ${on ? 'a' : ''}`}><I n={f.ic} /></span><span class="cre"><b>{f.n}</b><small class="bl">{f.x}</small></span></span><span class={`sw ${on ? 'on' : ''}`}><i /></span></button>
-    {on && f.tope && <label class="fila dentro"><span class="t2 peq">{f.tope[0]}</span><select class="campo" value={String(a?.tope ?? f.tope[1][1])} onChange={e => haz(S => cambiaFijo(S, f.id, +(e.currentTarget as HTMLSelectElement).value))}>{f.tope[1].map(v => <option value={String(v)}>{eur(v)}</option>)}</select></label>}</div>
+    {on && f.tope && <div class="dentro col g10"><Importe t={f.tope[0]} v={a?.tope ?? f.tope[1][1]} rapidos={f.tope[1]} set={v => haz(S => cambiaFijo(S, f.id, v), f.id === 'caja' ? `Tendrás siempre ${eur(v)} a mano.` : undefined)} />{f.id === 'caja' && <p class="t2 peq">Ahora tienes {eur(S.j.efectivo)} a mano y {eur(rinde?.v ?? 0)} dando intereses al {n1(interes(S, 'cuenta'))} %.{S.j.efectivo < (a?.tope ?? 0) * .98 && !(rinde && rinde.v > 1) ? ' En cuanto entre dinero, llegará a la cantidad que has puesto.' : ''}</p>}</div>}</div>
 }
 /* ---------- la pantalla ---------- */
 export function Servicio({ S }: { S: Estado }) {

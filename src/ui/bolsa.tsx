@@ -1,4 +1,5 @@
 // La app de inversiones: cartera, mercado, ficha de cada valor y actividad.
+import { saldo } from '../motor/servicio.ts'
 import { Guardar, Proyectos } from './ahorro.tsx'
 import { useState } from 'preact/hooks'
 import type { Cuenta, Estado } from '../motor/tipos.ts'
@@ -67,7 +68,7 @@ function Valor({ S, t }: { S: Estado; t: string }) {
     </>}</div></>
 }
 function Orden({ S, t, c }: { S: Estado; t: string; c: Cuenta }) {
-  const i = idx[t], v = VALORES[i], P = S.carteras[c]?.[t], [l, sl] = useState('c'), lado = l === 'v' && !P ? 'c' : l, [k, sk] = useState('ya'), [q, sq] = useState(0), [f, sf] = useState(1), [lp, slp] = useState(0), hay = Math.floor(Math.max(0, cajaDe(S, c))), p = S.bolsa.p[i], cer = cierra(S), imp = Math.min(q, hay), com = comision(imp, v, true), tipo = lado === 'c' && k === 'tope' ? 'ya' : k, lim0 = lp || +(p * (lado === 'c' ? .95 : tipo === 'tope' ? .9 : 1.1)).toPrecision(4), val = P ? P.n * enEur(S, i) * f : 0, plan = S.planes.find(x => x.c === c && x.t === t), pend = S.ordenes.filter(o => o.c === c && o.t === t)
+  const i = idx[t], v = VALORES[i], P = S.carteras[c]?.[t], [l, sl] = useState('c'), lado = l === 'v' && !P ? 'c' : l, [k, sk] = useState('ya'), [q, sq] = useState(0), [f, sf] = useState(1), [lp, slp] = useState(0), hay = Math.floor(Math.max(0, saldo(S, c))), p = S.bolsa.p[i], cer = cierra(S), imp = Math.min(q, hay), com = comision(imp, v, true), tipo = lado === 'c' && k === 'tope' ? 'ya' : k, lim0 = lp || +(p * (lado === 'c' ? .95 : tipo === 'tope' ? .9 : 1.1)).toPrecision(4), val = P ? P.n * enEur(S, i) * f : 0, plan = S.planes.find(x => x.c === c && x.t === t), pend = S.ordenes.filter(o => o.c === c && o.t === t)
   const TT: [string, string][] = lado === 'c' ? [['ya', 'Ahora'], ['lim', 'Cuando baje a'], ['mes', 'Cada mes']] : [['ya', 'Ahora'], ['lim', 'Cuando suba a'], ['tope', 'Si cae a']]
   const pon = () => { const e = lado === 'c' ? imp : f; if (tipo === 'mes') { if (haz(S => { S.planes = [...S.planes.filter(x => x !== plan), { c, t, e: imp }] }, `Cada día 1 invertirás ${eur(imp)} en ${v.n}.`)) sq(0) } else if (tipo !== 'ya') { if (haz(S => ordena(S, { c, t, k: lado === 'c' ? 'compra' : tipo === 'tope' ? 'tope' : 'venta', lim: lim0, e }), 'Orden puesta.')) sq(0) } else if (lado === 'c') { if (haz(S => comprar(S, c, t, imp), `Compras ${eur(imp)} de ${v.n}.`)) sq(0) } else haz(S => { vender(S, c, t, f) }, 'Vendido.') }
   return <section class="col g10"><Seg lleno l={P ? [['c', 'Comprar'], ['v', 'Vender']] : [['c', 'Comprar']]} a={lado} on={x => { sl(x); sk('ya'); slp(0) }} /><Cuentas S={S} solo={nInv} t="Cuenta" />

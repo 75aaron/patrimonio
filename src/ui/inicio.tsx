@@ -1,3 +1,4 @@
+import { tienes } from '../motor/servicio.ts'
 import { eur } from '../motor/base.ts'
 import { ORIGENES } from '../motor/jugador.ts'
 import { nuevaPartida } from '../motor/motor.ts'
@@ -19,7 +20,7 @@ export function Inicio() { const u = J.partidas[0]
   return <div class="ini0"><h1>Patrimonio</h1><p>Empieza con lo justo en Barcelona y construye algo que dure. Con precios, impuestos y competidores de verdad.</p><div class="fila ini g10 w">{u && <B pri on={() => abrePartida(u.id)}>Seguir con {u.n}</B>}<B pri={!u} on={() => { J.nueva = borrador(); J.fase = 'nueva'; pinta() }}>Partida nueva</B>{!HAY ? <Traer /> : !N.codigo && <B on={() => { J.codigo = true; pinta() }}>Tengo un código</B>}</div><small class="nota">Las noticias sobre empresas reales son inventadas.</small>
     {J.partidas.length > 1 && <details style={{ marginTop: '22px', maxWidth: '560px' }}><summary style={{ cursor: 'pointer' }}>Otras partidas</summary><div class="ch" style={{ marginTop: '10px', padding: '8px 20px', color: 'var(--ink)', maxHeight: '32vh', overflow: 'auto' }}><Lista /></div></details>}</div> }
 function empezar() {
-  const N = J.nueva, S = nuevaPartida({ nombre: N.nombre.trim(), origen: N.origen, aspecto: N.aspecto, ropa: N.ropa, modo: N.modo }), n = N.neg ? negocio(N.neg) : null, puede = !!n && S.j.efectivo >= minimo(n); if (n && !puede) S.meta = n.id
+  const N = J.nueva, S = nuevaPartida({ nombre: N.nombre.trim(), origen: N.origen, aspecto: N.aspecto, ropa: N.ropa, modo: N.modo }), n = N.neg ? negocio(N.neg) : null, puede = !!n && tienes(S) >= minimo(n); if (n && !puede) S.meta = n.id
   empieza(S); J.pestana.emp = 'abrir'; J.nav = puede ? { p: 'empresas', id: 'n:' + n!.id } : { p: 'ciudad' }; J.res = { t: `Lunes, 4 de enero de 2027`, x: `Tienes ${eur(S.j.efectivo)} en el banco${S.j.empleo ? ' y un trabajo que paga las facturas' : ' y una empresa con deudas'}. ${n ? n.cero ? `«${n.n}» se puede empezar hoy mismo, sin dinero o con un socio. ` : puede ? `Ya puedes abrir «${n.n}». ` : `Para abrir «${n.n}» necesitas ${eur(minimo(n))}, o alguien que los ponga contigo: es tu primera meta. ` : ''}El tiempo está parado. Cuando quieras que corra, pulsa ${F.tactil ? 'play, arriba a la derecha' : 'la barra espaciadora'}.` }; guarda(); pinta()
 }
 export function Nueva() {
