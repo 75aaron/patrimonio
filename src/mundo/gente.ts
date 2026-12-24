@@ -85,4 +85,4 @@ export function animaPersona(g: T.Group, t: number, f = 0) {
   const c = (t + f * 1.31) % (3.4 + f % 2), k = c < .16 ? 1 - Math.abs(c / .08 - 1) : 0; for (const p of u.par) if (p.f) p.b.position.lerpVectors(p.y, p.f, k * .86)
   if (u.boca && u.gesto === 'habla') { const v = Math.max(0, Math.sin(t * 11 + f) * Math.sin(t * 3.1 + f) + .15) * .09; u.boca.quaternion.copy(u.boca0).multiply(qq.setFromAxisAngle(eje, -v)) }
 }
-export const suelta = (g: T.Group) => { g.userData.vive = false; g.userData.mez?.stopAllAction() }
+export const suelta = (g: T.Group) => { g.userData.vive = false; g.userData.mez?.stopAllAction(); g.traverse(o => (o as T.SkinnedMesh).skeleton?.dispose()) }

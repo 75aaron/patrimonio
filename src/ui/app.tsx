@@ -28,22 +28,20 @@ import { actualiza, conecta, sigue } from './web.ts'
 import { Inicio, Nueva } from './inicio.tsx'
 import { Pantalla, pasea } from './paseo.tsx'
 import { lugar } from './visita.ts'
+import { Detras, detras, ponDetras } from './tras.tsx'
 const azar = (t: string) => { let h = 7; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000 }
 /* ---------- qué enseña el escenario 3D ---------- */
 let ultimo = ''
 /** Le dice a la cámara qué trozo de pantalla queda libre. */
-function encaja(m: Mundo) { const t = tapado(J.fase, J.nav.p !== 'ciudad'), v = m.tapa; if (t.i === v.i && t.a === v.a && t.d === v.d && t.b === v.b) return; m.tapa = t; m.margenM = t.d; m.menu = t.i; m.arriba = t.a; m.abajo = t.b; m.sucio = true }
+function encaja(m: Mundo) { const t = tapado(J.fase, J.nav.p !== 'ciudad'), v = m.tapa; if (t.i === v.i && t.a === v.a && t.d === v.d && t.b === v.b) return; m.tapa = t; document.documentElement.style.setProperty('--tb', t.b + 'px'); m.margenM = t.d; m.menu = t.i; m.arriba = t.a; m.abajo = t.b; m.sucio = true }
 function escena(S: Estado | null, m: Mundo) {
   if (J.paseo) return
   encaja(m)
   if (J.fase === 'nueva') { m.entra({ tipo: 'persona', aspecto: J.nueva.aspecto, ropa: J.nueva.ropa, etapa: 0 }); return }
   if (!S || J.fase !== 'juego') { m.sale(); ultimo = ''; return }
-  const { p, id } = J.nav, e = p === 'empresas' ? S.empresas.find(x => x.id === id && viva(x)) : undefined, t = e ? J.pestana['e' + e.id] : p === 'vida' ? J.pestana.vida ?? 'tu' : ''
-  if (e && e.modelo === 'local' && (t === 'oficina' || t === 'equipo' || t === 'dia' || !t)) { const T = e.op.tiendas[0], c = distrito(T?.d ?? e.distrito).c; m.entra({ tipo: 'sitio', sitio: negocio(e.neg).x.foto, aspecto: S.j.aspecto, ropa: S.j.ropa, etapa: S.etapa, gente: e.plantilla.slice(0, 1).map(p => ({ cara: p.cara ?? caraNombre(p.n), ropa: ropaNombre(p.n, p.puesto, Math.floor(S.dia / 7)) })), vista: m.ventana(c[0], c[1], 30, 1.2) }); return }
-  if (e && (t === 'oficina' || t === 'equipo')) { const [x, y] = lugar(e), h = { casa: 31, coworking: 33, estudio: 36, planta: 48, sede: 74 }[e.local] ?? 34; m.entra({ tipo: 'oficina', local: e.local, decor: { ...e.decor }, aspecto: S.j.aspecto, ropa: S.j.ropa, gente: e.plantilla.map(p => ({ cara: p.cara ?? caraNombre(p.n), ropa: ropaNombre(p.n, p.puesto, Math.floor(S.dia / 7)) })), nombre: e.n, etapa: S.etapa, vista: m.ventana(x, y, h, 1 + azar(e.id) * 2) }); return }
+  if (ponDetras(S, m)) { ultimo = ''; return }
+  const { p, id } = J.nav, e = p === 'empresas' ? S.empresas.find(x => x.id === id && viva(x)) : undefined, t = J.pestana.vida ?? 'tu'
   if (p === 'vida' && (t === 'tu' || t === 'ropa')) { m.entra({ tipo: 'persona', aspecto: S.j.aspecto, ropa: t === 'ropa' ? J.probar ?? S.j.diario ?? S.j.ropa : S.j.ropa, etapa: S.etapa }); return }
-  if (p === 'vida' && (t === 'casa' || t === 'compras')) { const i = S.inmuebles.find(i => i.id === S.j.hogarPropio && S.j.hogar === 'propio'), h = HOGARES.find(h => h.id === S.j.hogar), c = i ? i.sol : distrito(h?.d ?? 'sm').c, tipo = i ? i.m2 > 200 ? 'pedralbes' : i.m2 > 110 ? 'eixample' : i.m2 > 55 ? 'piso' : 'estudio' : S.j.hogar; m.entra({ tipo: 'casa', hogar: tipo, aspecto: S.j.aspecto, ropa: S.j.ropa, arte: S.j.cosas.map(c => c.id).filter(c => ['lamina', 'miro', 'barcelo'].includes(c)), etapa: S.etapa, vista: m.ventana(c[0], c[1], tipo === 'diagonal' ? 70 : 33, 1.4) }); return }
-  if (p === 'sitios' && J.dentro) { const q = sitio(J.dentro)!; if (q.foto) { const am = S.empresas.find(e => viva(e) && e.plantilla.length)?.plantilla[0], n = am?.n ?? 'Clara Bosch'; m.entra({ tipo: 'sitio', sitio: q.foto, aspecto: S.j.aspecto, ropa: S.j.ropa, etapa: S.etapa, gente: [{ cara: am?.cara ?? caraNombre(n), ropa: ropaNombre(n, am?.puesto ?? 'comercial') }], vista: m.ventana(q.xy[0], q.xy[1], 30, 1.2) }); return } }
   m.sale(); const k = p + (id ?? ''); if (k === ultimo) return; ultimo = k
   if (p === 'sitios' && id) { const q = sitio(id); if (q) m.vuela({ x: q.xy[0], z: -q.xy[1], d: 430, pol: 1.08 }) } else if (p === 'sitios') m.vuela({ x: -500, z: -500, d: 5200, pol: .5, az: 0 }); else if (e) { const [x, y] = lugar(e); m.vuela({ x, z: -y, d: 620, pol: 1.02 }) } else if (p === 'inmuebles' && id) { const s = S.ops.find(o => o.id === id)?.dat.sol ?? S.inmuebles.find(i => i.id === id)?.sol; if (s) m.vuela({ x: s[0], z: -s[1], d: 460, pol: 1.05 }) } else if (p === 'inmuebles') m.vuela({ x: 0, z: -500, d: 5200, pol: .72 })
 }
@@ -128,16 +126,16 @@ const PAN: Partial<Record<Panel, any>> = { sitios: Sitios, empresas: Empresas, i
 mideForma()
 export function App() {
   usaJuego(); useEffect(() => { const f = () => { mideForma(); pinta() }; addEventListener('resize', f); return () => removeEventListener('resize', f) }, []); const cv = useRef<HTMLCanvasElement>(null), S = J.S, m = J.m
-  useEffect(() => { let M: Mundo; try { M = new Mundo(cv.current!, 0, F.tactil) } catch (e) { J.error = 'Este equipo no puede mostrar la ciudad en 3D.'; pinta(); return } J.m = M; (window as any).m = M; (window as any).J = J; (window as any).pasea = pasea
+  useEffect(() => { let M: Mundo; try { M = new Mundo(cv.current!, 0, F.tactil) } catch (e) { J.error = 'Este equipo no puede mostrar la ciudad en 3D.'; pinta(); return } J.m = M; M.alPie = pinta; (window as any).m = M; (window as any).J = J; (window as any).pasea = pasea
     M.carga((k, t) => { J.av = k; J.avT = t; pinta() }).then(async () => { M.vuela({ x: -150, z: 300, d: 1250, az: .62, pol: 1.3 }); await listaPartidas(); await arrancaNube(); J.fase = 'inicio'; reloj(); conecta(); sigue(); setInterval(() => { if (J.fase === 'inicio' && !document.hidden) { M.m.az += .0011; M.sucio = true } }, 33); pinta() }).catch(e => { console.error(e); J.error = mac ? 'No se ha podido cargar la ciudad. Cierra la app y vuelve a abrirla.' : 'No se ha podido cargar la ciudad. Mira tu conexión y recarga la página.'; pinta() }) }, [])
   const et = S?.etapa ?? 0; useEffect(() => { document.documentElement.dataset.e = String(et); m?.etapa(et) }, [et, m]); useEffect(() => { if (m && J.fase !== 'carga') escena(S, m) })
   const P = S && J.fase === 'juego' ? PAN[J.nav.p] : null, not = S?.noticias[0]
-  return <><div class="mundo"><canvas ref={cv} /></div>{J.viaje && <div class="fundido" key={'f' + J.viaje} />}{J.dentro && sitio(J.dentro)?.foto && <div class="abre" key={'a' + J.dentro} />}
+  return <><div class="mundo"><canvas ref={cv} />{S && m && J.fase === 'juego' && !J.paseo && <Detras S={S} m={m} />}</div>{J.viaje && <div class="fundido" key={'f' + J.viaje} />}
     {J.fase === 'carga' && <div class="carga"><h1>Patrimonio</h1>{J.error ? <p>{J.error}</p> : <><span class="prog"><i style={{ width: J.av * 100 + '%' }} /></span><p>{J.avT || 'Abriendo la ciudad'}</p></>}</div>}
     {J.fase === 'inicio' && <Inicio />}{J.fase === 'nueva' && <Nueva />}
     {S && m && J.fase === 'juego' && J.paseo && <><Pantalla S={S} m={m} />{P && J.paseo.av >= 1 && <div class="cap con-panel"><Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja></div>}</>}
     {S && m && J.fase === 'juego' && !J.paseo && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
-    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
+    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !(S && detras(S)) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
     {J.tostadas.length > 0 && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 30 }}><div class="tostadas" role="status">{J.tostadas.map(t => <div key={t.id} class="tostada ch"><span class={t.k === 'mal' ? 'nal' : ''}>{t.t}</span></div>)}</div></div>}
     {J.version && <button class="nueva ch" onClick={actualiza}><I n="orden" t={18} /><span>Hay una versión nueva</span><b>Actualizar</b></button>}{J.llega ? <Llega /> : J.choque ? <Choque /> : J.codigo && <PonCodigo />}
     {S && J.fase === 'juego' && !J.llega && !J.choque && !J.codigo && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : S.mundo.portada ? <Portada S={S} /> : J.dec ? <Decide S={S} /> : null)}</>

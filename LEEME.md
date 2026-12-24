@@ -13,7 +13,7 @@ Simulador de negocios en una Barcelona 3D hecha con datos reales. Funciona sin i
 ## Dónde está cada cosa
 - `src/datos/`: precios, impuestos, marcas, negocios, rivales y fuentes. Para vender el juego con nombres inventados basta con cambiar esta carpeta.
 - `src/motor/`: la economía. No depende de la pantalla y se puede probar sola.
-- `src/mundo/`: la ciudad, las oficinas, las casas y el personaje en 3D. En `src/mundo/pie/` está lo que se recorre andando: los planos (`planos.ts` para oficinas y casas, `locales.ts` para los negocios a pie de calle), los muebles (`enseres.ts`), los materiales (`mats.ts`) y el paseo (`paseo.ts`).
+- `src/mundo/`: la ciudad, las oficinas, las casas y el personaje en 3D. En `src/mundo/pie/` está lo que se recorre andando: los planos (`planos.ts` para oficinas y casas, `locales.ts` para los negocios a pie de calle, `lugares.ts` para el banco, la notaría, el almacén, la relojería y la galería), los muebles (`enseres.ts`), los materiales (`mats.ts`) y el paseo (`paseo.ts`).
 - `src/ui/`: las pantallas. `forma.ts` decide si es ordenador, móvil de pie o tumbado; `web.ts`, lo que solo hace falta en el enlace.
 - `mac/`: la ventana nativa y el icono.
 - `servidor/`: la sincronización entre aparatos (Cloudflare Workers y D1, plan gratuito). `npm run servidor` publica los cambios; la parte del juego está en `src/ui/nube.ts`. Del código de cada jugador solo se guarda la huella.

@@ -12,13 +12,15 @@ import { Cara, I } from './iconos.tsx'
 import { B, Medidor } from './piezas.tsx'
 import { F } from './forma.ts'
 import { RUTA } from '../ruta.ts'
+import { sitio } from '../datos/sitios.ts'
 import { rotulos, visita, type Destino } from './visita.ts'
+import { claveDe } from './tras.tsx'
 export async function pasea(d: Destino) {
   const S = J.S, m = J.m; if (!S || !m || J.paseo && J.paseo.av < 1) return; const v = visita(S, d); if (!v) { tostada('Ahí todavía no se puede entrar.', 'mal'); return }
   J.paseo = { ...d, t: v.titulo, av: 0, antes: J.paseo?.antes ?? { ...J.nav } }; J.charla = null; J.nav = { p: 'ciudad' }; J.mas = false; pinta()
-  try { const ok = await m.pasea(v, k => { if (J.paseo) { J.paseo.av = Math.min(.99, k); pinta() } }); if (ok && J.paseo) { J.paseo.av = 1; pinta() } } catch (e) { console.error(e); tostada('No se ha podido entrar. Prueba otra vez.', 'mal'); deja() }
+  try { const ok = await m.pasea(v, k => { if (J.paseo) { J.paseo.av = Math.min(.99, k); pinta() } }, claveDe(v)); if (ok && J.paseo) { J.paseo.av = 1; pinta() } } catch (e) { console.error(e); tostada('No se ha podido entrar. Prueba otra vez.', 'mal'); deja() }
 }
-export function deja() { const n = J.paseo?.antes ?? { p: 'ciudad' as const }; J.m?.dejaPasear(); J.paseo = null; J.charla = null; va(n) }
+export function deja() { const n = J.paseo?.antes ?? { p: 'ciudad' as const }; if (J.paseo?.q === 'sitio') J.dentro = J.paseo.id ?? null; J.m?.dejaPasear(); J.paseo = null; J.charla = null; va(n) }
 const dicho = (r: Dicho) => { tostada(r.t, r.bien ? undefined : 'mal'); guarda(); pinta() }
 const abre = (f: () => void) => { if (document.pointerLockElement) document.exitPointerLock(); f() }
 const empresaDe = (S: Estado) => S.empresas.find(e => e.id === J.paseo?.id && J.paseo?.q === 'oficina')
@@ -26,6 +28,7 @@ const empresaDe = (S: Estado) => S.empresas.find(e => e.id === J.paseo?.id && J.
 export const Entra = ({ d, t, x, img }: { d: Destino; t: string; x: string; img: string }) => <button class="entra ch" onClick={() => pasea(d)}><img src={`${RUTA}foto/${img}.webp`} alt="" draggable={false} loading="lazy" onError={e => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden' }} /><span><b>{t}</b><small>{x}</small></span><I n="sigue" t={20} /></button>
 /** Lo que dice el cartel de cada cosa. */
 function letrero(S: Estado, c: Cosa): string {
+  if (J.paseo?.q === 'sitio') { const q = sitio(J.paseo.id)!; switch (c.que) { case 'persona': return (c.n ?? 0) < 30 && c.texto ? `Hablar con ${c.texto.split(' ')[0]}` : 'Saludar'; case 'casa': case 'salir': return 'Salir a la calle'; case 'coche': return `Preguntar por el ${c.texto}`; case 'tienda': return c.texto ?? 'Preguntar'; case 'carta': return q.id === 'cafeteria' || q.id === 'restaurante' ? 'Ver la carta' : 'Ver los precios'; case 'cafe': return 'Pedir un café'; case 'tpv': return 'Pagar'; default: return `Ver qué puedes hacer en ${q.n}` } }
   const e = empresaDe(S); switch (c.que) {
     case 'persona': { const p = e?.plantilla[c.n ?? -1]; return p ? `Hablar con ${p.n.split(' ')[0]}` : (c.n ?? 0) >= 50 && e?.modelo === 'local' ? 'Preguntar qué tal' : 'Saludar' }
     case 'carta': return 'Cambiar los precios'; case 'tpv': return 'Mirar la caja';
@@ -33,7 +36,9 @@ function letrero(S: Estado, c: Cosa): string {
   }
 }
 function usa(S: Estado, c: Cosa) {
-  const e = empresaDe(S), P = J.paseo!; switch (c.que) {
+  const e = empresaDe(S), P = J.paseo!
+  if (P.q === 'sitio') { if (c.que === 'salir' || c.que === 'casa') deja(); else if (c.que === 'persona' && !((c.n ?? 0) < 30 && c.texto)) abre(() => { J.charla = { k: 'persona', n: c.n ?? 99 }; pinta() }); else abre(() => { J.dentro = P.id!; va({ p: 'sitios', id: P.id }) }); return }
+  switch (c.que) {
     case 'persona': abre(() => { J.charla = { k: 'persona', n: c.n ?? 99 }; pinta() }); return
     case 'juntas': abre(() => { J.charla = { k: 'juntas', n: 0 }; pinta() }); return
     case 'carta': case 'tpv': abre(() => { if (e) { J.pestana['e' + e.id] = 'dia'; va({ p: 'empresas', id: e.id }) } }); return
@@ -65,11 +70,11 @@ function Charla({ S }: { S: Estado }) {
 /* ---------- lo que se ve encima ---------- */
 export function Pantalla({ S, m }: { S: Estado; m: Mundo }) {
   const P = J.paseo!, p = m.pie, [ayuda, sa] = useState(true), panel = J.nav.p !== 'ciudad', ocupado = panel || !!J.charla || !!J.dec || !!J.res || J.subida !== null || !!S.mundo.portada
-  useEffect(() => { m.alPie = pinta; m.alRaton = pinta; m.alUsar = () => { const c = m.pie?.cerca, S = J.S; if (c && S && !J.charla && J.nav.p === 'ciudad') usa(S, c) }; m.alSalir = () => { if (J.charla) { J.charla = null; pinta() } else if (J.nav.p !== 'ciudad') va({ p: 'ciudad' }); else deja() }; const t = setTimeout(() => sa(false), 14000); return () => { clearTimeout(t); m.alUsar = m.alSalir = m.alPie = m.alRaton = () => { } } }, [m])
+  useEffect(() => { m.alPie = pinta; m.alRaton = pinta; m.alUsar = () => { const c = m.pie?.cerca, S = J.S; if (c && S && !J.charla && J.nav.p === 'ciudad') usa(S, c) }; m.alSalir = () => { if (J.charla) { J.charla = null; pinta() } else if (J.nav.p !== 'ciudad') va({ p: 'ciudad' }); else deja() }; const t = setTimeout(() => sa(false), 14000); return () => { clearTimeout(t); m.alUsar = m.alSalir = m.alRaton = () => { } } }, [m])
   useEffect(() => { m.pieQuieto = ocupado }, [ocupado]); useEffect(() => { p?.viste(S.j.aspecto as any, J.probar ?? S.j.ropa); const e = empresaDe(S); if (e?.modelo === 'local') p?.cartel(rotulos(e)) })
   if (P.av < 1) return <div class="entrando"><h1>{P.t}</h1><span class="prog"><i style={{ width: lim(P.av * 100, 4, 100) + '%' }} /></span></div>
   const c = p?.cerca, tac = F.tactil, noche = (p?.noche ?? 0) > .5
-  return <><div class={`pie-sup ${panel ? 'con' : ''}`}><button class="ch" onClick={deja}><I n="atras" t={18} /><span>Salir</span></button><span class="ch lugar"><b>{P.t}</b>{p?.sala && p.sala.n !== P.t && <small>{p.sala.n}</small>}</span><button class="ch" aria-label={noche ? 'Ver de día' : 'Ver de noche'} onClick={() => { m.pie!.cambiaLuz(); pinta() }}><I n={noche ? 'sol' : 'lampara'} t={20} />{!F.f && <span>{noche ? 'De día' : 'De noche'}</span>}</button></div>
+  return <><div class={`pie-sup ${panel ? 'con' : ''}`}><button class="ch" onClick={deja}><I n="atras" t={18} /><span>Salir</span></button><span class="ch lugar"><b>{P.t}</b>{p?.sala && p.sala.n !== P.t && <small>{P.q === 'sitio' ? p.sala.n.replace(/^Tu (.)/, (_, x) => x.toUpperCase()) : p.sala.n}</small>}</span><button class="ch" aria-label={noche ? 'Ver de día' : 'Ver de noche'} onClick={() => { m.pie!.cambiaLuz(); pinta() }}><I n={noche ? 'sol' : 'lampara'} t={20} />{!F.f && <span>{noche ? 'De día' : 'De noche'}</span>}</button></div>
     {!ocupado && <><i class={`mira ${c ? 'on' : ''}`} />{c && <button class="usar ch" onClick={() => usa(S, c)}>{!tac && <kbd>E</kbd>}<span>{letrero(S, c)}</span></button>}{tac && <Palanca m={m} />}{ayuda && !c && <p class="ayuda ch"><span>{tac ? 'Palanca para andar. Desliza el dedo para mirar.' : m.raton ? 'WASD o flechas para andar, mayúsculas para correr. Esc suelta el ratón.' : 'WASD o flechas para andar. Haz clic para mirar con el ratón, o arrastra.'}</span></p>}</>}
     {J.charla && <Charla S={S} key={J.charla.k + J.charla.n} />}</>
 }
