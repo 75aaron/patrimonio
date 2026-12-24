@@ -37,11 +37,11 @@ function encaja(m: Mundo) { const t = tapado(J.fase, J.nav.p !== 'ciudad'), v = 
 function escena(S: Estado | null, m: Mundo) {
   if (J.paseo) return
   encaja(m)
-  if (J.fase === 'nueva') { m.entra({ tipo: 'persona', aspecto: J.nueva.aspecto, ropa: J.nueva.ropa, etapa: 0 }); return }
+  if (J.fase === 'nueva') { m.entra({ aspecto: J.nueva.aspecto, ropa: J.nueva.ropa, etapa: 0 }); return }
   if (!S || J.fase !== 'juego') { m.sale(); ultimo = ''; return }
   if (ponDetras(S, m)) { ultimo = ''; return }
   const { p, id } = J.nav, e = p === 'empresas' ? S.empresas.find(x => x.id === id && viva(x)) : undefined, t = J.pestana.vida ?? 'tu'
-  if (p === 'vida' && (t === 'tu' || t === 'ropa')) { m.entra({ tipo: 'persona', aspecto: S.j.aspecto, ropa: t === 'ropa' ? J.probar ?? S.j.diario ?? S.j.ropa : S.j.ropa, etapa: S.etapa }); return }
+  if (p === 'vida' && (t === 'tu' || t === 'ropa')) { m.entra({ aspecto: S.j.aspecto, ropa: t === 'ropa' ? J.probar ?? S.j.diario ?? S.j.ropa : S.j.ropa, etapa: S.etapa }); return }
   m.sale(); const k = p + (id ?? ''); if (k === ultimo) return; ultimo = k
   if (p === 'sitios' && id) { const q = sitio(id); if (q) m.vuela({ x: q.xy[0], z: -q.xy[1], d: 430, pol: 1.08 }) } else if (p === 'sitios') m.vuela({ x: -500, z: -500, d: 5200, pol: .5, az: 0 }); else if (e) { const [x, y] = lugar(e); m.vuela({ x, z: -y, d: 620, pol: 1.02 }) } else if (p === 'inmuebles' && id) { const s = S.ops.find(o => o.id === id)?.dat.sol ?? S.inmuebles.find(i => i.id === id)?.sol; if (s) m.vuela({ x: s[0], z: -s[1], d: 460, pol: 1.05 }) } else if (p === 'inmuebles') m.vuela({ x: 0, z: -500, d: 5200, pol: .72 })
 }
@@ -135,7 +135,7 @@ export function App() {
     {J.fase === 'inicio' && <Inicio />}{J.fase === 'nueva' && <Nueva />}
     {S && m && J.fase === 'juego' && J.paseo && <><Pantalla S={S} m={m} />{P && J.paseo.av >= 1 && <div class="cap con-panel"><Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja></div>}</>}
     {S && m && J.fase === 'juego' && !J.paseo && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
-    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !(S && detras(S)) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
+    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !(S && (detras(S) || J.nav.p === 'vida' && ['tu', 'ropa'].includes(J.pestana.vida ?? 'tu'))) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
     {J.tostadas.length > 0 && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 30 }}><div class="tostadas" role="status">{J.tostadas.map(t => <div key={t.id} class="tostada ch"><span class={t.k === 'mal' ? 'nal' : ''}>{t.t}</span></div>)}</div></div>}
     {J.version && <button class="nueva ch" onClick={actualiza}><I n="orden" t={18} /><span>Hay una versión nueva</span><b>Actualizar</b></button>}{J.llega ? <Llega /> : J.choque ? <Choque /> : J.codigo && <PonCodigo />}
     {S && J.fase === 'juego' && !J.llega && !J.choque && !J.codigo && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : S.mundo.portada ? <Portada S={S} /> : J.dec ? <Decide S={S} /> : null)}</>
