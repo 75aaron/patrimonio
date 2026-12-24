@@ -1,4 +1,5 @@
 // La app de inversiones: cartera, mercado, ficha de cada valor y actividad.
+import { Guardar, Proyectos } from './ahorro.tsx'
 import { useState } from 'preact/hooks'
 import type { Cuenta, Estado } from '../motor/tipos.ts'
 import { eur, fecha, fechaTxt, lim, pct, suma } from '../motor/base.ts'
@@ -22,7 +23,7 @@ const RANGO: [string, string, number][] = [['s', '1 S', 7], ['m', '1 M', 31], ['
 export function Inversiones({ S }: { S: Estado }) {
   const { id } = J.nav; if (id?.startsWith('v:')) return <Valor S={S} t={id.slice(2)} />; const o = S.ops.find(o => o.id === id); if (o) return o.tipo === 'startup' ? <Startup S={S} o={o} /> : <Entera S={S} o={o} />
   const t0 = J.pestana.inv ?? 'cartera', t = t0 === 'bolsa' ? 'mercado' : t0, st = S.ops.filter(o => o.tipo === 'startup'), em = S.ops.filter(o => o.tipo === 'empresa'), c = cuenta(S, nInv)
-  return <><Cab ic="inversiones" t="Inversiones" x={cierra(S) ? 'La bolsa abre el lunes.' : `Bolsa abierta. ${EMPRESAS} empresas, fondos, oro, petróleo y bitcoin.`} /><Tabs l={[['cartera', 'Cartera'], ['mercado', 'Mercado'], ['termo', 'Termómetro'], ['act', 'Actividad'], ['startup', `Startups (${st.length})`], ['empresa', `Empresas (${em.length})`]]} a={t} on={k => pest('inv', k)} /><div class="cuerpo" key={t}>{t === 'cartera' ? <Cartera S={S} c={c} /> : t === 'mercado' ? <Mercado S={S} /> : t === 'termo' ? <Termometro S={S} /> : t === 'act' ? <Actividad S={S} c={c} /> : t === 'startup' ? <Startups S={S} l={st} /> : <Enteras l={em} />}</div></>
+  return <><Cab ic="inversiones" t="Inversiones" x={cierra(S) ? 'La bolsa abre el lunes.' : `Bolsa abierta. ${EMPRESAS} empresas, fondos, oro, petróleo y bitcoin.`} /><Tabs l={[['cartera', 'Cartera'], ['guardar', 'Ahorro'], ['mercado', 'Mercado'], ['termo', 'Termómetro'], ['act', 'Actividad'], ['startup', `Startups (${st.length})`], ['empresa', `Empresas (${em.length})`], ['proyecto', 'Proyectos']]} a={t} on={k => pest('inv', k)} /><div class="cuerpo" key={t}>{t === 'cartera' ? <Cartera S={S} c={c} /> : t === 'guardar' ? <Guardar S={S} /> : t === 'proyecto' ? <Proyectos S={S} /> : t === 'mercado' ? <Mercado S={S} /> : t === 'termo' ? <Termometro S={S} /> : t === 'act' ? <Actividad S={S} c={c} /> : t === 'startup' ? <Startups S={S} l={st} /> : <Enteras l={em} />}</div></>
 }
 /* ---------- cartera ---------- */
 const TONOS = ['var(--serie)', 'color-mix(in srgb,var(--serie) 62%,var(--ink))', 'color-mix(in srgb,var(--serie) 52%,var(--tj))', 'color-mix(in srgb,var(--ink2) 72%,var(--tj))', 'color-mix(in srgb,var(--serie) 28%,var(--tj))', 'color-mix(in srgb,var(--ink2) 38%,var(--tj))']

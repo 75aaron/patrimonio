@@ -12,7 +12,7 @@ export const lim = (v: number, a: number, b: number) => v < a ? a : v > b ? b : 
 export const id = (S: Estado, p: string) => p + (++S.cont)
 const DIA = 86400000, INICIO = Date.UTC(2027, 0, 4)
 export const fecha = (d: number) => new Date(INICIO + d * DIA)
-const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 export const mesLargo = (m: number) => MES[m]
 export const fechaTxt = (d: number, corto = false) => { const f = fecha(d); return corto ? `${f.getUTCDate()} ${MES[f.getUTCMonth()].slice(0, 3)}` : `${f.getUTCDate()} de ${MES[f.getUTCMonth()]} de ${f.getUTCFullYear()}` }
 export const eur = (v: number, dec = 0) => { const a = Math.abs(v); const s = v < 0 ? '−' : ''

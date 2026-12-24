@@ -1,20 +1,22 @@
 import * as T from 'three'
-import { Luz, U, cupula } from './ambiente.ts'
+import { AMBIENTES, Luz, U, cupula } from './ambiente.ts'
 import { cargaCiudad, terreno, type Ciudad } from './ciudad.ts'
+import { AJUSTES } from './gente.ts'
 import { Interior, type EscenaInterior } from './interior.ts'
+import type { Paseo, Visita } from './pie/paseo.ts'
 export interface Pin { id: string; x: number; y: number; h?: number }
 const lim = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 export class Mundo {
-  r: T.WebGLRenderer; esc = new T.Scene(); cam = new T.PerspectiveCamera(32, 1, 5, 40000); luz: Luz; c!: Ciudad; interior: Interior; modo: 'ciudad' | 'interior' = 'ciudad'
+  r: T.WebGLRenderer; esc = new T.Scene(); cam = new T.PerspectiveCamera(32, 1, 5, 40000); luz: Luz; c!: Ciudad; interior: Interior; modo: 'ciudad' | 'interior' | 'pie' = 'ciudad'; pie?: Paseo; /** Hay un panel abierto delante: no se camina. */ pieQuieto = false; alUsar: () => void = () => { }; alSalir: () => void = () => { }; alRaton: () => void = () => { }; raton = false
   v = { x: -100, z: -100, d: 2600, az: .5, pol: .95 }; m = { ...this.v }; corre = true; margen = 0; margenM = 0; menu = 0; /** Píxeles tapados arriba y abajo (móvil de pie). */ arriba = 0; abajo = 0; tapa = { i: 0, a: 0, d: 0, b: 0 }; private alza = 0; sucio = true; ligero: boolean; pines: Pin[] = []; alPintar: (p: { id: string; x: number; y: number; ve: boolean; d: number }[]) => void = () => { }; fps = 0
   private t0 = 0; private sombra = new T.Vector4(1e9, 0, 0, 0); private tec = new Set<string>(); private ult = 0; private tmp = new T.Vector3(); private giro = 0
   cv: HTMLCanvasElement
-  constructor(cv: HTMLCanvasElement, etapa: number, ligero = false) { this.cv = cv; this.ligero = ligero; this.nitidez = Math.min(devicePixelRatio, ligero ? 1.5 : 1.6)
+  constructor(cv: HTMLCanvasElement, etapa: number, ligero = false) { this.cv = cv; this.ligero = ligero; if (ligero) AJUSTES.tam = 512; this.nitidez = Math.min(devicePixelRatio, ligero ? 1.5 : 1.6)
     this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, stencil: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.toneMapping = T.ACESFilmicToneMapping; this.r.setPixelRatio(this.nitidez); this.r.info.autoReset = true
     this.luz = new Luz(this.esc, etapa, ligero ? 2048 : 3072); const cu = cupula(); this.esc.add(cu); this.interior = new Interior(this.r, ligero); this.mandos(); new ResizeObserver(() => this.talla()).observe(cv.parentElement!); this.talla()
   }
   async carga(av: (k: number, t: string) => void) { this.c = await cargaCiudad(this.esc, av, this.ligero); this.t0 = performance.now(); requestAnimationFrame(this.bucle) }
-  talla() { const p = this.cv.parentElement!, w = p.clientWidth || 1, h = p.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 2 * Math.atan(Math.tan(16 * Math.PI / 180) * Math.min(1.45, h / w)) * 180 / Math.PI : 32; this.cam.updateProjectionMatrix(); this.interior.talla(w, h); this.sucio = true }
+  talla() { const p = this.cv.parentElement!, w = p.clientWidth || 1, h = p.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 2 * Math.atan(Math.tan(16 * Math.PI / 180) * Math.min(1.45, h / w)) * 180 / Math.PI : 32; this.cam.updateProjectionMatrix(); this.interior.talla(w, h); this.pie?.talla(w, h); this.sucio = true }
   /** Si el aparato no llega, baja la nitidez poco a poco hasta que vaya fluido. */
   private nitidez: number; private lentos = 0; private vistos = 0
   private vigila(ms: number) { if (ms > 260 || document.hidden) return; this.vistos++; if (ms > 47) this.lentos++; if (this.vistos < 40) return; const mal = this.lentos > 24; this.vistos = this.lentos = 0; const min = this.ligero ? .85 : 1; if (mal && this.nitidez > min) { this.nitidez = Math.max(min, this.nitidez * .84); this.r.setPixelRatio(this.nitidez); this.talla() } }
@@ -26,22 +28,40 @@ export class Mundo {
   /** Muestra una oficina, una casa o a tu personaje en lugar de la ciudad. */
   entra(e: EscenaInterior) { this.interior.pon(e); this.modo = 'interior'; this.sucio = true }
   sale() { this.modo = 'ciudad'; this.sucio = true; this.sombra.x = 1e9 }
+  /** Entras andando en una oficina o una casa. */
+  async pasea(v: Visita, av: (k: number) => void) {
+    if (!this.pie) { const { Paseo } = await import('./pie/paseo.ts'); this.pie = new Paseo(this.r, this.ligero, this.rodea); this.pie.alCambiar = () => this.alPie(); this.pie.talla(this.cv.clientWidth, this.cv.clientHeight) }
+    this.pieQuieto = false; const ok = await this.pie.entra(v, av); if (ok) { this.modo = 'pie'; this.alPintar([]) } return ok
+  }
+  alPie: () => void = () => { }
+  dejaPasear() { if (document.pointerLockElement === this.cv) document.exitPointerLock(); this.pie?.limpia(); this.modo = 'ciudad'; this.r.setRenderTarget(null); this.sucio = true; this.sombra.x = 1e9; this.cv.style.cursor = '' }
+  /** La ciudad alrededor de un punto, de día o de noche, para verla desde dentro por cualquier ventana. */
+  private rodea = (x: number, y: number, h: number, noche: boolean, rt: T.WebGLCubeRenderTarget) => {
+    const a = this.luz.a, r = this.r, tm = r.toneMapping, c = new T.CubeCamera(4, 40000, rt), b = terreno(x, y), n = AMBIENTES[noche ? 4 : a.noche > .05 ? 2 : AMBIENTES.indexOf(this.luz.hacia) >= 0 ? AMBIENTES.indexOf(this.luz.hacia) : 2], near = this.luz.niebla.near, far = this.luz.niebla.far
+    if (n.noche !== a.noche || noche) this.luz.pon(n); this.luz.niebla.near = 1500; this.luz.niebla.far = 9500 / n.niebla; this.luz.enfoca(new T.Vector3(x, b, -y), 1300); this.c.autos.visible = false; for (const q of this.c.arboles) q.visible = true
+    c.position.set(x, b + h, -y); r.toneMapping = T.NoToneMapping; c.update(r, this.esc); r.toneMapping = tm; r.setRenderTarget(null); this.luz.pon(a); this.luz.niebla.near = near; this.luz.niebla.far = far; this.sombra.x = 1e9
+  }
   private limita() { const m = this.m; m.d = lim(m.d, 150, 5200); m.pol = lim(m.pol, .3, lim(1.45 - m.d / 11000, .75, 1.41)); m.x = lim(m.x, -5600, 5200); m.z = lim(m.z, -5600, 5400) }
   private mandos() {
     const e = this.cv; const ps = new Map<number, { x: number; y: number }>(); let rot = false
     e.addEventListener('contextmenu', x => x.preventDefault())
     e.addEventListener('pointerdown', x => { ps.set(x.pointerId, { x: x.clientX, y: x.clientY }); rot = x.button === 2 || x.altKey || x.ctrlKey || x.shiftKey; e.setPointerCapture(x.pointerId); e.style.cursor = 'grabbing' })
+    let q0 = { x: 0, y: 0, t: 0 }; e.addEventListener('pointerdown', x => { q0 = { x: x.clientX, y: x.clientY, t: x.timeStamp } }); document.addEventListener('pointerlockchange', () => { this.raton = document.pointerLockElement === e; this.alRaton() })
+    document.addEventListener('mousemove', x => { if (this.raton && this.modo === 'pie' && Math.abs(x.movementX) < 260) this.pie!.mira(x.movementX, x.movementY, .0021) })
+    /* En primera persona: un toque usa lo que tienes delante; con ratón, el primer clic lo engancha para mirar. */
+    e.addEventListener('pointerup', x => { if (this.modo !== 'pie' || this.pieQuieto || Math.hypot(x.clientX - q0.x, x.clientY - q0.y) > 6 || x.timeStamp - q0.t > 450) return; if (x.pointerType === 'mouse' && !this.raton) { try { (e.requestPointerLock() as any)?.catch?.(() => { }) } catch { /* sin ratón enganchado se mira arrastrando */ } return } if (this.pie!.cerca) this.alUsar() })
     const fin = (x: PointerEvent) => { ps.delete(x.pointerId); e.style.cursor = '' }; e.addEventListener('pointerup', fin); e.addEventListener('pointercancel', fin)
-    e.addEventListener('pointermove', x => { const p = ps.get(x.pointerId); if (!p) return; if (ps.size > 1) { this.dosDedos(ps, p, x); return } const dx = x.clientX - p.x, dy = x.clientY - p.y; p.x = x.clientX; p.y = x.clientY; this.sucio = true
+    e.addEventListener('pointermove', x => { const p = ps.get(x.pointerId); if (!p) return; if (ps.size > 1 && this.modo !== 'pie') { this.dosDedos(ps, p, x); return } const dx = x.clientX - p.x, dy = x.clientY - p.y; p.x = x.clientX; p.y = x.clientY; this.sucio = true
+      if (this.modo === 'pie') { if (!this.raton) x.pointerType === 'mouse' ? this.pie!.mira(-dx, -dy, .003) : this.pie!.mira(dx, dy, .0056); return }
       if (this.modo === 'interior') { this.interior.gira(dx, dy); return }
       if (rot) { this.m.az -= dx * .005; this.m.pol -= dy * .004 } else { const k = this.m.d * 2 * Math.tan(this.cam.fov * Math.PI / 360) / e.clientHeight, s = Math.sin(this.v.az), c = Math.cos(this.v.az), f = 1 / Math.max(.45, Math.cos(this.v.pol)); this.m.x -= (dx * c + dy * f * s) * k; this.m.z -= (-dx * s + dy * f * c) * k } this.limita() })
-    e.addEventListener('wheel', x => { x.preventDefault(); this.sucio = true; if (this.modo === 'interior') { this.interior.acerca(x.deltaY); return } if (x.shiftKey) { this.m.az += x.deltaX * .003 + x.deltaY * .003; return } this.acercaA(Math.exp(lim(x.deltaY, -60, 60) * (x.ctrlKey ? .012 : .0032)), x.clientX, x.clientY); this.limita() }, { passive: false })
-    addEventListener('keydown', x => { if ((x.target as HTMLElement)?.closest?.('input,textarea,select') || x.metaKey) return; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e'].includes(x.key.toLowerCase())) { this.tec.add(x.key.toLowerCase()); this.sucio = true } }); addEventListener('keyup', x => this.tec.delete(x.key.toLowerCase())); addEventListener('blur', () => this.tec.clear())
+    e.addEventListener('wheel', x => { x.preventDefault(); if (this.modo === 'pie') return; this.sucio = true; if (this.modo === 'interior') { this.interior.acerca(x.deltaY); return } if (x.shiftKey) { this.m.az += x.deltaX * .003 + x.deltaY * .003; return } this.acercaA(Math.exp(lim(x.deltaY, -60, 60) * (x.ctrlKey ? .012 : .0032)), x.clientX, x.clientY); this.limita() }, { passive: false })
+    addEventListener('keydown', x => { if ((x.target as HTMLElement)?.closest?.('input,textarea,select') || x.metaKey) return; if (this.modo === 'pie') { const k = x.key.toLowerCase(); if (this.pieQuieto) { if (k === 'escape') this.alSalir(); return } if (k === 'escape') { this.alSalir(); return } if ((k === 'e' || k === 'enter') && !x.repeat && this.pie!.cerca) { x.preventDefault(); this.alUsar(); return } if (k === 'l' && !x.repeat) { this.pie!.cambiaLuz(); this.alPie(); return } if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(k)) { if (k.startsWith('arrow')) x.preventDefault(); this.pie!.teclas.add(k) } return } if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e'].includes(x.key.toLowerCase())) { this.tec.add(x.key.toLowerCase()); this.sucio = true } }); addEventListener('keyup', x => { this.tec.delete(x.key.toLowerCase()); this.pie?.teclas.delete(x.key.toLowerCase()) }); addEventListener('blur', () => { this.tec.clear(); this.pie?.teclas.clear() })
   }
   /** Dos dedos: pellizcar acerca, girar la mano gira la ciudad y arrastrar los dos arriba o abajo la inclina. */
   private dosDedos(ps: Map<number, { x: number; y: number }>, p: { x: number; y: number }, x: PointerEvent) {
     const [a, b] = [...ps.values()]; if (p !== a && p !== b) return; const o = p === a ? b : a, mide = () => ({ l: Math.hypot(p.x - o.x, p.y - o.y), g: Math.atan2(p.y - o.y, p.x - o.x) }), A = mide(), y0 = p.y; p.x = x.clientX; p.y = x.clientY; const B = mide(), f = A.l / Math.max(24, B.l); this.sucio = true
-    if (this.modo === 'interior') { this.interior.acerca(Math.log(f) / .003); return }
+    if (this.modo === 'pie') return; if (this.modo === 'interior') { this.interior.acerca(Math.log(f) / .003); return }
     let g = B.g - A.g; if (g > Math.PI) g -= 2 * Math.PI; else if (g < -Math.PI) g += 2 * Math.PI; this.m.az += g
     this.acercaA(f, (p.x + o.x) / 2, (p.y + o.y) / 2); const dy = p.y - y0, dl = Math.abs(B.l - A.l); if (Math.abs(dy) > dl * 1.6) this.m.pol -= dy * .0022; this.limita()
   }
@@ -49,6 +69,7 @@ export class Mundo {
   private suelo(u: number, w: number) { const ry = new T.Raycaster(); ry.setFromCamera(new T.Vector2(u, w), this.cam); const o = ry.ray.origin, d = ry.ray.direction; if (d.y > -.05) return null; const h = terreno(this.v.x, -this.v.z), t = (h - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t } }
   private bucle = (t: number) => {
     requestAnimationFrame(this.bucle); let dt = Math.max(0, Math.min(.1, (t - this.t0) / 1000)); const v = this.v, m = this.m
+    if (this.modo === 'pie') { const p = this.pie!, vivo = p.sucio > 0 || p.teclas.size > 0 || p.palo.x || p.palo.y, cada = vivo ? 0 : p.gente.length ? 30 : 120; if (t - this.ult < cada) return; if (vivo) this.vigila(t - this.ult); this.t0 = t; this.ult = t; if (this.pieQuieto) p.teclas.clear(); p.pinta(dt); return }
     const quieto = this.modo === 'interior' ? t - this.ult < 24 && !this.sucio : !this.sucio && !this.tec.size && this.luz.k >= 1; if (quieto && (this.modo === 'interior' || !this.corre || t - this.ult < 31)) { if (this.modo === 'interior') return; if (!this.corre) this.t0 = t; return } this.vigila(t - this.ult); this.t0 = t; this.ult = t
     if (this.tec.size) { const k = m.d * .9 * dt, T1 = this.tec, s = Math.sin(v.az), c = Math.cos(v.az), ax = +(T1.has('d') || T1.has('arrowright')) - +(T1.has('a') || T1.has('arrowleft')), ay = +(T1.has('w') || T1.has('arrowup')) - +(T1.has('s') || T1.has('arrowdown')); m.x += (ax * c - ay * s) * k; m.z += (-ax * s - ay * c) * k; m.az += (+T1.has('q') - +T1.has('e')) * dt * 1.2; this.limita() }
     const f = 1 - Math.exp(-dt * 7); let dif = 0; for (const k of ['x', 'z', 'd', 'az', 'pol'] as const) { const d = m[k] - v[k]; v[k] += d * f; dif += Math.abs(d) / (k === 'az' || k === 'pol' ? .002 : v.d * .0006) } this.margen += (this.margenM - this.margen) * f; const al = (this.abajo - this.arriba) / 2; this.alza += (al - this.alza) * f; dif += Math.abs(this.margenM - this.margen) + Math.abs(al - this.alza)

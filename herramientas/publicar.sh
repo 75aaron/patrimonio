@@ -7,6 +7,9 @@ URL=https://75aaron.github.io/patrimonio REPO=75aaron/patrimonio T=$(mktemp -d);
 [ -z "$(git status --porcelain)" ] || { echo "Hay cambios sin guardar en git. Haz commit antes de publicar."; git status --short; exit 1; }
 git() { command git -c credential.helper= -c credential.helper='!gh auth git-credential' "$@"; }
 
+# el repositorio es público: que no salga ningún correo personal en los commits
+case "$(command git config user.email)$(command git log -1 --format=%ae%ce)" in *@[!u]*|"") echo "El autor de git no usa el correo anónimo de GitHub (…@users.noreply.github.com). Cámbialo con git config user.email antes de publicar."; exit 1;; esac
+
 echo "1. Pruebas"
 E='node --experimental-strip-types --no-warnings'; P=()
 npx tsc --noEmit >"$T/tipos" 2>&1 & P+=("$!:tipos")

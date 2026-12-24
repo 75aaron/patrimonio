@@ -14,29 +14,37 @@ export interface Guardada { id: string; n: string; dia: number; etapa: number; v
 export const J = {
   S: null as Estado | null, m: null as Mundo | null, fase: 'carga' as 'carga' | 'inicio' | 'nueva' | 'juego', av: 0, avT: '',
   vel: 0, ant: 1, nav: { p: 'ciudad' } as Nav, pestana: {} as Record<string, string>, tostadas: [] as { id: number; t: string; k?: string }[], dec: null as string | null, vistas: new Set<string>(), res: null as null | { t: string; x: string }, subida: null as number | null,
-  cand: {} as Record<string, { d: number; l: Candidato[] }>, dentro: null as string | null, hoja: 'media' as 'baja' | 'media' | 'entera', mas: false, viaje: null as string | null, partidas: [] as Guardada[], error: '', llega: null as null | { S: Estado; ya: Guardada }, version: false, nueva: null as any,
+  cand: {} as Record<string, { d: number; l: Candidato[] }>, dentro: null as string | null, hoja: 'media' as 'baja' | 'media' | 'entera', mas: false, viaje: null as string | null, partidas: [] as Guardada[], error: '', llega: null as null | { S: Estado; ya: Guardada }, choque: null as null | { id: string; aqui: Guardada; alli: Guardada; txt: string; rev: number }, codigo: false, espera: false, version: false, nueva: null as any,
+  /** Lo que te estás probando sin haberlo comprado. */ probar: null as null | string,
+  /** Paseo en primera persona: dónde estás, cuánto falta por cargar y a qué panel vuelves. */ paseo: null as null | { q: string; id?: string; t: string; av: number; antes: Nav }, charla: null as null | { k: 'persona' | 'juntas'; n: number },
 }
 let pintar = () => { }, pend = false
 export const pinta = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; pintar() }); setTimeout(() => { if (pend) { pend = false; pintar() } }, 60) }
 export function usaJuego() { const [, f] = useState(0); useEffect(() => { pintar = () => f(n => n + 1); return () => { pintar = () => { } } }, []); return J }
 /* ---------- guardar: carpeta del Mac dentro de la app, almacenamiento del navegador fuera ---------- */
 export const mac = (window as any).webkit?.messageHandlers?.partidas
-const lee = async (k: string): Promise<string | null> => mac ? await mac.postMessage({ op: 'lee', k }) : localStorage.getItem('patrimonio.' + k)
-const escribe = async (k: string, v: string) => { if (mac) await mac.postMessage({ op: 'escribe', k, v }); else localStorage.setItem('patrimonio.' + k, v) }
-const borra = async (k: string) => { if (mac) await mac.postMessage({ op: 'borra', k }); else localStorage.removeItem('patrimonio.' + k) }
+export const lee = async (k: string): Promise<string | null> => mac ? await mac.postMessage({ op: 'lee', k }) : localStorage.getItem('patrimonio.' + k)
+export const escribe = async (k: string, v: string) => { if (mac) await mac.postMessage({ op: 'escribe', k, v }); else localStorage.setItem('patrimonio.' + k, v) }
+/** Aquí se engancha la sincronización entre aparatos (nube.ts). */
+export const enlace = { guardada: () => { }, antes: async () => { }, abierta: async (_id: string, _txt: string) => { }, borrada: async (_id: string) => { } }
+export const borra = async (k: string) => { if (mac) await mac.postMessage({ op: 'borra', k }); else localStorage.removeItem('patrimonio.' + k) }
 export async function listaPartidas() { try { J.partidas = JSON.parse(await lee('indice') ?? '[]').sort((a: Guardada, b: Guardada) => b.t - a.t) } catch { J.partidas = [] } pinta() }
 let guardando = Promise.resolve(), tg: any, pedido = false
-export function guarda() {
+export function guarda(avisa: unknown = true) {
   const S = J.S; if (!S || J.fase !== 'juego') return guardando; clearTimeout(tg); tg = 0; const idp = 'p' + S.semilla, txt = JSON.stringify(S), g: Guardada = { id: idp, n: S.j.n, dia: S.dia, etapa: S.etapa, v: Math.round(patrimonio(S)), t: Date.now() }
   J.partidas = [g, ...J.partidas.filter(p => p.id !== idp)]; const ind = JSON.stringify(J.partidas)
   if (!pedido && !mac) { pedido = true; navigator.storage?.persist?.().catch(() => { }) }
-  guardando = guardando.then(async () => { await escribe(idp, txt); await escribe('indice', ind) }).catch(e => { console.error(e); tostada('No se ha podido guardar la partida.', 'mal') }); return guardando
+  guardando = guardando.then(async () => { await escribe(idp, txt); await escribe('indice', ind); if (avisa) enlace.guardada() }).catch(e => { console.error(e); tostada('No se ha podido guardar la partida.', 'mal') }); return guardando
 }
 const guardaPronto = () => { tg ||= setTimeout(guarda, 1500) }
-export async function abrePartida(id: string) { try { const S = JSON.parse(await lee(id) ?? 'null') as Estado | null; if (!S || S.v !== VERSION) throw 0; empieza(ponAlDia(S)) } catch { tostada('Esa partida no se puede abrir.', 'mal') } }
-export async function borraPartida(id: string) { await borra(id); J.partidas = J.partidas.filter(p => p.id !== id); await escribe('indice', JSON.stringify(J.partidas)); if (J.S && 'p' + J.S.semilla === id) sal(false); pinta() }
-export function empieza(S: Estado) { J.S = S; J.fase = 'juego'; J.vel = 0; J.ant = 1; J.nav = { p: 'ciudad' }; J.pestana = {}; J.dec = null; J.res = null; J.subida = null; J.cand = {}; J.dentro = J.viaje = null; J.vistas = new Set(S.decisiones.map(d => d.id)); S.aviso = []; J.m?.etapa(S.etapa); if (F.f === 'alto') { const [x, y] = donde(S); J.m?.vuela({ x, z: -y, d: 2300, pol: .98 }) } pinta() }
-export function sal(guardar = true) { if (guardar) guarda(); J.S = null; J.fase = 'inicio'; J.vel = 0; J.nav = { p: 'ciudad' }; J.m?.etapa(0); J.m?.sale(); pinta() }
+let abriendo = false
+export async function abrePartida(id: string) {
+  if (abriendo) return; abriendo = true; if (J.S && J.fase === 'juego') await guarda(); const a = setTimeout(() => tostada('Mirando si has jugado en otro aparato.'), 500)
+  try { await enlace.antes(); clearTimeout(a); const txt = await lee(id), S = JSON.parse(txt ?? 'null') as Estado | null; if (!S || S.v !== VERSION) throw 0; empieza(ponAlDia(S)); enlace.abierta(id, txt!) } catch { tostada('Esa partida no se puede abrir.', 'mal') } finally { clearTimeout(a); abriendo = false }
+}
+export async function borraPartida(id: string) { await borra(id); J.partidas = J.partidas.filter(p => p.id !== id); await escribe('indice', JSON.stringify(J.partidas)); if (J.S && 'p' + J.S.semilla === id) sal(false); pinta(); await enlace.borrada(id) }
+export function empieza(S: Estado) { J.S = S; J.fase = 'juego'; J.vel = 0; J.ant = 1; J.nav = { p: 'ciudad' }; J.pestana = {}; J.dec = null; J.res = null; J.subida = null; J.cand = {}; J.dentro = J.viaje = null; if (J.paseo) J.m?.dejaPasear(); J.paseo = J.charla = J.probar = null; J.vistas = new Set(S.decisiones.map(d => d.id)); S.aviso = []; J.m?.etapa(S.etapa); if (F.f === 'alto') { const [x, y] = donde(S); J.m?.vuela({ x, z: -y, d: 2300, pol: .98 }) } pinta() }
+export function sal(guardar = true) { if (guardar) guarda(); if (J.paseo) J.m?.dejaPasear(); J.paseo = J.charla = null; J.S = null; J.fase = 'inicio'; J.vel = 0; J.nav = { p: 'ciudad' }; J.m?.etapa(0); J.m?.sale(); pinta() }
 /* ---------- llevar la partida de un aparato a otro ---------- */
 /** Saca la partida abierta en un archivo: en el móvil con el menú de compartir, en el Mac eligiendo dónde. */
 export async function llevate() {
@@ -61,14 +69,14 @@ let nt = 0
 export function tostada(t: string, k?: string) { const id = ++nt; J.tostadas = [...J.tostadas.slice(-2), { id, t, k }]; setTimeout(() => { J.tostadas = J.tostadas.filter(x => x.id !== id); pinta() }, 4200); pinta() }
 /** Ejecuta una acción del jugador. Si devuelve un texto es el motivo por el que no se puede. */
 export function haz(f: (S: Estado) => any, bien?: string) { const S = J.S; if (!S) return false; const r = f(S); const mal = r === false || typeof r === 'string' && r !== ''; if (mal) tostada(typeof r === 'string' ? r : 'Ahora mismo no se puede.', 'mal'); else if (bien) tostada(bien); guardaPronto(); pinta(); return !mal }
-export const va = (n: Nav) => { if (n.p !== 'sitios' || n.id !== J.dentro) J.dentro = null; J.viaje = null; J.nav = n; J.mas = false; if (n.p === 'ciudad') J.hoja = 'media'; pinta() }
+export const va = (n: Nav) => { if (n.p !== 'sitios' || n.id !== J.dentro) J.dentro = null; J.viaje = null; J.nav = n; J.probar = null; J.mas = false; if (n.p === 'ciudad') J.hoja = 'media'; pinta() }
 /** Vas a un sitio: la cámara vuela por la ciudad y al llegar entras. */
 export function ir(id: string) { const S = J.S; if (!S || J.viaje) return; llegas(S, id); J.dentro = null; J.nav = { p: 'sitios', id }; J.viaje = id; pinta(); setTimeout(() => { if (J.viaje !== id) return; J.viaje = null; J.dentro = id; guardaPronto(); pinta() }, 1450) }
-export const pest = (k: string, v: string) => { J.pestana[k] = v; pinta() }
+export const pest = (k: string, v: string) => { J.pestana[k] = v; J.probar = null; pinta() }
 export const velocidad = (v: number) => { if (v) J.ant = v; J.vel = v; if (!v) guardaPronto(); pinta() }
 /* ---------- reloj ---------- */
 const MS = [0, 1900, 650, 170]
-export const parado = () => !!(J.dec || J.res || J.subida !== null || J.S?.mundo.portada)
+export const parado = () => !!(J.choque || J.llega || J.codigo || J.espera || J.dec || J.res || J.subida !== null || J.charla || J.paseo && J.paseo.av < 1 || J.S?.mundo.portada)
 function dia() {
   // Se avanza sobre una copia: si algo falla a medias, el día no cuenta y la partida se queda como estaba.
   let S = J.S!; const antes = structuredClone(S)
@@ -84,6 +92,6 @@ function dia() {
 export function reloj() {
   const paso = () => { const v = J.fase === 'juego' && !document.hidden && !parado() ? J.vel : 0; if (v) dia(); if (J.m) J.m.corre = v > 0 || J.fase !== 'juego'; setTimeout(paso, v ? MS[v] : 160) }; paso()
   addEventListener('keydown', e => { if (J.fase !== 'juego' || (e.target as HTMLElement)?.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey) return
-    if (e.code === 'Space') { e.preventDefault(); if (!parado()) velocidad(J.vel ? 0 : J.ant) } else if (/^[123]$/.test(e.key)) velocidad(+e.key); else if (e.key === 'Escape' && !parado()) va(J.dentro ? { p: 'sitios' } : { p: 'ciudad' }) })
+    if (e.code === 'Space') { e.preventDefault(); if (!parado()) velocidad(J.vel ? 0 : J.ant) } else if (/^[123]$/.test(e.key)) velocidad(+e.key); else if (e.key === 'Escape' && !J.paseo && !parado()) va(J.dentro ? { p: 'sitios' } : { p: 'ciudad' }) })
   document.addEventListener('visibilitychange', () => { if (document.hidden) guarda() }); addEventListener('pagehide', guarda); (window as any).guardaYa = guarda; Object.assign(window, { va, ir, pest, pinta })
 }

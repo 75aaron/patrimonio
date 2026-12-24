@@ -49,6 +49,38 @@ const D: Record<string, string> = {
   rayo: 'M13.500 2.500 4.500 14H11l-1 7.500 9.500-12H13z',
   estrella: 'M12 2.800l2.800 6 6.500.8-4.800 4.500 1.300 6.500-5.800-3.300-5.800 3.300 1.300-6.500L2.700 9.600l6.500-.8z',
   moneda: 'M8.500 3h7L21 8.500v7L15.500 21h-7L3 15.500v-7zM15 8.500l-1.500-1h-2L9.500 10v4l2 2.500h2l1.500-1M8 11h4.500M8 13.500h4.500',
+  ok: 'M4.500 12.500 10 18 19.500 6.500',
+  burger: 'M3.500 10.500 6 5.500h12l2.500 5zM3 13.500h18M4 16.500h16v2.500l-1.500 1.500h-13L4 19z',
+  olla: 'M4.500 9h15v8.500l-2.500 3H7l-2.500-3zM2 9h20M2.500 12h2M19.500 12h2M9 9V5.500h6V9',
+  pan: 'M4 11 6.500 6.500h11L20 11v8.500H4zM9 11l1.500-4.500M14 11l1.500-4.500M4 11h16',
+  copa: 'M5 3.500h14L12 12zM12 12v8.500M8 20.500h8M8 7h8',
+  helado: 'M7 10.500 12 21.500l5-11zM7 10.500V7L9.500 3.500h5L17 7v3.500M8.500 14h7',
+  furgon: 'M2.500 7h12v10h-12zM14.500 10h4l3 3.500V17h-7M6 17v2.500M17.500 17v2.500M5 7V4h7v3M5 10.500h7',
+  tijeras: 'M6 3.500 16 16.500M18 3.500 8 16.500M5 16.500h4v4H5zM15 16.500h4v4h-4z',
+  chip2: 'M7 7h10v10H7zM10 10h4v4h-4zM9.500 3.500V7M14.500 3.500V7M9.500 17v3.500M14.500 17v3.500M3.500 9.500H7M3.500 14.500H7M17 9.500h3.500M17 14.500h3.500',
+  hucha: 'M5 10l3-3h7l3 2.500 2.500.500v4.500L18 16v4h-3v-2.500H10V20H7v-4l-2-2zM15 11h.01M9.500 7l1-2.500h3l1 2.500',
+  oro: 'M8 6h8l2 5.500H6zM4.500 13.500h6.500l1.500 6H2.500zM13 13.500h6.500l2 6h-9',
+  pantalla: 'M3 4.500h18V16H3zM8.500 20h7M12 16v4M10.500 8v4.500l4-2.250z',
+  papel: 'M5.500 3h9l4 4v14h-13zM14.500 3v4h4M8.500 11.500h7M8.500 15h7M8.500 18h4',
+  flor: 'M12 9l3-3.500L12 2.500 9 5.500zM12 15l3 3.500-3 3-3-3zM9 12 5.500 15l-3-3 3-3zM15 12l3.500 3 3-3-3-3zM10 10h4v4h-4z',
+  diente: 'M5 4.500 8.500 3 12 4.500 15.500 3 19 4.500V11l-2 3-1 7h-2.500L12 15.500 10.500 21H8l-1-7-2-3z',
+  mano: 'M7 21.500v-5L4 12.500V9h2l2 2.500V4h2.500v6V2.500H13V10V4h2.500v7V7H18v8.500l-2 3v3z',
+  huella: 'M8 13.500h8l2.500 4-2 3.500h-9l-2-3.500zM6 7.500h2.500V11H6zM15.500 7.500H18V11h-2.500zM9.500 3H12v4H9.500zM13 3h2.500v4H13z',
+  raqueta: 'M8 3h6l4 4v5l-4 3.500h-3L7 12V7zM11 15.500 6 21.500l-2-2 5.500-5.500M11 7v0M14 7v0M11 10.500v0M14 10.500v0',
+  cubo: 'M4 11h7v9.500H4zM13 11h7v9.500h-7zM8.500 3.500h7V11h-7zM6 15h3M15 15h3',
+  cesta: 'M3 9.500h18L18.500 20h-13zM8 9.500 10 4M16 9.500 14 4M9 13v4M12 13v4M15 13v4',
+  lavadora: 'M4.500 3h15v18h-15zM4.500 7.500h15M9.500 10.500h5l2 2v3l-2 2h-5l-2-2v-3zM7.500 5.300h2',
+  cama: 'M3 20V6M3 16h18v4M21 16v-4l-2-2h-9v6M5.500 11h3v2.500h-3z',
+  compas: 'M12 6 6 21M12 6l6 15M10 3h4v3h-4zM8.500 14.500h7M5 21h2M17 21h2',
+  sol: 'M9 6h6l3 3v6l-3 3H9l-3-3V9zM12 1.500V4M12 20v2.500M1.500 12H4M20 12h2.500M4.500 4.500 6 6M18 18l1.500 1.500M19.500 4.500 18 6M6 18l-1.500 1.500',
+  cubeta: 'M5 9h14l-2 12H7zM5 9l2.500-5h9L19 9M9 13v4',
+  paraguas: 'M2.500 12 6 6l6-3 6 3 3.500 6zM12 12v7l-1.500 2H9l-1-1.500M12 3V1.500',
+  diamante: 'M7 4h10l4.500 6L12 21 2.500 10zM2.500 10h19M9 10l3 11 3-11-3-6z',
+  gafas: 'M2.500 9h7.500v5l-2 2.500H4.500l-2-2.500zM14 9h7.500v5l-2 2.500H16L14 14zM10 11h4M2.500 9 5 5M21.500 9 19 5',
+  camiseta: 'M8 3.500 3 7l2 4 2.500-1V20.500h9V10l2.500 1 2-4-5-3.500L14 6h-4z',
+  mando: 'M6 7.500h12l4 5v6h-4L15.500 15h-7L6 18.500H2v-6zM7 10.500v3M5.500 12h3M16.500 10.500v0M18 13v0',
+  tarjeta: 'M2.500 5h19v14h-19zM2.500 9.500h19M6 15h4', pulso: 'M2 12h5l2.500-6.500L14 18.500l2.500-6.500H22',
+  anillo: 'M8.500 9.500h7l4 4v4l-4 4h-7l-4-4v-4zM9 9.500 7 5.500 9.500 2.500h5L17 5.500l-2 4M7 5.500h10', maleta: 'M3 8h18v12.500H3zM8.500 8V4h7v4M8 8v12.500M16 8v12.500', corazon: 'M12 20.500 3 11.500V7L6 4h3l3 3 3-3h3l3 3v4.500z', trofeo: 'M7 3.500h10V11l-3 3.500h-4L7 11zM7 5.500H3.500V9L7 11M17 5.500h3.500V9L17 11M12 14.500v3.500M8 20.500h8V18H8z', caja2: 'M4 4h16v16H4zM8 8h8v8H8zM12 10.500v3M10.500 12h3M20 8h1.500M20 16h1.500', 
   sube: 'M12 20V4M5.500 10.500 12 4l6.500 6.500', baja: 'M12 4v16M5.500 13.500 12 20l6.500-6.500',
   mas: 'M12 4v16M4 12h16', menos: 'M4 12h16', cierra: 'M5 5l14 14M19 5 5 19', atras: 'M15.500 4 7.500 12l8 8', sigue: 'M8.500 4l8 8-8 8',
   busca: 'M7.500 3h6L17 6.500v5.500L13.500 15.500h-6L4 12V6.500zM15 13.500l6 7', ojo: 'M1.500 12 6.500 6.500h11l5 5.500-5 5.500h-11zM10 10.200h4v3.600h-4z',
@@ -74,5 +106,5 @@ const FONDO = ['#c9cfc9', '#d6cdbf', '#c3cbd3', '#d5c8c4', '#cfd0c2', '#c8c4cf']
 /** Retrato de una persona. Sin `id`, la cara sale del nombre. */
 export const Cara = ({ id, n = '', t = 46 }: { id?: string; n?: string; t?: number }) => { const c = id ?? caraNombre(n); return <span class="cara" style={{ width: t + 'px', height: t + 'px', background: `linear-gradient(160deg,#f3f1ec,${FONDO[huella(c) % 6]})` }}><img src={`${RUTA}foto/caras/${c}.webp`} alt={n} width={t} height={t} loading="lazy" draggable={false} /></span> }
 export { CARAS, esMujer }
-export const IC_NEG: Record<string, string> = { dropship: 'caja', moda: 'percha', cosmetica: 'gota', hogar: 'lampara', nutricion: 'pesas', saaspyme: 'codigo', app: 'movil', ia: 'chispa', agencia: 'megafono', consultora: 'terminal', reformas: 'martillo', alquiler: 'llave', flip: 'rodillo', promotora: 'grua', gestora: 'columnas' }
-export const IC_CAT: Record<string, string> = { coche: 'coche', reloj: 'reloj', barco: 'barco', aire: 'avion', arte: 'marco' }
+export const IC_NEG: Record<string, string> = { cafeteria: 'cafe', restaurante: 'cubiertos', burger: 'burger', cocinaf: 'olla', panaderia: 'pan', cocteleria: 'copa', heladeria: 'helado', foodtruck: 'furgon', peluqueria: 'tijeras', estetica: 'flor', dental: 'diente', fisio: 'mano', veterinaria: 'huella', gimnasio: 'pesas', padel: 'raqueta', academia: 'birrete', guarderia: 'cubo', ropabarrio: 'percha', colmado: 'cesta', lavanderia: 'lavadora', hotel: 'cama', gestoria: 'cuentas', arquitectura: 'compas', solar: 'sol', limpieza: 'cubeta', audiovisual: 'foto', eventos: 'estrella', inmobiliaria: 'casa', ciber: 'escudo', correduria: 'paraguas', consejo: 'diana', joyeria: 'diamante', gafas: 'gafas', cafe: 'cafe', vinos: 'copa', mascotas: 'huella', deporte: 'camiseta', juego: 'mando', cursos: 'birrete', marketplace: 'apreton', fintech: 'tarjeta', saluddig: 'pulso',  dropship: 'caja', moda: 'percha', cosmetica: 'gota', hogar: 'lampara', nutricion: 'pesas', saaspyme: 'codigo', app: 'movil', ia: 'chispa', agencia: 'megafono', consultora: 'terminal', reformas: 'martillo', alquiler: 'llave', flip: 'rodillo', promotora: 'grua', gestora: 'columnas' }
+export const IC_CAT: Record<string, string> = { coche: 'coche', reloj: 'reloj', barco: 'barco', aire: 'avion', arte: 'marco', joya: 'diamante', capricho: 'estrella' }

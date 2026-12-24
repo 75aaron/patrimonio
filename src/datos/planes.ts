@@ -1,6 +1,7 @@
 // En qué puedes basar cada negocio: qué haces, para quién, cómo te colocas, cómo cobras, dónde te anuncias y en qué inviertes.
 // Los multiplicadores son estimaciones del juego sobre la media de cada sector (1 = lo normal).
 import type { Negocio } from './negocios.ts'
+import { CALLE, planesMas } from './planes-mas.ts'
 /** dem demanda · riv competencia · mvp trabajo hasta lanzar · ref precio que se acepta · rep cuánto se queda o repite la gente · coste de cada unidad · viral se cuenta solo */
 export interface Mod { dem?: number; riv?: number; mvp?: number; ref?: number; rep?: number; coste?: number; viral?: number; conv?: number; cpc?: number; tam?: number; cal?: number; cobro?: number; hora?: number; vel?: number }
 export interface Idea { id: string; n: string; x: string; af: Record<string, number>; m: Mod }
@@ -134,6 +135,7 @@ export const PLANES: Record<string, { q: string; pub: Publico[]; ideas: Idea[] }
     I('crecer', 'Empresas que crecen', 'Se gana y se pierde rápido.', { ahorradores: 1.1, patrimonios: 1.05, instituciones: .8 }, { dem: 1.1 }),
     I('prudente', 'Proteger el dinero', 'Bonos, oro y poca bolsa.', { patrimonios: 1.15, instituciones: 1.25, ahorradores: 1.05 }, { ref: .75, dem: 1.1 })] },
 }
+Object.assign(PLANES, planesMas(GENTE, EMPRESAS, OBRA))
 /** La que escribes tú: el juego no puede saber si es buena, así que parte de la media. */
 export const PROPIA: Idea = { id: 'propia', n: 'Otra idea', x: 'La escribes tú.', af: {}, m: { riv: .9, dem: .92 } }
 export const POSICION = [
@@ -145,7 +147,7 @@ export const COBRO: Record<string, { id: string; n: string; x: string; m: Mod; m
   app: [{ id: 'sub', n: 'Suscripción', x: 'Pagan cada mes. Se van en cuanto dejan de usarla.', m: {} }, { id: 'freemium', n: 'Gratis con versión de pago', x: 'Entra mucha gente. Paga muy poca.', m: { conv: .72, viral: 2.2, tam: 1.15, rep: 1.12 }, margen: -.07 }, { id: 'anuncios', n: 'Gratis con anuncios', x: 'Cobras céntimos por persona. Necesitas muchísima gente.', m: { ref: .085, conv: 10, viral: 2, rep: 1, tam: 2.6 }, margen: -.12 }],
   saaspyme: [{ id: 'sub', n: 'Cuota mensual', x: 'Ingresos previsibles.', m: {} }, { id: 'freemium', n: 'Gratis para empezar', x: 'Prueban sin hablar contigo y algunos acaban pagando.', m: { conv: .8, viral: 1.9, rep: 1.05 }, margen: -.06 }, { id: 'uso', n: 'Por uso', x: 'Pagan según lo que gastan: fácil de vender, difícil de prever.', m: { conv: 1.2, ref: .84, rep: .95 } }],
 }
-COBRO.ia = [COBRO.saaspyme[0], COBRO.saaspyme[2]]
+COBRO.ia = [COBRO.saaspyme[0], COBRO.saaspyme[2]]; COBRO.juego = COBRO.app; COBRO.cursos = COBRO.app.slice(0, 2)
 /* ---------- dónde te anuncias ---------- */
 const CC: Canal[] = [
   { id: 'redes', n: 'TikTok e Instagram', cf: .95, marca: 1, af: { jovenes: 1.45, treinta: 1.1, familias: .95, deporte: 1.2, mayores: .5, lujo: .8 } },
@@ -162,7 +164,12 @@ const CO: Canal[] = [
   { id: 'portales', n: 'Habitissimo y otros portales', cf: .95, marca: .4, af: { particulares: 1.35, comunidades: .7, inversores: 1.1, locales: .9, hoteles: .5 } },
   { id: 'buzon', n: 'Buzoneo y carteles en la obra', cf: .95, marca: 1.2, af: { particulares: 1, comunidades: 1.35, inversores: .5, locales: .85, hoteles: .4 } },
   { id: 'fincas', n: 'Administradores de fincas y arquitectos', cf: 1.15, marca: 1.2, af: { particulares: .7, comunidades: 1.4, inversores: 1.2, locales: 1.05, hoteles: 1.4 } }]
-export const canales = (n: Negocio): Canal[] => n.id === 'reformas' ? CO : PLANES[n.id]?.pub === EMPRESAS ? CB : CC
+const CL: Canal[] = [
+  { id: 'mapas', n: 'Google Maps y reseñas', cf: .95, marca: .8, af: { turistas: 1.35, vecinos: 1, oficinas: 1.1, lujo: .85, seguro: 1.1 } },
+  { id: 'redes', n: 'TikTok e Instagram', cf: 1, marca: 1.1, af: { jovenes: 1.45, turistas: 1.1, familias: .9, vecinos: .85, mayores: .45, lujo: .9 } },
+  { id: 'buzon', n: 'Buzones y carteles del barrio', cf: .9, marca: 1.1, af: { vecinos: 1.35, familias: 1.2, mayores: 1.35, turistas: .2, jovenes: .5, oficinas: .8 } },
+  { id: 'guias', n: 'Prensa, guías y creadores', cf: 1.25, marca: 2.1, af: { lujo: 1.45, turistas: 1.25, oficinas: 1.05, vecinos: .75, jovenes: 1.1 } }]
+export const canales = (n: Negocio): Canal[] => PLANES[n.id]?.pub === OBRA ? CO : n.modelo === 'local' ? CL : PLANES[n.id]?.pub === EMPRESAS || n.modelo === 'servicios' ? CB : CC
 /* ---------- en qué inviertes cada mes ---------- */
 export type Area = 'producto' | 'clientes' | 'marca' | 'equipo'
 export const AREAS: Record<Area, { n: string; x: Partial<Record<string, string>> & { d: string } }> = {
@@ -177,5 +184,6 @@ export const PROYECTOS: Partial<Record<string, Proyecto[]>> = {
   producto: [OEPM, { id: 'amazon', n: 'Vender también en Amazon y Miravia', x: 'Mucha más gente te ve. Se quedan cerca de un 15 %.', e: 300, dias: 20, pide: ['ventas', 800], m: { dem: 1.2, coste: 1.05 } }, { id: 'linea', n: 'Segunda línea de producto', x: 'Algo nuevo para quien ya te compró.', e: 2800, dias: 60, pide: ['clientes', 150], m: { rep: 1.45, dem: 1.08 }, marca: 2 }, { id: 'europa', n: 'Vender en Francia, Italia y Portugal', x: 'Web traducida, envíos y el IVA de cada país.', e: 3600, dias: 45, pide: ['ventas', 6000], m: { tam: 1.6, dem: 1.18 } }, { id: 'tienda', n: 'Tienda temporal en el Born', x: 'Tres meses para que te toquen y te fotografíen.', e: 14500, dias: 90, pide: ['ventas', 12000], m: { dem: 1.1, conv: 1.06 }, marca: 9 }, { id: 'mayor', n: 'Vender a otras tiendas', x: 'Pedidos grandes con menos margen.', e: 5200, dias: 60, pide: ['ventas', 15000], m: { dem: 1.3, coste: 1.07 } }],
   saas: [OEPM, { id: 'segunda', n: 'Sacarla para el otro sistema', x: 'iPhone y Android a la vez, o web y móvil.', e: 3200, dias: 60, m: { dem: 1.16, tam: 1.3 } }, { id: 'conexion', n: 'Conectarla con otros programas', x: 'Quien la conecta ya no se va.', e: 4800, dias: 75, pide: ['clientes', 60], m: { rep: 1.28 } }, { id: 'ingles', n: 'Sacarla en inglés', x: 'De 48 millones de personas a medio mundo.', e: 2600, dias: 45, pide: ['clientes', 100], m: { tam: 2.4, dem: 1.2 } }, { id: 'sello', n: 'Certificar la seguridad', x: 'Lo primero que pide una empresa seria.', e: 9500, dias: 150, pide: ['sl', 1], m: { conv: 1.15, rep: 1.1 } }, { id: 'plan', n: 'Plan para empresas', x: 'La misma herramienta, con más control y otro precio.', e: 7200, dias: 90, pide: ['clientes', 300], m: { ref: 1.25 } }],
   servicios: [{ ...OEPM, e: 130 }, { id: 'casos', n: 'Publicar tus mejores trabajos', x: 'Antes y después, con números y con nombre.', e: 600, dias: 30, pide: ['fama', 14], m: { conv: 1.1, dem: 1.05 }, marca: 3 }, { id: 'recurrente', n: 'Ofrecer mantenimiento mensual', x: 'Menos sustos a final de mes.', e: 900, dias: 40, pide: ['fama', 22], m: { dem: 1.14, cobro: .85 } }, { id: 'sello', n: 'Certificado de calidad', x: 'Lo piden las empresas grandes y la Administración.', e: 6800, dias: 150, pide: ['sl', 1], m: { hora: 1.06, conv: 1.05 } }, { id: 'publico', n: 'Presentarte a concursos públicos', x: 'Contratos largos que cobran tarde.', e: 3400, dias: 90, pide: ['fama', 40], m: { dem: 1.2, ref: 1.15, cobro: 1.2 } }],
+  local: [OEPM, { id: 'terraza', n: 'Pedir terraza o ampliar el escaparate', x: 'Licencia municipal y toldo. Se nota desde la acera.', e: 4200, dias: 90, pide: ['ventas', 6000], m: { dem: 1.12 }, marca: 2 }, { id: 'reservas', n: 'Reservas y pedidos por internet', x: 'Menos llamadas y menos huecos vacíos.', e: 1500, dias: 25, m: { conv: 1.08, rep: 1.05 } }, { id: 'fidelidad', n: 'Tarjeta para clientes fieles', x: 'La décima, gratis.', e: 900, dias: 20, pide: ['clientes', 80], m: { rep: 1.2, ref: .985 } }, { id: 'proveedor', n: 'Comprar en común con otros locales', x: 'Más volumen y mejor precio.', e: 1200, dias: 40, pide: ['ventas', 12000], m: { coste: .92 } }, { id: 'premio', n: 'Presentarte a guías y premios', x: 'Nadie te llama hasta que sales en una lista.', e: 3800, dias: 150, pide: ['ventas', 15000], m: { ref: 1.07, dem: 1.06 }, marca: 9 }, { id: 'franquicia', n: 'Franquiciar', x: 'Otros abren con tu nombre y te pagan por ello.', e: 48000, dias: 240, pide: ['ventas', 90000], m: { dem: 1.2, coste: .96 }, marca: 12 }],
   fondo: [OEPM, { id: 'app', n: 'App para que inviertan desde el móvil', x: 'Abrir cuenta en cinco minutos.', e: 38000, dias: 150, m: { dem: 1.25 } }],
 }

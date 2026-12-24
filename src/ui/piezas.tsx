@@ -7,7 +7,7 @@ import { I } from './iconos.tsx'
 export const n0 = (v: number) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' as any }).replace('-', '−')
 export const n1 = (v: number, d = 1) => v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−')
 export const mas = (v: number, f = eur) => (v > 0 ? '+' : '') + f(v)
-export const B = ({ children, on, pri, mal, peq, no, solo }: { children: Hijos; on: () => void; pri?: boolean; mal?: boolean; peq?: boolean; no?: boolean | string; solo?: boolean }) => <button class={`b ${pri ? 'pri' : ''} ${mal ? 'mal' : ''} ${peq ? 'peq' : ''}`} disabled={!!no} onClick={on} style={solo ? { alignSelf: 'flex-start' } : undefined}>{children}</button>
+export const B = ({ children, on, pri, mal, peq, no, solo }: { children: Hijos; on: () => void; pri?: boolean; mal?: boolean; peq?: boolean; no?: boolean | string; solo?: boolean }) => <button type="button" class={`b ${pri ? 'pri' : ''} ${mal ? 'mal' : ''} ${peq ? 'peq' : ''}`} disabled={!!no} onClick={on} style={solo ? { alignSelf: 'flex-start' } : undefined}>{children}</button>
 /** Botón que pide confirmar en el sitio, para lo que no tiene vuelta atrás. */
 export function Confirma({ children, si, on, peq }: { children: Hijos; si: string; on: () => void; peq?: boolean }) { const [a, s] = useState(false); return a ? <span class="fila ini g10"><B mal peq={peq} on={() => { s(false); on() }}>{si}</B><B peq={peq} on={() => s(false)}>Cancelar</B></span> : <B peq={peq} on={() => s(true)}>{children}</B> }
 export const Cifra = ({ t, v, x, k }: { t: string; v: Hijos; x?: Hijos; k?: 'ok' | 'nal' }) => <div class="cifra"><small>{t}</small><b class={k}>{v}</b>{x && <em>{x}</em>}</div>

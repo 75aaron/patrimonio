@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "calibrar": "node --experimental-strip-types --no-warnings herramientas/calibrar.ts",
     "app": "npm run build && bash mac/crear-app.sh",
-    "publicar": "bash herramientas/publicar.sh"
+    "publicar": "bash herramientas/publicar.sh",
+    "servidor": "cd servidor && npx wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

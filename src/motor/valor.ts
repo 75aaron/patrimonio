@@ -4,6 +4,8 @@ import { negocio } from '../datos/negocios.ts'
 import { DESCUENTO_CIERRE, TOPE_ALQUILER, distrito } from '../datos/barcelona.ts'
 import { valorCartera } from './bolsa.ts'
 import { COMPRAS } from '../datos/marcas.ts'
+import { valorAhorro, valorCasas, valorProyectos } from './ahorro.ts'
+import { totalDebido } from './relaciones.ts'
 export const deudaDe = (S: Estado, de: string) => suma(S.prestamos.filter(p => p.a === de), p => p.pend)
 export const valorPiso = (S: Estado, i: { distrito: string; m2: number; estado: number; ajuste: number }) => { const d = distrito(i.distrito); return d.venta * DESCUENTO_CIERRE * S.macro.vivienda * i.m2 * (.76 + .36 * i.estado) * i.ajuste * (1 + .12 * Math.max(0, 60 - i.m2) / 60) }
 export const rentaPiso = (S: Estado, i: { distrito: string; m2: number; estado: number }) => distrito(i.distrito).alquiler * TOPE_ALQUILER * S.macro.alquiler * i.m2 * (.82 + .24 * i.estado) * (1 + .3 * Math.max(0, 60 - i.m2) / 60)
@@ -17,6 +19,7 @@ export function valorEmpresa(S: Estado, e: Empresa): number {
   if (e.modelo === 'producto') v = Math.max(e.op.stock * e.op.coste * .5, b * lim(3.1 + g * 1.6, 2, 6) + e.op.stock * e.op.coste * .6)
   else if (e.modelo === 'saas') { const arr = e.op.clientes * e.op.precio * 12; v = arr * x.mult * lim(.5 + g * .8, .3, 1.6) * lim(S.macro.vc, .3, 1.25); if (e.ultRonda) v = Math.max(v, e.ultRonda.post * .22 * Math.max(0, 1 - (S.dia - e.ultRonda.d) / 700)) }
   else if (e.modelo === 'servicios') v = Math.max(0, b * lim(2.7 + g, 1.8, 4.6))
+  else if (e.modelo === 'local') v = Math.max(suma(e.op.tiendas as { m2: number }[], t => t.m2) * x.obra * .2 * S.macro.precios, b * lim(2.9 + g + (e.op.tiendas.length - 1) * .12, 2, 5.5))
   else if (e.modelo === 'inmo') v = suma(S.inmuebles.filter(i => i.de === e.id), i => valorPiso(S, i)) + suma(S.promos.filter(p => p.de === e.id), p => p.gastado * .95 - p.cobrado - p.credito)
   else if (e.modelo === 'fondo') v = Math.max(0, b * 6) + e.op.aum * .008
   else if (e.modelo === 'participada') v = Math.max(e.op.ventas * .12, e.op.ventas * e.op.margen * e.op.mult)
@@ -24,9 +27,9 @@ export function valorEmpresa(S: Estado, e: Empresa): number {
 }
 export const valorStartups = (S: Estado) => suma(S.startups.filter(s => s.estado === 'viva'), s => s.val * s.pct * .75)
 export function desglose(S: Estado) {
-  return { efectivo: S.j.efectivo, bolsa: valorCartera(S, 'personal'), empresas: suma(S.empresas, e => valorEmpresa(S, e) * e.pct), inmuebles: suma(S.inmuebles.filter(i => i.de === 'personal'), i => valorPiso(S, i)), startups: valorStartups(S), cosas: suma(S.j.cosas, c => c.v), deudas: -deudaDe(S, 'personal') - suma(S.j.deudaHacienda, d => d.e) }
+  return { efectivo: S.j.efectivo, bolsa: valorCartera(S, 'personal'), empresas: suma(S.empresas, e => valorEmpresa(S, e) * e.pct), inmuebles: suma(S.inmuebles.filter(i => i.de === 'personal'), i => valorPiso(S, i)), startups: valorStartups(S), cosas: suma(S.j.cosas, c => c.v), ahorro: valorAhorro(S), proyectos: valorProyectos(S), casas: valorCasas(S), deudas: -deudaDe(S, 'personal') - suma(S.j.deudaHacienda, d => d.e) - totalDebido(S) }
 }
-export const patrimonio = (S: Estado) => { const d = desglose(S); return d.efectivo + d.bolsa + d.empresas + d.inmuebles + d.startups + d.cosas + d.deudas }
+export const patrimonio = (S: Estado) => { const d = desglose(S); return d.efectivo + d.bolsa + d.empresas + d.inmuebles + d.startups + d.cosas + d.ahorro + d.proyectos + d.casas + d.deudas }
 export const ETAPAS = [
-  { n: 'Sants', desde: -1e15, t: 'Llegar a fin de mes' }, { n: 'Gràcia', desde: 60000, t: 'Aguantar y crecer' }, { n: 'Poblenou', desde: 400000, t: 'Una empresa de verdad' }, { n: 'Eixample', desde: 3000000, t: 'Un grupo' }, { n: 'Pedralbes', desde: 25000000, t: 'Una fortuna' },
+  { n: 'Sants', desde: -1e15, t: 'Llegar a fin de mes' }, { n: 'Gràcia', desde: 80000, t: 'Aguantar y crecer' }, { n: 'Poblenou', desde: 550000, t: 'Una empresa de verdad' }, { n: 'Eixample', desde: 5e6, t: 'Un grupo' }, { n: 'Pedralbes', desde: 40e6, t: 'Una fortuna' },
 ]

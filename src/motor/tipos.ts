@@ -1,8 +1,13 @@
+import type { Caracter } from '../datos/empresarios.ts'
+import type { Relacion } from './relaciones.ts'
+import type { CasaMia, Hucha, Proy2 } from './ahorro.ts'
 import type { Modelo, Sector } from '../datos/negocios.ts'
 import type { Hueco } from '../datos/marcas.ts'
 import type { Area } from '../datos/planes.ts'
 export type Cuenta = 'personal' | string
-export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string }
+export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string
+  /** Carácter (se descubre con el tiempo: vis 2 = se sabe) · estudios · años de oficio · prácticas · media jornada · cuánto puede mejorar · día del último curso */
+  ras?: string[]; vis?: number; estudio?: string; centro?: string; anos?: number; edad?: number; beca?: boolean; media?: boolean; pot?: number; curso?: number }
 export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number }
 export interface Empresa {
   id: string; n: string; neg: string; modelo: Modelo; forma: 'autonomo' | 'sl'; fundada: number; abre: number
@@ -19,6 +24,10 @@ export interface Empresa {
   cero?: boolean; alta?: boolean; altaDia?: number; bolsillo?: boolean
   /** Qué hace y para quién · reparto de anuncios · euros al mes por área · lo que ya se nota (0 a 1) · proyectos en marcha y terminados */
   plan?: Plan0; mix?: Record<string, number>; areas?: Partial<Record<Area, number>>; niv?: Record<Area, number>; proys?: { id: string; fin: number }[]; hechos?: string[]
+  /** Ofertas de empleo abiertas y gente que ya ha dicho que sí (ver fichajes.ts) */
+  ofertas?: any[]; entran?: any[]
+  /** Contrato de la oficina: fin del plazo obligatorio y fianza · oficina en obras a la que os mudáis */
+  contrato?: { fin: number; fianza: number }; mudanza?: { local: string; d: string; dia: number }
   /** Historia del mundo a la que se ha sumado, con cuánto empuje, y lo que gastó en ello */
   ola?: { h: string; f: number; e: number }
 }
@@ -66,14 +75,22 @@ export interface Jugador {
   n: string; origen: string; efectivo: number; empleo: null | { n: string; bruto: number; horas: number; desde: number }
   hab: { ventas: number; tecnica: number; obra: number; finanzas: number; gestion: number }
   energia: number; red: number; credito: number; horas: Record<string, number>; baja: number
-  hogar: string; hogarPropio?: string; nivel: number; ropa: string; armario: string[]; cosas: { id: string; e: number; v: number; d: number }[]
+  hogar: string; hogarPropio?: string; nivel: number; ropa: string; /** Lo que te pones a diario; «ropa» es lo que llevas hoy. */ diario?: string; looks?: Partial<Record<'finde' | 'noche' | 'deporte', string>>; armario: string[]; cosas: { id: string; e: number; v: number; d: number }[]
   aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string }
   fisc: { trabajo: number; ret: number; actividad: number; ahorro: number; retA: number }; deudaHacienda: { e: number; v: number }[]
+  /** Fianza entregada en tu casa actual · desde cuándo vives ahí · casa que has pedido y día en que te contestan */
+  fianza?: number; desdeCasa?: number; busca?: { id: string; d: number; c: number; p: number }
+  /** ánimo y gente cercana (0 a 100) · viaje en curso · planes vividos · negocios a medias con conocidos */
+  animo?: number; cercanos?: number; fuera?: { id: string; fin: number }; recuerdos?: { id: string; d: number }[]; tratos?: { x: string; v: number; d: number; fin: number }[]
   gim?: boolean; insolvente: number; buscando: number; paro: number; prestigio: number
 }
 export interface Estado {
   v: number; semilla: number; rng: number; dia: number; cont: number; j: Jugador; macro: Macro; bolsa: Bolsa
   empresas: Empresa[]; mercados: Record<string, Mercado>; prestamos: Prestamo[]; inmuebles: Inmueble[]; promos: Promocion[]; startups: Startup[]
   carteras: Record<Cuenta, Record<string, Posicion>>; inv: Record<Cuenta, Inversion>; sigue: string[]; ordenes: Orden[]; planes: Plan[]; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]; mundo: Exterior
+  /** `racha`: meses seguidos cumpliendo lo que pide la siguiente etapa */
+  racha?: number
+  /** forma de ser, con quién te llevas, dinero fuera de la bolsa, proyectos y casas de fuera */
+  car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number }[]
 }

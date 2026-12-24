@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite'
+export default defineConfig({ root: import.meta.dirname, base: './', publicDir: false, define: { __HECHA__: '""', 'import.meta.env.BASE_URL': '"/pub/"' }, esbuild: { jsx: 'automatic', jsxImportSource: 'preact' }, build: { rollupOptions: { input: { index: import.meta.dirname + '/index.html', personas: import.meta.dirname + '/personas.html' } }, outDir: process.env.SAL ?? '/tmp/pie', emptyOutDir: true, target: 'safari17', chunkSizeWarningLimit: 9999, minify: false } })

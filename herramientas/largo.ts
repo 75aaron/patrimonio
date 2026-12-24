@@ -4,12 +4,13 @@ import { fundar, costeSegunForma, repartir, contratar, candidatos } from '../src
 import { pilota } from '../src/motor/piloto.ts'
 import { negocio } from '../src/datos/negocios.ts'
 import { patrimonio, ETAPAS } from '../src/motor/valor.ts'
+import { subeEtapa } from '../src/motor/etapas.ts'
 import { decide, EVENTOS } from '../src/motor/eventos.ts'
 import { comprar } from '../src/motor/bolsa.ts'
 const orden = [['administrativo', ['agencia', 'moda', 'cosmetica']], ['programador', ['app', 'saaspyme', 'ia']], ['paleta', ['reformas', 'hogar', 'nutricion']], ['analista', ['consultora', 'saaspyme', 'cosmetica']], ['dependiente', ['agencia', 'hogar', 'moda']], ['familiar', ['cosmetica', 'moda']]] as const
 const lleg: number[][] = ETAPAS.map(() => []), fin: number[] = [], por: Record<string, number[]> = {}; const N = +(process.argv[2] ?? 10); let quiebras = 0, t0 = Date.now(), ndec = 0, nnot = 0
-for (const [o, ns] of orden) for (let k = 0; k < N; k++) { const S = nuevaPartida({ nombre: 'Bot', origen: o, semilla: k * 311 + 17 }), alc = new Set<number>(); let j = 0; const c = .85 + (k % 5) * .12
-  for (let d = 0; d < 7300; d++) { avanzar(S); if (S.etapa && !alc.has(S.etapa)) { alc.add(S.etapa); lleg[S.etapa].push(S.dia / 365) }
+const solo = process.argv[4]; for (const [o, ns] of orden) if (!solo || solo.split(',').includes(o)) for (let k = 0; k < N; k++) { const S = nuevaPartida({ nombre: 'Bot', origen: o, semilla: k * 311 + 17 }), alc = new Set<number>(); let j = 0; const c = .85 + (k % 5) * .12
+  for (let d = 0; d < 7300; d++) { avanzar(S); if (d % 30 === 0) subeEtapa(S); if (S.etapa && !alc.has(S.etapa)) { alc.add(S.etapa); lleg[S.etapa].push(S.dia / 365) }
     for (const q of [...S.decisiones]) { ndec++; const E = EVENTOS[q.ev]; let i = q.ev === 'ofertaCompra' ? 2 : q.ev === 'personalRojo' ? 0 : 0; if (E.op[i].no?.(S, q.dat)) i = E.calla; if (E.op[i].no?.(S, q.dat)) i = E.op.length - 1; decide(S, q, i) }
     if (d % 7) continue; const act = S.empresas.filter(e => e.estado === 'activa' || e.estado === 'tramite')
     for (const e of act) { if (!e.delega && e.estado === 'activa') pilota(S, e, c); const u = e.meses.slice(-6), b = u.reduce((a, m) => a + m.neto, 0) / 6; if (e.estado === 'activa' && b > 9000 && !e.delega && e.caja > 60000 && act.length < 4) { const p = candidatos(S, e, 'director').sort((a, b) => b.cv - a.cv)[0]; if (p) { contratar(S, e, p); e.delega = true; S.j.horas[e.id] = 4 } } if (S.j.empleo && b > S.j.empleo.bruto / 11 && e.meses.length > 6) S.j.empleo = null; if (d % 28 === 0 && e.caja > Math.max(30000, -b * 9 + 40000, b * 5)) repartir(S, e, (e.caja - Math.max(30000, b * 4)) * .6); if (!S.j.empleo && S.j.efectivo < 2500 && e.caja > 6000) repartir(S, e, 3000) }

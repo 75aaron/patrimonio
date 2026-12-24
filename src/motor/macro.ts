@@ -19,7 +19,7 @@ const OBJ: Record<Fase, { pib: number; paro: number; conf: number; cred: number;
   expansion: { pib: 2.3, paro: 9.2, conf: 102, cred: 1, vc: 1, viv: .038 }, desaceleracion: { pib: .8, paro: 11, conf: 90, cred: .85, vc: .8, viv: .012 },
   recesion: { pib: -2.6, paro: 16.5, conf: 68, cred: .58, vc: .5, viv: -.055 }, recuperacion: { pib: 3, paro: 13, conf: 96, cred: .86, vc: .85, viv: .02 },
 }
-export const macroInicial = (): Macro => ({ fase: 'expansion', mesesFase: 30, pib: 2.2, ipc: 3.1, euribor: 3.35, paro: 10.1, confianza: 100, credito: 1, vivienda: 1, alquiler: 1, precios: 1, sueldos: 1, ads: 1, vc: 1, eurusd: 1.0667, obra: 1, liquidez: 1, demanda: { online: 1, tecnologia: 1, construccion: 1, finanzas: 1 }, crisis: [], hist: [{ d: 0, pib: 2.2, ipc: 3.1, euribor: 3.35, paro: 10.1, vivienda: 100 }] })
+export const macroInicial = (): Macro => ({ fase: 'expansion', mesesFase: 30, pib: 2.2, ipc: 3.1, euribor: 3.35, paro: 10.1, confianza: 100, credito: 1, vivienda: 1, alquiler: 1, precios: 1, sueldos: 1, ads: 1, vc: 1, eurusd: 1.0667, obra: 1, liquidez: 1, demanda: { online: 1, tecnologia: 1, construccion: 1, finanzas: 1, hosteleria: 1, cercania: 1, profesional: 1 }, crisis: [], hist: [{ d: 0, pib: 2.2, ipc: 3.1, euribor: 3.35, paro: 10.1, vivienda: 100 }] })
 export const enCrisis = (M: Macro, id: string) => { const c = M.crisis.find(c => c.id === id && c.activa); return c ? c.fuerza : 0 }
 /** Un mes de economía. Devuelve las crisis que estallan hoy. */
 export function macroMes(S: Estado): { id: string; fuerza: number }[] {
@@ -50,6 +50,7 @@ export function macroMes(S: Estado): { id: string; fuerza: number }[] {
   M.obra = a(M.obra, 1 + en * .28 + lo * .14, .25); M.eurusd = lim(M.eurusd * (1 + normal(S, 0, .018)), .85, 1.4)
   const c = M.confianza / 100, d = M.demanda
   d.online = lim(.35 + .65 * c + pa * .45 - ar * .05 - ci * .14, .4, 1.8); d.tecnologia = lim(.3 + .7 * c - ia * .22 + pa * .1, .4, 1.5); d.construccion = lim(.1 + .9 * c - v * .3 - pa * .4, .25, 1.4); d.finanzas = lim(.2 + .8 * c - b * .4, .25, 1.4)
+  d.hosteleria = lim(.32 + .68 * c - pa * .78 - en * .05, .06, 1.35); d.cercania = lim(.5 + .5 * c - pa * .42, .2, 1.25); d.profesional = lim(.38 + .62 * c - b * .15 - pa * .15, .3, 1.35)
   if (M.hist.length > 400) M.hist.shift()
   M.hist.push({ d: S.dia, pib: M.pib, ipc: M.ipc, euribor: M.euribor, paro: M.paro, vivienda: M.vivienda * 100 })
   // modas y mercados que se abren y se cierran

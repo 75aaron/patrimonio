@@ -128,4 +128,4 @@ export class Interior {
   }
 }
 import { CUERPO } from './gente.ts'
-const cuerpoDe = (v: Vecino) => CUERPO[v.ropa]?.[/Female/.test(v.cara) ? 1 : 0] ?? v.cara
+export const cuerpoDe = (v: Vecino) => CUERPO[v.ropa]?.[/Female/.test(v.cara) ? 1 : 0] ?? v.cara

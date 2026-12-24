@@ -6,6 +6,11 @@ import { imagenPersonal, ostentacion } from './imagen.ts'
 import { patrimonio, desglose, valorPiso } from './valor.ts'
 import { cuotas, ingresoPersonal } from './banco.ts'
 import { vender } from './bolsa.ts'
+import { liquida, mesAhorro } from './ahorro.ts'
+import { mesRelaciones } from './relaciones.ts'
+import { mesTratos } from './eventos-mas.ts'
+/** Lo que no es trabajo, una vez al mes. */
+function mesOcio(S: Estado) { mesAhorro(S); mesRelaciones(S); mesTratos(S) }
 export interface Origen { id: string; n: string; nf?: string; txt: string; dif: string; ahorro: number; empleo: { n: string; bruto: number; horas: number }; hab: Jugador['hab']; red: number; credito: number; hogar: string }
 export const ORIGENES: Origen[] = [
   { id: 'dependiente', n: 'Dependiente', nf: 'Dependienta', txt: 'Trabajas en una tienda del centro cobrando el mínimo. Sabes tratar con la gente y poco más.', dif: 'Muy difícil', ahorro: 1400, empleo: { n: 'Tienda de ropa', bruto: SMI, horas: 40 }, hab: { ventas: 34, tecnica: 8, obra: 6, finanzas: 6, gestion: 12 }, red: 8, credito: 55, hogar: 'habitacion' },
@@ -17,7 +22,7 @@ export const ORIGENES: Origen[] = [
 ]
 export const horasTotal = (S: Estado) => (S.j.empleo?.horas ?? 0) + suma(activas(S), e => S.j.horas[e.id] ?? 0)
 export const confort = (S: Estado) => (S.j.hogar === 'propio' ? 4 : HOGARES.find(h => h.id === S.j.hogar)?.confort ?? 0) + NIVEL_VIDA[S.j.nivel].confort
-export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) - 33) * 2 + confort(S) * 1.5 + (S.j.gim ? 7 : 0), 4, 100)
+export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) - 33) * 2 + confort(S) * 1.5 + (S.j.gim ? 7 : 0) + ((S.j.animo ?? 62) - 62) * .16, 4, 100)
 export function diaJugador(S: Estado) { const j = S.j; if (j.baja > 0) { j.baja--; j.energia = Math.min(100, j.energia + 1.1); return } j.energia += (energiaObjetivo(S) - j.energia) * .021; if (j.energia < 17 && prob(S, .012)) { j.baja = entero(S, 18, 40); nota(S, 'mal', 'Tu cuerpo dice basta', `Agotamiento: ${j.baja} días de baja. Tus empresas siguen sin ti.`); S.aviso.push({ t: 'Agotamiento: estás de baja', d: S.dia }) } }
 export const gastoMensual = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + (j.gim ? 52 : 0)) * M.precios + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
 export function mesJugador(S: Estado) {
@@ -30,15 +35,15 @@ export function mesJugador(S: Estado) {
   if (j.efectivo < 0) { j.efectivo *= 1 + .21 / 12; j.credito = lim(j.credito - 1.4, 0, 100) }
   if (j.insolvente > 0 && --j.insolvente === 0) { j.credito = 45; nota(S, 'bien', 'Sales de los ficheros de morosos', 'Los bancos vuelven a escucharte.') }
   // reputación: se acerca despacio a lo que tus hechos y tu imagen sostienen
-  const obj = lim(12 + Math.log10(Math.max(1, patrimonio(S)) / 8000 + 1) * 19 + imagenPersonal(S) * .16 + activas(S).length * 1.5 - ostentacion(S, patrimonio(S)) * 22, 3, 98); j.prestigio += (obj - j.prestigio) * .022; j.red = lim(j.red - .1, 3, 100)
+  mesOcio(S); const obj = lim(12 + Math.log10(Math.max(1, patrimonio(S)) / 8000 + 1) * 19 + imagenPersonal(S) * .16 + activas(S).length * 1.5 - ostentacion(S, patrimonio(S)) * 22, 3, 98); j.prestigio += (obj - j.prestigio) * .022; j.red = lim(j.red - .1, 3, 100)
 }
 /** Renta y patrimonio del año anterior: se calcula en enero y se paga a final de junio. */
-export function cierreFiscal(S: Estado) { const f = S.j.fisc, act = Math.max(0, f.actividad), tot = irpf(f.trabajo * .935 + act, f.trabajo > act) + irpfAhorro(f.ahorro), p = desglose(S), pat = impPatrimonio(p.efectivo + p.bolsa + p.startups + p.cosas + p.deudas + Math.max(0, p.inmuebles - (S.j.hogarPropio ? 300000 : 0))), d = tot + pat - f.ret - f.retA
+export function cierreFiscal(S: Estado) { const f = S.j.fisc, act = Math.max(0, f.actividad), tot = irpf(f.trabajo * .935 + act, f.trabajo > act) + irpfAhorro(f.ahorro), p = desglose(S), pat = impPatrimonio(p.efectivo + p.bolsa + p.startups + p.cosas + p.ahorro + p.proyectos + p.casas + p.deudas + Math.max(0, p.inmuebles - (S.j.hogarPropio ? 300000 : 0))), d = tot + pat - f.ret - f.retA
   S.j.fisc = { trabajo: 0, ret: 0, actividad: 0, ahorro: Math.min(0, f.ahorro), retA: 0 }; if (d > 60) { S.j.deudaHacienda.push({ e: d, v: S.dia + 177 }); nota(S, 'tuyo', `En junio pagarás ${eur(d)} a Hacienda`, pat > 0 ? `Incluye ${eur(pat)} de Impuesto sobre el Patrimonio.` : 'Es la declaración de la renta del año que acaba de cerrar.') } else if (d < -20) { S.j.deudaHacienda.push({ e: d, v: S.dia + 130 }) } }
 export function vencimientosHacienda(S: Estado) { for (const d of S.j.deudaHacienda) if (d.v === S.dia) { S.j.efectivo -= d.e; nota(S, 'tuyo', d.e > 0 ? `Pagas ${eur(d.e)} de la renta` : `Hacienda te devuelve ${eur(-d.e)}`) } S.j.deudaHacienda = S.j.deudaHacienda.filter(d => d.v > S.dia) }
 export const venderCosa = (S: Estado, i: number, urg = 1) => { const c = S.j.cosas[i]; S.j.efectivo += c.v * .92 * urg; S.j.cosas.splice(i, 1) }
 export function comprarCosa(S: Estado, id: string) { const c = COMPRAS.find(x => x.id === id)!, p = c.e * S.macro.precios; if (S.j.efectivo < p) return false; S.j.efectivo -= p; S.j.cosas.push({ id, e: p, v: p * (c.dep > 0 && c.cat !== 'aire' ? .93 : 1), d: S.dia }); return true }
 /** Liquidación personal: se vende todo y se perdona el resto (Ley de Segunda Oportunidad), a cambio de cinco años marcado. */
-export function concursoPersonal(S: Estado) { const j = S.j; S.decisiones = S.decisiones.filter(d => d.ev !== 'personalRojo'); for (const t of Object.keys(S.carteras.personal ?? {})) vender(S, 'personal', t); while (j.cosas.length) venderCosa(S, 0, .7)
+export function concursoPersonal(S: Estado) { const j = S.j; S.decisiones = S.decisiones.filter(d => d.ev !== 'personalRojo'); for (const t of Object.keys(S.carteras.personal ?? {})) vender(S, 'personal', t); while (j.cosas.length) venderCosa(S, 0, .7); liquida(S); j.tratos = []; for (const id in S.rel ?? {}) if (S.rel![id].deb) { S.rel![id].deb = undefined; S.rel![id].a = -70 }
   for (const i of S.inmuebles.filter(i => i.de === 'personal')) { const h = S.prestamos.find(p => p.inm === i.id); j.efectivo += valorPiso(S, i) * .72 - (h?.pend ?? 0); S.prestamos = S.prestamos.filter(p => p !== h) } S.inmuebles = S.inmuebles.filter(i => i.de !== 'personal'); j.hogarPropio = undefined
-  S.prestamos = S.prestamos.filter(p => p.a !== 'personal'); j.efectivo = Math.max(300, Math.min(j.efectivo, 1500)); j.hogar = 'padres'; j.nivel = 0; j.credito = 12; j.insolvente = 60; j.prestigio = lim(j.prestigio - 22, 0, 100); j.deudaHacienda = []; if (!j.empleo) j.buscando = 1; nota(S, 'mal', 'Te declaras insolvente', 'Pierdes lo que tenías y se cancela la deuda. Cinco años sin crédito, pero puedes volver a empezar.') }
+  S.prestamos = S.prestamos.filter(p => p.a !== 'personal'); j.efectivo = Math.max(300, Math.min(j.efectivo, 1500)); j.hogar = 'padres'; j.busca = undefined; j.fianza = 0; j.nivel = 0; j.credito = 12; j.insolvente = 60; j.prestigio = lim(j.prestigio - 22, 0, 100); j.deudaHacienda = []; if (!j.empleo) j.buscando = 1; nota(S, 'mal', 'Te declaras insolvente', 'Pierdes lo que tenías y se cancela la deuda. Cinco años sin crédito, pero puedes volver a empezar.') }

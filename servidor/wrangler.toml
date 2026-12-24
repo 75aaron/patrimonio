@@ -1,0 +1,25 @@
+# Servidor que sincroniza las partidas entre aparatos. Publicar: ver LEEME.md.
+name = "patrimonio-partidas"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "BD"
+database_name = "patrimonio-partidas"
+database_id = "pendiente"
+
+# Peticiones por minuto y dirección: en total, con códigos que no existen y para crear códigos nuevos.
+[[ratelimits]]
+name = "TODAS"
+namespace_id = "7301"
+simple = { limit = 120, period = 60 }
+[[ratelimits]]
+name = "MALAS"
+namespace_id = "7302"
+simple = { limit = 10, period = 60 }
+[[ratelimits]]
+name = "NUEVAS"
+namespace_id = "7303"
+simple = { limit = 4, period = 60 }

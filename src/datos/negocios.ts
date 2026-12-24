@@ -1,16 +1,20 @@
 // Los negocios que puedes montar, con lo que cuesta abrirlos de verdad y las cifras con las que funcionan.
-export type Modelo = 'producto' | 'saas' | 'servicios' | 'inmo' | 'fondo' | 'participada'
-export type Sector = 'online' | 'tecnologia' | 'construccion' | 'finanzas'
+import { LOCALES_CALLE, MARCAS_MAS, SERVICIOS_MAS, TECNO_MAS } from './negocios-mas.ts'
+export type Modelo = 'producto' | 'saas' | 'servicios' | 'inmo' | 'fondo' | 'participada' | 'local'
+export type Sector = 'online' | 'tecnologia' | 'construccion' | 'finanzas' | 'hosteleria' | 'cercania' | 'profesional'
 export interface Partida { n: string; e: number }
 export interface Negocio {
   id: string; n: string; sector: Sector; modelo: Modelo; frase: string; duro: string
   abrir: Partida[]; soloSL?: boolean; dias: number; perfil: 'creativo' | 'tecnico' | 'obra' | 'ejecutivo'
-  hab: 'ventas' | 'tecnica' | 'obra' | 'finanzas'; x: any
+  hab: 'ventas' | 'tecnica' | 'obra' | 'finanzas' | 'gestion'; x: any
   rivales: [nombre: string, real: boolean, peso: number, precio: number, calidad: number][]
   /** Cómo se empieza sin dinero y lo que se paga después, cuando ya hace falta. */
   cero?: { como: string; pega: string; luego: [cuando: string, cuanto: string][] }; soloCero?: boolean
 }
 export const SECTORES: Record<Sector, { n: string; frase: string }> = {
+  hosteleria: { n: 'Restauración y hoteles', frase: 'Mucho trabajo, clientes desde el primer día y márgenes del 10 %.' },
+  cercania: { n: 'Tiendas, salud y deporte', frase: 'Un local, un barrio y gente que vuelve si la tratas bien.' },
+  profesional: { n: 'Servicios para otros', frase: 'Vendes tus horas y las de tu equipo. Se empieza con muy poco.' },
   online: { n: 'Marcas y comercio online', frase: 'Producto propio, publicidad y márgenes finos.' },
   tecnologia: { n: 'Tecnología y startups', frase: 'Meses sin ingresar nada a cambio de poder crecer rápido.' },
   construccion: { n: 'Construcción e inmobiliario', frase: 'Mucho dinero por operación y meses hasta cobrar.' },
@@ -19,7 +23,7 @@ export const SECTORES: Record<Sector, { n: string; frase: string }> = {
 const SL: Partida = { n: 'Constituir la SL: notaría, registro y gestoría', e: 850 }
 const TIENDA: [string, string][] = [['Tienda online los tres primeros meses', '1 € al mes'], ['Tienda online después', '33 € al mes'], ['Autónomos, desde la primera venta', '80 € al mes el primer año'], ['Cada pedido', 'lo cobras antes de pagarlo']]
 const NUBE: [string, string][] = [['Servidores hasta los primeros 50 clientes', '0 €'], ['Autónomos, desde el primer cobro', '80 € al mes el primer año'], ['Pasar a SL si entra un inversor', '350 €, una vez']]
-export const NEGOCIOS: Negocio[] = [
+const BASE: Negocio[] = [
   { id: 'dropship', n: 'Tienda sin stock (dropshipping)', sector: 'online', modelo: 'producto', perfil: 'creativo', hab: 'ventas', dias: 1, soloCero: true,
     frase: 'Vendes productos que envía el proveedor. Tú pones la tienda y los clientes.', duro: 'Nadie te conoce, el producto lo vende también el de al lado y un anuncio malo se come el margen de diez pedidos.', abrir: [],
     cero: { como: 'Montas la tienda con tu ordenador, eliges producto y lo das a conocer con vídeos. Cuando alguien compra, el proveedor lo envía a su casa.', pega: 'Margen fino, envíos de una semana y ninguna marca detrás.', luego: TIENDA },
@@ -92,10 +96,14 @@ export const NEGOCIOS: Negocio[] = [
     abrir: [SL, { n: 'Capital mínimo de una gestora', e: 125000 }, { n: 'Abogados y expediente de la CNMV', e: 38000 }, { n: 'Compliance, auditoría y sistemas, primer año', e: 46000 }], soloSL: true,
     x: { gestion: .0135, exito: .09 }, rivales: [['Cobas', true, 20, 1.3, 74], ['Magallanes', true, 22, 1.2, 82], ['azValor', true, 18, 1.3, 78], ['Indexa Capital', true, 30, .3, 84], ['CaixaBank AM', true, 40, 1.1, 60]] },
 ]
+export const NEGOCIOS: Negocio[] = [...BASE, ...LOCALES_CALLE, ...SERVICIOS_MAS, ...MARCAS_MAS, ...TECNO_MAS]
 export const negocio = (id: string) => NEGOCIOS.find(n => n.id === id)!
 export const costeAbrir = (n: Negocio) => n.abrir.reduce((a, p) => a + p.e, 0)
 export const PUESTOS: Record<string, { n: string; sueldo: number; ss?: 'obra' }> = {
   programador: { n: 'Programación', sueldo: 35200 }, marketing: { n: 'Marketing', sueldo: 27500 }, comercial: { n: 'Comercial', sueldo: 29500 },
   soporte: { n: 'Atención al cliente', sueldo: 21500 }, almacen: { n: 'Almacén y envíos', sueldo: 20200 }, oficial: { n: 'Oficial de obra', sueldo: 26800, ss: 'obra' },
+  sala: { n: 'Barra y sala', sueldo: 20400 }, cocina: { n: 'Cocina', sueldo: 23800 }, estetica: { n: 'Peluquería y estética', sueldo: 20800 }, sanitario: { n: 'Personal sanitario', sueldo: 31500 }, recepcion: { n: 'Recepción', sueldo: 19800 },
+  monitor: { n: 'Entrenadores', sueldo: 20400 }, profesor: { n: 'Profesorado', sueldo: 21800 }, tienda: { n: 'Dependientes', sueldo: 19600 }, limpieza: { n: 'Limpieza', sueldo: 18900 }, encargado: { n: 'Encargado de local', sueldo: 27800 },
+  asesor: { n: 'Asesoría', sueldo: 27800 }, arquitecto: { n: 'Arquitectura', sueldo: 31500 }, instalador: { n: 'Instalaciones', sueldo: 27500, ss: 'obra' }, creativo: { n: 'Creación audiovisual', sueldo: 26500 },
   analista: { n: 'Análisis de inversiones', sueldo: 42000 }, compliance: { n: 'Cumplimiento normativo', sueldo: 46000 }, director: { n: 'Dirección general', sueldo: 62000 },
 }

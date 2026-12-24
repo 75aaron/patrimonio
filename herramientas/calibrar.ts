@@ -10,12 +10,12 @@ import { comprar } from '../src/motor/bolsa.ts'
 import { decide, EVENTOS } from '../src/motor/eventos.ts'
 import { fecha, activas } from '../src/motor/base.ts'
 const N = +(process.argv[2] ?? 60), ANIOS = +(process.argv[3] ?? 6), base = +(process.argv[4] ?? 0), solo = process.argv[5]
-const oris: Record<string, string> = { online: 'administrativo', tecnologia: 'programador', construccion: 'paleta', finanzas: 'analista' }
+const oris: Record<string, string> = { online: 'administrativo', tecnologia: 'programador', construccion: 'paleta', finanzas: 'analista', hosteleria: 'administrativo', cercania: 'administrativo', profesional: 'administrativo' }
 const ids = solo ? [solo] : ['dropship', 'moda', 'cosmetica', 'hogar', 'nutricion', 'saaspyme', 'app', 'ia', 'agencia', 'consultora', 'reformas']
 const filas: any[] = []; const t0 = Date.now()
 for (const nid of ids) for (let k = 0; k < N; k++) {
   const n = negocio(nid), c = Math.max(.45, Math.min(1.5, .95 + ((k * 7919) % 100 / 100 - .5) * .9)), org = nid === 'agencia' ? 'administrativo' : oris[n.sector], S = nuevaPartida({ nombre: 'Bot Prueba', origen: org, semilla: base + k * 101 + nid.length * 7 })
-  S.j.nivel = 0; if (['alquiler', 'flip', 'promotora', 'gestora'].includes(nid)) S.j.efectivo += costeSegunForma(n, 'sl') * 1.15; let e: any = null, ini = 0, fin = 0; const F: number[] = []
+  S.j.nivel = 0; if (costeSegunForma(n, 'sl') > 22000) S.j.efectivo += costeSegunForma(n, 'sl') * 1.35; let e: any = null, ini = 0, fin = 0; const F: number[] = []
   const forma = n.soloSL || n.modelo !== 'servicios' ? 'sl' : 'autonomo', CERO = !!process.env.CERO && !!n.cero, need = CERO ? 0 : costeSegunForma(n, forma)
   for (let d = 0; d < ANIOS * 365 + (e ? 0 : 1100); d++) {
     avanzar(S); if (!e && CERO && d > 5) { const x = fundarCero(S, nid, 'Prueba'); if (typeof x !== 'string') { e = x; ini = S.dia } }

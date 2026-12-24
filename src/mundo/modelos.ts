@@ -31,10 +31,10 @@ export function modelo(id: string, o: OpcModelo = {}): T.Group {
 }
 const superficies = new Map<string, T.MeshStandardMaterial>()
 /** Material de suelo, pared o tapizado. `m` = metros que cubre la foto; las UV del objeto deben ir en metros. */
-export function superficie(id: string, m = 2, x: { tinte?: string; rug?: number; nor?: number; liso?: boolean; luz?: number } = {}): T.MeshStandardMaterial {
+export function superficie(id: string, m = 2, x: { tinte?: string; rug?: number; nor?: number; liso?: boolean; luz?: number; giro?: boolean; mate?: boolean; des?: number } = {}): T.MeshStandardMaterial {
   const k = id + m + JSON.stringify(x); let M = superficies.get(k); if (M) return M; M = new T.MeshStandardMaterial({ color: claro(x.tinte, x.luz), roughness: x.rug ?? 1, metalness: 0 }); M.normalScale.setScalar(x.nor ?? 1); M.userData.metros = true; superficies.set(k, M); const f = M
-  const pon = (s: string, c: string, h: (t: T.Texture) => void) => textura(`material/${id}_${s}|${c}v`).then(t => { const q = t.clone(); q.repeat.setScalar(1 / m); q.needsUpdate = true; h(q); f.needsUpdate = true }).catch(() => { })
-  if (!x.liso) pon('d', 'c', t => { f.map = t }); pon('n', '', t => { f.normalMap = t }); pon('a', '', t => { f.roughnessMap = t; if (!x.liso) f.aoMap = t }); return f
+  const pon = (s: string, c: string, h: (t: T.Texture) => void) => textura(`material/${id}_${s}|${c}v`).then(t => { const q = t.clone(); q.repeat.setScalar(1 / m); if (x.giro) q.rotation = Math.PI / 2; q.needsUpdate = true; h(q); f.needsUpdate = true }).catch(() => { })
+  if (!x.liso) pon('d', 'c', t => { f.map = t }); if (x.nor !== 0) pon('n', '', t => { f.normalMap = t }); if (!x.mate) pon('a', '', t => { f.roughnessMap = t; if (!x.liso) f.aoMap = t }); if (x.des) f.userData.des = x.des; return f
 }
 /** Pone las UV en metros para que ninguna textura salga estirada. */
 export function uvMetros(g: T.BufferGeometry) { const P = g.attributes.position, N = g.attributes.normal, u = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const x = Math.abs(N.getX(i)), y = Math.abs(N.getY(i)), z = Math.abs(N.getZ(i)); if (y >= x && y >= z) { u[i * 2] = P.getX(i); u[i * 2 + 1] = P.getZ(i) } else if (x > z) { u[i * 2] = P.getZ(i); u[i * 2 + 1] = P.getY(i) } else { u[i * 2] = P.getX(i); u[i * 2 + 1] = P.getY(i) } } g.setAttribute('uv', new T.BufferAttribute(u, 2)); return g }
