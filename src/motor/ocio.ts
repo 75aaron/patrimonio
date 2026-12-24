@@ -1,4 +1,5 @@
 // Vivir. Lo que haces cuando no trabajas sube el ánimo, cuida a los tuyos y te cruza con gente; no hacer nada también se paga.
+import { esCoche } from '../datos/autos.ts'
 import { seViste } from './acciones.ts'
 import type { Estado } from './tipos.ts'
 import { activas, eur, fecha, lim, nota, prob, MES } from './base.ts'
@@ -13,7 +14,7 @@ const cat = (S: Estado, c: string) => S.j.cosas.filter(x => COMPRAS.find(q => q.
 /** Lo que falta para poder hacerlo, o vacío. */
 export function falta(S: Estado, p: Plan2): string {
   const m = fecha(S.dia).getUTCMonth(), w = p.cada - (S.dia - (S.vistos['oc' + p.id] ?? -99999)), j = S.j
-  if (p.pide === 'barco' && !cat(S, 'barco').length) return 'Necesitas un barco'; if (p.pide === 'coche' && !cat(S, 'coche').some(c => !['bici', 'moto', 'vespa', 'dogma'].includes(c.id))) return 'Necesitas un coche'; if (p.pide === 'avion' && !cat(S, 'aire').length) return 'Necesitas un avión'; if (p.pide === 'segunda' && !S.casas?.length) return 'Necesitas una casa fuera'; if (p.pide === 'coleccion' && cat(S, 'reloj').length + cat(S, 'arte').length + cat(S, 'joya').length < 3) return 'Necesitas al menos tres relojes, joyas o cuadros'
+  if (p.pide === 'barco' && !cat(S, 'barco').length) return 'Necesitas un barco'; if (p.pide === 'coche' && !cat(S, 'coche').some(c => esCoche(c.id))) return 'Necesitas un coche'; if (p.pide === 'avion' && !cat(S, 'aire').length) return 'Necesitas un avión'; if (p.pide === 'segunda' && !S.casas?.length) return 'Necesitas una casa fuera'; if (p.pide === 'coleccion' && cat(S, 'reloj').length + cat(S, 'arte').length + cat(S, 'joya').length < 3) return 'Necesitas al menos tres relojes, joyas o cuadros'
   if (p.pide === 'casa' && ['padres', 'habitacion'].includes(j.hogar)) return 'En tu casa no cabe nadie más'
   if (p.rep && reputacion(S) < p.rep) return `Todavía no te invitan: reputación ${p.rep}`
   if (p.mes && !p.mes.includes(m)) return `Es en ${nMes(p.mes)}`; if (w > 0) return w > 9000 ? 'Ya lo has hecho' : w > 60 ? `Hace poco. Vuelve en ${Math.round(w / 30)} meses` : `Vuelve en ${w} ${w === 1 ? 'día' : 'días'}`

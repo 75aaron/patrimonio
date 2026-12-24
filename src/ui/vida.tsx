@@ -3,18 +3,20 @@ import { Entra, pasea } from './paseo.tsx'
 import { coches } from './visita.ts'
 import { RUTA } from '../ruta.ts'
 import type { Estado } from '../motor/tipos.ts'
-import { eur, pct } from '../motor/base.ts'
-import { COMPRAS, HOGARES, NIVEL_VIDA, ROPA, nRopa } from '../datos/marcas.ts'
+import { eur } from '../motor/base.ts'
+import { HOGARES, NIVEL_VIDA, ROPA, nRopa } from '../datos/marcas.ts'
 import { netoMensual } from '../datos/fiscal.ts'
 import { imagenPersonal, ostentacion, reputacion } from '../motor/imagen.ts'
 import { patrimonio } from '../motor/valor.ts'
-import { comprarCosa, energiaObjetivo, gastoMensual, horasTotal, venderCosa } from '../motor/jugador.ts'
+import { energiaObjetivo, gastoMensual, horasTotal } from '../motor/jugador.ts'
 import { costeCasa, visto, buscarEmpleo, contactos, curso, dejarEmpleo, espera, vestir, vivirEn, type Look } from '../motor/acciones.ts'
 import { abonoGim } from '../motor/sitios.ts'
 import { pinta, J, haz, pest, va } from './juego.ts'
 import { B, Cab, Cifra, Confirma, Interruptor, Medidor, Seg, Tabs, n0 } from './piezas.tsx'
-import { CARAS, Cara, I, IC_CAT } from './iconos.tsx'
+import { CARAS, Cara, I } from './iconos.tsx'
 import { caraDe } from '../datos/caras.ts'
+import { Compras, Tienda } from './cosas.tsx'
+import { Servicio } from './servicio.tsx'
 import { Caracter, Disfrutar, Fuera, Gente } from './disfruta.tsx'
 import { animo } from '../motor/ocio.ts'
 type Asp = Estado['j']['aspecto']
@@ -26,7 +28,7 @@ export const Ropero = ({ a, l, on, pie, puesto }: { a: Asp; l: typeof ROPA; on: 
 const ENC = { creativo: 'marcas y publicidad', tecnico: 'tecnología', obra: 'obra', ejecutivo: 'bancos e inversores' } as const
 export function Vida({ S }: { S: Estado }) {
   const t = J.pestana.vida ?? 'tu'
-  return <><Cab t={S.j.n} pre={<Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={54} />} x={`Reputación ${n0(reputacion(S))} de 100`} /><Tabs l={[['tu', 'Tú'], ['ocio', 'Disfrutar'], ['gente', 'Gente'], ['compras', 'Caprichos'], ['casa', 'Casa'], ['ropa', 'Ropa'], ['empleo', 'Empleo']]} a={t} on={k => pest('vida', k)} /><div class="cuerpo" key={t}>{t === 'tu' ? <Tu S={S} /> : t === 'ocio' ? <Disfrutar S={S} /> : t === 'gente' ? <Gente S={S} /> : t === 'ropa' ? <Estilo S={S} /> : t === 'casa' ? <Casa S={S} /> : t === 'compras' ? <Compras S={S} /> : <Empleo S={S} />}</div></>
+  return <><Cab t={S.j.n} pre={<Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={54} />} x={`Reputación ${n0(reputacion(S))} de 100`} /><Tabs l={[['tu', 'Tú'], ['ayuda', 'Asistente'], ['ropa', 'Lo que llevas'], ['compras', 'Tus cosas'], ['casa', 'Casa'], ['ocio', 'Disfrutar'], ['gente', 'Gente'], ['empleo', 'Empleo']]} a={t} on={k => pest('vida', k)} /><div class="cuerpo" key={t}>{t === 'tu' ? <Tu S={S} /> : t === 'ocio' ? <Disfrutar S={S} /> : t === 'gente' ? <Gente S={S} /> : t === 'ayuda' ? <Servicio S={S} /> : t === 'ropa' ? <Puesto S={S} /> : t === 'casa' ? <Casa S={S} /> : t === 'compras' ? <Compras S={S} /> : <Empleo S={S} />}</div></>
 }
 function Tu({ S }: { S: Estado }) {
   const j = S.j, os = ostentacion(S, patrimonio(S)), en = energiaObjetivo(S), H: [string, keyof typeof j.hab][] = [['Ventas', 'ventas'], ['Tecnología', 'tecnica'], ['Obra', 'obra'], ['Finanzas', 'finanzas'], ['Gestión', 'gestion']]
@@ -37,6 +39,8 @@ function Tu({ S }: { S: Estado }) {
     <section><h2>Tu cara</h2><Aspecto a={j.aspecto} set={o => haz(S => { S.j.aspecto = { ...S.j.aspecto, ...o } })} /></section></>
 }
 const LOOKS: [Look, string, string][] = [['diario', 'Entre semana', 'maleta'], ['finde', 'Fin de semana', 'sol'], ['noche', 'De noche', 'copa'], ['deporte', 'Deporte', 'raqueta']], OCAS: [string, string][] = [['todo', 'Todo'], ['trabajo', 'Trabajo'], ['calle', 'Calle'], ['noche', 'Noche'], ['deporte', 'Deporte'], ['mio', 'Lo tuyo']]
+/** De los pies a la muñeca: ropa, relojes, joyas y complementos. */
+function Puesto({ S }: { S: Estado }) { const q = J.pestana.puesto ?? 'ropa'; return <><Seg lleno l={[['ropa', 'Ropa'], ['reloj', 'Relojes'], ['joya', 'Joyas'], ['bolso', 'Complementos']]} a={q} on={k => pest('puesto', k)} />{q === 'ropa' ? <Estilo S={S} /> : <Tienda key={q} S={S} c={q} />}</> }
 /** El armario: qué te pones en cada ocasión, y probarte lo que quieras antes de comprarlo. */
 export function Estilo({ S }: { S: Estado }) {
   const j = S.j, a = j.aspecto, [para, sp] = useState<Look>('diario'), [t, st] = useState('todo'), de = (k: Look) => k === 'diario' ? j.diario ?? j.ropa : j.looks?.[k] ?? j.diario ?? j.ropa, ve = J.probar ?? de(para), r = ROPA.find(x => x.id === ve) ?? ROPA[0], mio = j.armario.includes(r.id), c = r.e * S.macro.precios, no = !mio && j.efectivo < c, l = ROPA.filter(x => t === 'todo' || (t === 'mio' ? j.armario.includes(x.id) : x.t === t)).sort((x, y) => x.e - y.e), foto = (id: string) => `${RUTA}foto/ropa/${id}-${a.sexo === 1 ? 'f' : 'm'}.webp`, bien = (Object.keys(ENC) as (keyof typeof ENC)[]).filter(k => (r.va[k] ?? 0) >= .85).map(k => ENC[k]), prueba = (id: string | null) => { J.probar = id; pinta() }
@@ -50,12 +54,6 @@ function Casa({ S }: { S: Estado }) { const j = S.j, prop = S.inmuebles.find(i =
     <section class="col g10"><h2>Nivel de vida</h2>{NIVEL_VIDA.map(n => <button class={`op fila ${j.nivel === n.id ? 'on' : ''}`} onClick={() => haz(S => { S.j.nivel = n.id })}><span><b>{n.n}</b><span class="t2">{n.frase}</span></span><b class="nw">{eur(n.mes * S.macro.precios)} al mes</b></button>)}<Interruptor t={`Abono del gimnasio por ${eur(52 * S.macro.precios)} al mes`} x="Aguantas mejor las semanas largas." v={!!j.gim} on={() => haz(S => abonoGim(S))} /></section>
     <section class="liso"><h2>Dónde vives</h2>{prop && <div class="tj fila" style={{ padding: '12px 16px', marginBottom: '9px' }}><span class="fila ini"><span class="icp"><I n="casa" /></span><span><b>{prop.dir}</b><small class="bl">Tu piso en propiedad</small></span></span>{j.hogar === 'propio' ? <span class="t2">Vives aquí</span> : <B peq on={() => haz(S => vivirEn(S, 'propio'))}>Volver</B>}</div>}
       <div class="rej">{HOGARES.map(h => { const c = costeCasa(S, h.id), aq = j.hogar === h.id, p = visto(S, h.id); return <div class="tj ficha"><span class="im"><img src={`${RUTA}foto/hogares/${h.id}.webp`} alt="" loading="lazy" draggable={false} />{aq && <span class="et b0">Vives aquí</span>}</span><span class="tx"><b>{h.n}</b><small>{h.frase} {h.m2} m².</small><span class="fila" style={{ marginTop: 'auto', paddingTop: '8px', minHeight: '40px' }}><b class="nw">{eur(h.mes * S.macro.alquiler)} al mes</b></span>{!aq && !J.paseo && <button class="enl peq" onClick={() => pasea({ q: 'casa', id: h.id })}>Verla por dentro</button>}{!aq && (j.busca?.id === h.id ? <span class="t2 peq">Esperando respuesta</span> : !p ? <span class="t2 peq">Con lo que ganas no te lo alquilan</span> : <><small>{h.id === 'padres' ? '' : `Entrar cuesta ${eur(c)}. ${p > .85 ? 'Te lo darán casi seguro.' : p > .7 ? 'Es probable que te lo den.' : 'Hay cola: puede que elijan a otro.'}`}</small><Confirma peq si={c ? `Pagar ${eur(c)}` : 'Sí, mudarme'} on={() => haz(S => vivirEn(S, h.id), h.id === 'padres' ? 'De vuelta en casa.' : 'Lo has pedido.')}>{h.id === 'padres' ? 'Volver' : 'Pedirlo'}</Confirma></>)}</span></div> })}</div></section></> }
-const CAT: Record<string, string> = { coche: 'Coches y motos', reloj: 'Relojes', joya: 'Joyas', barco: 'Barcos', aire: 'Por el aire', arte: 'Arte', capricho: 'Antojos' }
-/** Escaparate de una categoría, con lo que ya tienes de ella. */
-export function Tienda({ S, c }: { S: Estado; c: string }) { const p = S.macro.precios, mias = S.j.cosas.map((x, i) => ({ x, i, d: COMPRAS.find(q => q.id === x.id)! })).filter(q => q.d.cat === c)
-  return <>{mias.length > 0 && <section><h2>Lo que tienes</h2><div class="lista">{mias.map(({ x, i, d }) => <div class="fila"><span class="fila ini"><span class="icp a"><I n={IC_CAT[c]} /></span><span><b>{d.n}</b><small class="bl">Te costó {eur(x.e)}, hoy vale {eur(x.v)}{d.mes ? ` y cuesta ${eur(d.mes * p)} al mes` : ''}</small></span></span><Confirma peq si={`Sí, por ${eur(x.v * .92)}`} on={() => haz(S => venderCosa(S, i), 'Vendido.')}>Vender</Confirma></div>)}</div></section>}
-    <section><h2>En venta</h2><div class="lista">{COMPRAS.filter(x => x.cat === c).map(x => { const t = S.j.cosas.some(q => q.id === x.id), no = S.j.efectivo < x.e * p; return <div class="fila"><span class="fila ini cre"><span class="icp" style={x.color ? { background: `linear-gradient(150deg,color-mix(in srgb,${x.color} 62%,#fff),${x.color} 60%)`, color: '#fff' } : undefined}><I n={x.id === 'bici' ? 'mundo' : IC_CAT[c]} /></span><span><b>{x.n}</b><small class="bl">{x.frase} {x.mes ? `${eur(x.mes * p)} al mes de mantenimiento. ` : ''}{x.dep > .03 ? `Pierde un ${pct(x.dep, 0)} de valor al año.` : x.dep < 0 ? 'Suele conservar o ganar valor.' : ''}</small></span></span>{t ? <span class="t2 nw">Lo tienes</span> : no ? <span class="der nw"><b>{eur(x.e * p)}</b><small class="bl">te faltan {eur(x.e * p - S.j.efectivo)}</small></span> : <Confirma peq si={`Sí, pagar ${eur(x.e * p)}`} on={() => haz(S => comprarCosa(S, x.id), `${x.n}: tuyo.`)}>{eur(x.e * p)}</Confirma>}</div> })}</div></section><p class="t2 peq">Lo que se ve de ti abre puertas, pero si gastas por encima de tu patrimonio los bancos lo notan.</p></> }
-const Compras = ({ S }: { S: Estado }) => { const c = J.pestana.cat ?? 'coche'; return <><div class="chips">{Object.keys(CAT).map(k => <button class={k === c ? 'on' : ''} onClick={() => pest('cat', k)}>{CAT[k]}</button>)}</div><Tienda S={S} c={c} /></> }
 export const HABS = [['ventas', 'Ventas'], ['tecnica', 'Tecnología'], ['obra', 'Obra'], ['finanzas', 'Finanzas'], ['gestion', 'Gestión']] as const
 export const Cursos = ({ S }: { S: Estado }) => { const k = espera(S, 'curso', 60); return <section class="col g10"><h2>Cursos</h2><p class="t2 peq">{k > 0 ? `Curso en marcha. Podrás empezar otro en ${k} días.` : `Cada curso cuesta ${eur(690 * S.macro.precios)} y quita algo de energía.`}</p><div class="fila ini w g6">{HABS.map(([q, t]) => <B peq no={k > 0} on={() => haz(S => curso(S, q), 'Aprendes algo útil.')}>{t}, {n0(S.j.hab[q])}</B>)}</div></section> }
 export const Cena = ({ S }: { S: Estado }) => { const w = espera(S, 'cenas', 14); return <section class="col g10"><h2>Contactos</h2><Medidor t="Agenda" v={S.j.red} /><p class="t2 peq">Quien conoces trae clientes, inversores y oportunidades antes de que salgan al mercado.</p><B solo no={w > 0} on={() => haz(S => contactos(S), 'Dos tarjetas y una conversación útil.')}>Cena de empresarios por {eur(95 * S.macro.precios)}</B>{w > 0 && <p class="t2 peq">La próxima, en {w} días.</p>}</section> }

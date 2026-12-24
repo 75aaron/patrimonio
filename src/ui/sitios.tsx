@@ -12,10 +12,12 @@ import { negocio } from '../datos/negocios.ts'
 import { J, haz, ir, pest, va } from './juego.ts'
 import { B, Cab, Confirma, Interruptor, Vacio, n0 } from './piezas.tsx'
 import { I, Logo } from './iconos.tsx'
-import { Cena, Cursos, Estilo, Tienda } from './vida.tsx'
+import { Cena, Cursos, Estilo } from './vida.tsx'
+import { Tienda } from './cosas.tsx'
 import { Cuentas, Pide, cuenta } from './dinero.tsx'
 import { Socios } from './socios.tsx'
 import { Entra } from './paseo.tsx'
+import { EnCoche } from './volante.tsx'
 import { sitioPie } from './visita.ts'
 const cuando = (S: Estado, q: Sitio) => { const v = viaje(S, q.xy); return `${v.min} min ${v.como}` }
 export function Sitios({ S }: { S: Estado }) {
@@ -26,7 +28,7 @@ export function Sitios({ S }: { S: Estado }) {
 }
 function Uno({ S, q }: { S: Estado; q: Sitio }) {
   const aqui = J.dentro === q.id, v = viaje(S, q.xy), yendo = J.viaje === q.id
-  return <><Cab t={q.n} x={`${q.que}. ${q.dir}`} foto={sitioPie(q.id) && !aqui ? 'sitios/' + q.id : undefined} pre={sitioPie(q.id) && !aqui ? undefined : <span class="icp"><I n={q.ic} /></span>} atras={() => va({ p: 'sitios' })} /><div class="cuerpo">{aqui ? <><p>{q.frase}</p>{!J.paseo && sitioPie(q.id) && <Entra d={{ q: 'sitio', id: q.id }} t="Entrar andando" x="Mira el sitio y habla con quien esté." img={'sitios/' + q.id} />}<Dentro S={S} q={q} /></> : <><p>{q.frase}</p><section class="col g10"><h2>Ir hasta allí</h2><p>{v.min} minutos {v.como}, {v.km.toFixed(1).replace('.', ',')} km desde tu casa. {v.min > 25 ? 'El viaje cansa un poco.' : ''}</p><B pri solo no={yendo || S.j.baja > 0} on={() => ir(q.id)}>{yendo ? 'De camino' : 'Ir ahora'}</B>{S.j.baja > 0 && <p class="t2 peq">Estás de baja: toca descansar.</p>}</section><section><h2>Qué puedes hacer allí</h2><div class="lista">{HACES[q.id].map(t => <div>{t}</div>)}</div></section></>}</div></>
+  return <><Cab t={q.n} x={`${q.que}. ${q.dir}`} foto={sitioPie(q.id) && !aqui ? 'sitios/' + q.id : undefined} pre={sitioPie(q.id) && !aqui ? undefined : <span class="icp"><I n={q.ic} /></span>} atras={() => va({ p: 'sitios' })} /><div class="cuerpo">{aqui ? <><p>{q.frase}</p>{!J.paseo && sitioPie(q.id) && <Entra d={{ q: 'sitio', id: q.id }} t="Entrar andando" x="Mira el sitio y habla con quien esté." img={'sitios/' + q.id} />}<Dentro S={S} q={q} /></> : <><p>{q.frase}</p><section class="col g10"><h2>Ir hasta allí</h2><p>{v.min} minutos {v.como}, {v.km.toFixed(1).replace('.', ',')} km desde tu casa. {v.min > 25 ? 'El viaje cansa un poco.' : ''}</p><B pri solo no={yendo || S.j.baja > 0} on={() => ir(q.id)}>{yendo ? 'De camino' : 'Ir ahora'}</B>{!S.j.baja && <EnCoche S={S} r={{ k: 'sitio', id: q.id }} />}{S.j.baja > 0 && <p class="t2 peq">Estás de baja: toca descansar.</p>}</section><section><h2>Qué puedes hacer allí</h2><div class="lista">{HACES[q.id].map(t => <div>{t}</div>)}</div></section></>}</div></>
 }
 const HACES: Record<string, string[]> = {
   banco: ['Reunirte con tu gestora para mejorar las condiciones', 'Pedir un préstamo para ti o para una empresa'], notaria: ['Registrar una empresa como SL', 'Comprar la parte de un socio'], cafeteria: ['Conocer gente nueva', 'Encontrar socio para una de tus empresas'], restaurante: ['Cena de empresarios', 'Invitar a los clientes de una empresa'],

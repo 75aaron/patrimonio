@@ -7,14 +7,15 @@ import { HOGARES } from '../datos/marcas.ts'
 import { distrito } from '../datos/barcelona.ts'
 import { sitio } from '../datos/sitios.ts'
 import { espera } from './acciones.ts'
+import { auto, esCoche } from '../datos/autos.ts'
 type Res = string | true
 const paga = (S: Estado, v: number) => { if (S.j.efectivo < v) return `Cuesta ${eur(v)} y tienes ${eur(S.j.efectivo)}.`; S.j.efectivo -= v; return true as const }
 const P = (S: Estado, v: number) => v * S.macro.precios
 export const PRECIO = { cafe: 9, clientes: 190, gimDia: 14, gimMes: 52, programa: 39500, feria: 45 }
 export const donde = (S: Estado): [number, number] => { const i = S.inmuebles.find(i => i.id === S.j.hogarPropio && S.j.hogar === 'propio'); return i ? i.sol : distrito(HOGARES.find(h => h.id === S.j.hogar)?.d ?? 'sm').c }
 /** Cómo llegas y cuánto tardas desde casa: metros en línea recta × 1,3. */
-export function viaje(S: Estado, xy: [number, number]) { const c = donde(S), km = Math.hypot(c[0] - xy[0], c[1] - xy[1]) * 1.3 / 1000, t = (id: string) => S.j.cosas.some(c => c.id === id), coche = S.j.cosas.some(c => !['bici', 'moto'].includes(c.id) && ['ibiza', 'formentor', 'tesla3', 'macan', '911', 'claseg', 'purosangue', 'phantom'].includes(c.id))
-  const l: [string, number][] = [['a pie', km * 12.5], ['en metro', 9 + km * 2.6]]; if (t('bici')) l.push(['en bici', 2 + km * 4.3]); if (t('moto')) l.push(['en moto', 3 + km * 2.3]); if (coche) l.push(['en coche', 8 + km * 2.5]); const [como, m] = l.sort((a, b) => a[1] - b[1])[0]; return { como, min: Math.max(2, Math.round(m)), km } }
+export function viaje(S: Estado, xy: [number, number]) { const c = donde(S), km = Math.hypot(c[0] - xy[0], c[1] - xy[1]) * 1.3 / 1000, forma = (f: string) => S.j.cosas.some(c => auto(c.id)?.f === f), coche = S.j.cosas.some(c => esCoche(c.id))
+  const l: [string, number][] = [['a pie', km * 12.5], ['en metro', 9 + km * 2.6]]; if (forma('bici')) l.push(['en bici', 2 + km * 4.3]); if (forma('moto')) l.push(['en moto', 3 + km * 2.3]); if (coche) l.push(['en coche', 8 + km * 2.5]); const [como, m] = l.sort((a, b) => a[1] - b[1])[0]; return { como, min: Math.max(2, Math.round(m)), km } }
 /** Ir a un sitio cansa un poco según lo lejos que esté. */
 export function llegas(S: Estado, id: string) { const q = sitio(id); if (q) S.j.energia = lim(S.j.energia - viaje(S, q.xy).min / 45, 0, 100) }
 export function tomarCafe(S: Estado): Res { if (espera(S, 'cafe', 4)) return 'Hoy no hay nadie nuevo. Vuelve en unos días.'; const r = paga(S, P(S, PRECIO.cafe)); if (r !== true) return r; S.vistos.cafe = S.dia; S.j.red = lim(S.j.red + entre(S, .3, 1.1) * (1 - S.j.red / 100), 0, 100); nota(S, 'tuyo', `Café con ${elige(S, NOMBRES)}`, elige(S, ['Te presentará a dos personas de su sector.', 'Conoce a tu tipo de cliente y promete hablarle de ti.', 'Lleva diez años con su empresa y te cuenta lo que no haría otra vez.', 'Quedáis en veros el mes que viene.'])); return true }

@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { box, rbox, cyl, mesh, metricUV, softBox, piping, pillow, drapedCover, throwOver, pleats, roundedSlab } from './taller.ts'
 import { M, brilla, cuadroMat, dibujo, foto, liso, vidrio } from './mats.ts'
 import { modelo } from '../modelos.ts'
+import { suelto } from '../adorno.ts'
+import { JOYAS, RELOJES } from '../../datos/joyas.ts'
 const PI = Math.PI
 let semilla = 7; export const siembra = (n = 7) => { semilla = n }
 const rand = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 }
@@ -394,6 +396,12 @@ export function muebleTele(p, w = 2.2, k = null) { rbox(p, M.oakUp, w, .36, .4, 
 export function comedor(p, w = 2, d = .95, n = 6, { tapa = M.woodLight, tela = M.linenSand, puesta = false } = {}) { roundedSlab(p, tapa, w, d, .034, 0, .75, 0, { r: .05, bevel: .005 }); for (const s of [-1, 1]) for (const q of [-1, 1]) { const l = cyl(p, tapa, .03, .02, .72, s * (w / 2 - .14), .36, q * (d / 2 - .12), 14); l.rotation.set(q * -.04, 0, s * .04) } const f = n / 2; for (let i = 0; i < f; i++) for (const q of [-1, 1]) { const x = (i - (f - 1) / 2) * (w / f) * .96; chair(at(p, x, q * (d / 2 + .16), q > 0 ? PI : 0), M, tela); if (puesta) setting(at(p, x, q * (d / 2 - .2), q > 0 ? 0 : PI, .751), M) } vase(p, M, 0, 0, .75, .26) }
 /** Chimenea moderna empotrada. */
 export function chimenea(p, w = 1.3) { box(p, M.metalBlack, -w / 2, w / 2, .32, .86, .0, .02); box(p, M.blackGlass, -w / 2 + .03, w / 2 - .03, .35, .83, .02, .024); const f = dibujo('fuego', 512, 160, c => { const g = c.createLinearGradient(0, 160, 0, 0); g.addColorStop(0, '#ffb458'); g.addColorStop(.3, '#f0641e'); g.addColorStop(.75, '#3a0d04'); g.addColorStop(1, '#000'); c.fillStyle = '#000'; c.fillRect(0, 0, 512, 160); c.fillStyle = g; for (let i = 0; i < 26; i++) { const x = i * 20, h = 50 + (i * 37 % 80); c.beginPath(); c.moveTo(x - 16, 160); c.quadraticCurveTo(x - 10, 160 - h * .5, x + 3, 160 - h); c.quadraticCurveTo(x + 12, 160 - h * .4, x + 20, 160); c.fill() } }, { brillo: 3.4 }); plano(p, f, w - .1, .26, 0, .5, .0255) }
+/** Un reloj o una joya tuya, tal cual es, sobre su almohadilla. */
+export function tuyo(p, id) {
+  const re = !!RELOJES[id], g = suelto(id), c = at(p, 0, 0, 0, .03); g.scale.setScalar(.001); g.traverse(o => { if (o.isMesh) o.castShadow = true })
+  if (re) { softBox(p, M.cueroNegro, .058, .04, .052, 0, .03, 0, { r: .017, n: [6, 4, 6] }); c.rotation.x = -.3; g.rotation.x = -PI / 2; c.add(g); return }
+  const cu = JOYAS[id]?.en === 'cuello'; softBox(p, M.terciopelo, cu ? .17 : .07, .024, cu ? .17 : .07, 0, .012, 0, { r: .01, n: [5, 3, 5] }); g.rotation.x = cu ? -PI / 2 : -.7; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), k = b.getCenter(new THREE.Vector3()); g.position.set(-k.x, .026 - b.min.y, -k.z); p.add(g)
+}
 /** Vitrina de cristal con luz para relojes y joyas. */
 export function vitrina(p, w = 1.2, n = 0) { box(p, M.robleNegro, -w / 2, w / 2, 0, .86, -.22, .22); for (const s of [-1, 1]) for (const q of [-1, 1]) box(p, M.brass, s * w / 2 - .008, s * w / 2 + .008, .86, 1.22, q * .22 - .008, q * .22 + .008); for (const [a, b, c, e] of [[-w / 2, w / 2, -.222, -.218], [-w / 2, w / 2, .218, .222]]) box(p, M.glass, a, b, .87, 1.21, c, e, { cast: false, receive: false }); for (const s of [-1, 1]) box(p, M.glass, s * w / 2 - .002, s * w / 2 + .002, .87, 1.21, -.22, .22, { cast: false, receive: false }); box(p, M.glass, -w / 2, w / 2, 1.215, 1.22, -.22, .22, { cast: false, receive: false }); box(p, M.linenCharcoal, -w / 2 + .01, w / 2 - .01, .86, .872, -.21, .21); box(p, M.ledStrip, -w / 2 + .02, w / 2 - .02, 1.205, 1.212, -.212, -.204, { cast: false }) }
 /** Reloj sobre su cojín. */

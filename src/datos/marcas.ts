@@ -1,6 +1,8 @@
 import { COMPRAS_MAS } from './compras-mas.ts'
 // Marcas y modelos reales. Para una versión a la venta basta con cambiar este archivo (y los rivales reales de negocios.ts) por nombres ficticios.
-export interface Compra { id: string; cat: 'coche' | 'reloj' | 'joya' | 'barco' | 'aire' | 'arte' | 'capricho'; n: string; e: number; mes: number; dep: number; img: number; frase: string; segunda?: boolean; color?: string }
+export type CatCompra = 'coche' | 'reloj' | 'joya' | 'bolso' | 'barco' | 'aire' | 'arte' | 'diseno' | 'hogar' | 'capricho'
+/** `conf`: comodidad que da tenerlo en casa · `cabe`: metros que hacen falta */
+export interface Compra { id: string; cat: CatCompra; n: string; e: number; mes: number; dep: number; img: number; frase: string; segunda?: boolean; color?: string; conf?: number; cabe?: number }
 const BASE: Compra[] = [
   { id: 'bici', cat: 'coche', n: 'Bicicleta urbana Orbea', e: 690, mes: 8, dep: .2, img: 5, frase: 'Llegas antes que en coche.', color: '#3f6f73' },
   { id: 'moto', cat: 'coche', n: 'Honda SH125i', e: 4300, mes: 75, dep: .14, img: 12, frase: 'La moto que ves en cada chaflán.', color: '#c9ccd0' },
@@ -44,7 +46,7 @@ export const NIVEL_VIDA = [
   { id: 1, n: 'Normal', mes: 760, confort: 0, img: 6, frase: 'Alguna cena y vacaciones cortas.' },
   { id: 2, n: 'Cómodo', mes: 1650, confort: 4, img: 22, frase: 'Restaurantes, gimnasio y escapadas.' },
   { id: 3, n: 'Alto', mes: 4800, confort: 7, img: 48, frase: 'Club, viajes y mesa siempre reservada.' },
-  { id: 4, n: 'Sin mirar el precio', mes: 17500, confort: 9, img: 72, frase: 'Asistente, entrenador y chef.' },
+  { id: 4, n: 'Sin mirar el precio', mes: 17500, confort: 9, img: 72, frase: 'Lo mejor de cada cosa, sin mirar la cuenta.' },
 ]
 export type Perfil = 'creativo' | 'tecnico' | 'obra' | 'ejecutivo'
 /** Para qué ocasión es cada conjunto. */

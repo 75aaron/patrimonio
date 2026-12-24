@@ -27,7 +27,15 @@ import { arrancaNube } from './nube.ts'
 import { actualiza, conecta, sigue } from './web.ts'
 import { Inicio, Nueva } from './inicio.tsx'
 import { Pantalla, pasea } from './paseo.tsx'
+import { AlVolante, conduce } from './volante.tsx'
 import { lugar } from './visita.ts'
+import { teVes } from './cosas.tsx'
+import { Hoy, pendientes } from './hoy.tsx'
+import { acierto, apunta, mejorOpcion, resuelve } from '../motor/mando.ts'
+import { cuenta, mano } from '../motor/servicio.ts'
+import { compra, loQueLlevas } from '../motor/llevar.ts'
+import { JOYAS } from '../datos/joyas.ts'
+import { tipoInm } from '../datos/inmuebles.ts'
 import { Detras, detras, ponDetras } from './tras.tsx'
 const azar = (t: string) => { let h = 7; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000 }
 /* ---------- qué enseña el escenario 3D ---------- */
@@ -35,13 +43,14 @@ let ultimo = ''
 /** Le dice a la cámara qué trozo de pantalla queda libre. */
 function encaja(m: Mundo) { const t = tapado(J.fase, J.nav.p !== 'ciudad'), v = m.tapa; if (t.i === v.i && t.a === v.a && t.d === v.d && t.b === v.b) return; m.tapa = t; document.documentElement.style.setProperty('--tb', t.b + 'px'); m.margenM = t.d; m.menu = t.i; m.arriba = t.a; m.abajo = t.b; m.sucio = true }
 function escena(S: Estado | null, m: Mundo) {
-  if (J.paseo) return
+  if (J.paseo || J.coche) return
   encaja(m)
   if (J.fase === 'nueva') { m.entra({ aspecto: J.nueva.aspecto, ropa: J.nueva.ropa, etapa: 0 }); return }
   if (!S || J.fase !== 'juego') { m.sale(); ultimo = ''; return }
+  if (teVes()) { const q = J.prueba ? compra(J.prueba) : undefined; m.entra({ aspecto: S.j.aspecto, ropa: J.probar ?? S.j.diario ?? S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S, J.prueba), mira: q?.cat === 'reloj' ? 'reloj' : q ? JOYAS[q.id]?.en : undefined }); ultimo = ''; return }
   if (ponDetras(S, m)) { ultimo = ''; return }
   const { p, id } = J.nav, e = p === 'empresas' ? S.empresas.find(x => x.id === id && viva(x)) : undefined, t = J.pestana.vida ?? 'tu'
-  if (p === 'vida' && (t === 'tu' || t === 'ropa')) { m.entra({ aspecto: S.j.aspecto, ropa: t === 'ropa' ? J.probar ?? S.j.diario ?? S.j.ropa : S.j.ropa, etapa: S.etapa }); return }
+  if (p === 'vida' && t === 'tu') { m.entra({ aspecto: S.j.aspecto, ropa: S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S) }); return }
   m.sale(); const k = p + (id ?? ''); if (k === ultimo) return; ultimo = k
   if (p === 'sitios' && id) { const q = sitio(id); if (q) m.vuela({ x: q.xy[0], z: -q.xy[1], d: 430, pol: 1.08 }) } else if (p === 'sitios') m.vuela({ x: -500, z: -500, d: 5200, pol: .5, az: 0 }); else if (e) { const [x, y] = lugar(e); m.vuela({ x, z: -y, d: 620, pol: 1.02 }) } else if (p === 'inmuebles' && id) { const s = S.ops.find(o => o.id === id)?.dat.sol ?? S.inmuebles.find(i => i.id === id)?.sol; if (s) m.vuela({ x: s[0], z: -s[1], d: 460, pol: 1.05 }) } else if (p === 'inmuebles') m.vuela({ x: 0, z: -500, d: 5200, pol: .72 })
 }
@@ -53,13 +62,13 @@ function marcas(S: Estado): Marca[] {
   { const [x, y] = donde(S); o.push({ id: 'casa', x, y, h: 40, c: 'casa', t: '', x2: 'Tu casa', ic: 'casa', on: () => { J.pestana.vida = 'casa'; va({ p: 'vida' }) }, pr: 8.5 }) }
   if (J.nav.p === 'ciudad' || J.nav.p === 'sitios') for (const q of SITIOS) o.push({ id: 's' + q.id, x: q.xy[0], y: q.xy[1], h: 40, c: 'lugar' + (J.nav.id === q.id ? ' on' : ''), t: q.n, ic: q.ic, on: () => va({ p: 'sitios', id: q.id }), pr: J.nav.id === q.id ? 12 : 6 })
   for (const i of S.inmuebles) o.push({ id: i.id, x: i.sol[0], y: i.sol[1], h: 45, c: 'mio', t: i.dir, ic: 'inmuebles', on: () => va({ p: 'inmuebles', id: i.id }), pr: 8 })
-  if (J.nav.p === 'inmuebles' || J.nav.p === 'ciudad') for (const q of S.ops) if (q.dat.sol && (J.nav.id === q.id || J.nav.p === 'ciudad' || q.tipo === (J.pestana.inmo ?? 'piso'))) o.push({ id: q.id, x: q.dat.sol[0], y: q.dat.sol[1], h: 40, c: 'venta', t: eur(q.dat.pide), x2: q.tipo === 'solar' ? `solar, ${q.dat.viv} viviendas` : q.tipo === 'subasta' ? `subasta, ${q.dat.m2} m²` : `${q.dat.m2} m²`, on: () => va({ p: 'inmuebles', id: q.id }), pr: J.nav.id === q.id ? 10 : 4 })
+  if (J.nav.p === 'inmuebles' || J.nav.p === 'ciudad') for (const q of S.ops) if (q.dat.sol && (J.nav.id === q.id || J.nav.p === 'ciudad' || q.tipo === (J.pestana.inmo ?? 'piso') && (!J.pestana.tipoInm || q.tipo === 'solar' || (q.dat.tipo ?? 'piso') === J.pestana.tipoInm))) o.push({ id: q.id, x: q.dat.sol[0], y: q.dat.sol[1], h: 40, c: 'venta', t: eur(q.dat.pide), x2: q.tipo === 'solar' ? `solar, ${q.dat.viv} viviendas` : q.tipo === 'subasta' ? `subasta, ${q.dat.m2} m²` : `${q.dat.tipo && q.dat.tipo !== 'piso' ? tipoInm(q.dat.tipo).n + ', ' : ''}${q.dat.m2} m²`, on: () => va({ p: 'inmuebles', id: q.id }), pr: J.nav.id === q.id ? 10 : 4 })
   return o
 }
 function Pines({ S, m }: { S: Estado; m: Mundo }) {
   const el = useRef(new Map<string, HTMLElement>()), l = marcas(S), k = l.map(x => x.id).join(), pr = useRef<Marca[]>(l); pr.current = l
   useEffect(() => { m.pines = l; m.sucio = true }, [k])
-  useEffect(() => { m.alPintar = ps => { const M = new Map(pr.current.map(q => [q.id, q])), T = m.tapa, W = innerWidth, H = innerHeight, puestos: [number, number, number, number][] = F.f === 'alto' ? [[-999, -99, 9999, T.a + 2], [-999, H - T.b - 2, 9999, 9999]] : F.f === 'bajo' ? [[-999, -99, 9999, 58], [-99, 0, T.i + 2, 9999], [W - Math.max(1, T.d), 0, 9999, 9999], [T.i, H - 78, T.d ? T.i : T.i + 320, 9999]] : [[-999, -99, 9999, 84], [-99, 0, 112, 92 + 60 * (S.decisiones.length ? 11 : 10)], [W - Math.max(1, T.d), 0, 9999, 9999], [110, H - 112, 436, 9999]], ord = ps.map(p => ({ p, q: M.get(p.id) })).filter(a => a.q).sort((a, b) => b.q!.pr - a.q!.pr), vistos = new Set<string>()
+  useEffect(() => { m.alPintar = ps => { const M = new Map(pr.current.map(q => [q.id, q])), T = m.tapa, W = innerWidth, H = innerHeight, puestos: [number, number, number, number][] = F.f === 'alto' ? [[-999, -99, 9999, T.a + 2], [-999, H - T.b - 2, 9999, 9999]] : F.f === 'bajo' ? [[-999, -99, 9999, 58], [-99, 0, T.i + 2, 9999], [W - Math.max(1, T.d), 0, 9999, 9999], [T.i, H - 78, T.d ? T.i : T.i + 320, 9999]] : [[-999, -99, 9999, 84], [-99, 0, 112, 92 + 60 * 11], [W - Math.max(1, T.d), 0, 9999, 9999], [110, H - 112, 436, 9999]], ord = ps.map(p => ({ p, q: M.get(p.id) })).filter(a => a.q).sort((a, b) => b.q!.pr - a.q!.pr), vistos = new Set<string>()
     // en Sitios, lo que queda fuera de la vista se asoma por el borde del mapa
     const X0 = F.f === 'alto' ? 8 : T.i + 10, X1 = W - Math.max(1, T.d) - (F.f === 'alto' ? 7 : 12), Y0 = F.f === 'alto' ? T.a + 6 : F.f ? 62 : 94, Y1 = H - (F.f === 'alto' ? T.b + 8 : F.f ? 14 : 34), cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, borde = J.nav.p === 'sitios' && !J.nav.id && X1 - X0 > 200
     const asoma = (n: HTMLElement, id: string, px: number, py: number) => { const w = 34, h = 34, mx = (X1 - X0) / 2 - w / 2, my = (Y1 - Y0) / 2 - h / 2, dx = px - cx, dy = py - cy, k = Math.min(mx / Math.max(1e-3, Math.abs(dx)), my / Math.max(1e-3, Math.abs(dy))), lado = Math.abs(dx) * my > Math.abs(dy) * mx
@@ -75,7 +84,7 @@ function Pines({ S, m }: { S: Estado; m: Mundo }) {
 /* ---------- barra, navegación, meta ---------- */
 /** En el móvil no caben once botones: los cuatro de cada día a la vista y el resto en «Más». */
 const corto = () => !!F.f && !F.ancha || F.f === 'bajo'
-const Decidir = ({ S, t = 23 }: { S: Estado; t?: number }) => S.decisiones.length ? <button class="al" onClick={() => { J.dec = S.decisiones[0].id; J.mas = false; pinta() }}><I n="decidir" t={t} />Decidir<em>{S.decisiones.length}</em></button> : null
+const HoyB = ({ S, t = 23 }: { S: Estado; t?: number }) => { const n = pendientes(S), on = J.nav.p === 'hoy' && !J.mas; return <button class={S.decisiones.length ? 'al' : `hoy ${on ? 'on' : ''}`} aria-current={on} onClick={() => va({ p: on ? 'ciudad' : 'hoy' })}><I n="agenda" t={t} />Hoy{n > 0 && <em>{n}</em>}</button> }
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const IC = [<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" /></svg>, <svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M1 2l7 6-7 6zM8 2l7 6-7 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.5 3l5 5-5 5zM11 3l5 5-5 5z" /></svg>]
 function Barra({ S }: { S: Estado }) {
@@ -83,14 +92,14 @@ function Barra({ S }: { S: Estado }) {
   return <div class="sup sombra"><button class="ch yo" onClick={vida}><Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={F.f ? 40 : 46} /><span class="nom"><b>{S.j.n}</b><small>{ETAPAS[S.etapa].n}</small></span></button>
     <div class="ch cuentas"><button class="dato" title={sig ? `${sig.n} a los ${eur(sig.desde)}` : 'Última etapa'} onClick={() => va({ p: J.nav.p === 'patrimonio' ? 'ciudad' : 'patrimonio' })}><small>Patrimonio</small><b>{eur(p)}</b><span class="prog"><i style={{ width: k * 100 + '%' }} /></span></button><i class="raya" /><button class="dato" onClick={() => va({ p: 'banco' })}><small>En tu cuenta</small><b class={S.j.efectivo < 0 ? 'nal' : ''}>{eur(S.j.efectivo)}</b></button></div>
     <button class="ch opc" onClick={vida}><Aro v={S.j.energia} t={S.j.baja ? 'De baja' : 'Energía'} mal={S.j.energia < 30} /><Aro v={reputacion(S)} t="Reputación" /></button><div class="hueco" />
-    <div class="ch tiempo"><span class="fecha">{fechaTxt(S.dia, !!F.f)}{F.f && ' ' + fecha(S.dia).getUTCFullYear()}<small>{DIAS[fecha(S.dia).getUTCDay()]}{!J.vel && (F.f ? ', pausa' : ', en pausa')}</small></span>{corto() && <Decidir S={S} t={19} />}<span class="vel">{IC.map((s, i) => <button class={J.vel === i ? 'on' : ''} aria-label={['Pausa', 'Velocidad normal', 'Rápido', 'Muy rápido'][i]} aria-pressed={J.vel === i} onClick={() => velocidad(i)}>{s}</button>)}</span></div></div>
+    <div class="ch tiempo"><span class="fecha">{fechaTxt(S.dia, !!F.f)}{F.f && ' ' + fecha(S.dia).getUTCFullYear()}<small>{DIAS[fecha(S.dia).getUTCDay()]}{!J.vel && (F.f ? ', pausa' : ', en pausa')}</small></span>{corto() && <HoyB S={S} t={19} />}<span class="vel">{IC.map((s, i) => <button class={J.vel === i ? 'on' : ''} aria-label={['Pausa', 'Velocidad normal', 'Rápido', 'Muy rápido'][i]} aria-pressed={J.vel === i} onClick={() => velocidad(i)}>{s}</button>)}</span></div></div>
 }
 const PIE: Panel[] = ['ciudad', 'empresas', 'inversiones', 'noticias']
 const NAV: [Panel, string][] = [['ciudad', 'Ciudad'], ['sitios', 'Sitios'], ['empresas', 'Empresas'], ['inversiones', 'Inversiones'], ['inmuebles', 'Inmuebles'], ['banco', 'Banco'], ['vida', 'Vida'], ['noticias', 'Noticias'], ['menu', 'Partida']]
 function Navega({ S }: { S: Estado }) {
   const n: Partial<Record<Panel, number>> = { empresas: S.empresas.filter(viva).length, inmuebles: S.ops.filter(o => o.dat.sol).length, inversiones: S.ops.filter(o => o.tipo === 'startup' || o.tipo === 'empresa').length }
   const c = corto(), uno = ([k, t]: [Panel, string]) => <button class={!J.mas && J.nav.p === k ? 'on' : ''} aria-current={J.nav.p === k} onClick={() => va({ p: F.f && J.nav.p === k && !J.nav.id ? 'ciudad' : k })}><I n={k === 'menu' ? 'partida' : k === 'patrimonio' ? 'cuentas' : k} t={23} />{t}{n[k] ? <em>{n[k]}</em> : null}</button>
-  if (!c) return <div class="nav sombra"><nav class="ch"><Decidir S={S} />{NAV.map(uno)}</nav></div>
+  if (!c) return <div class="nav sombra"><nav class="ch"><HoyB S={S} />{NAV.map(uno)}</nav></div>
   const pie = NAV.filter(([k]) => PIE.includes(k)), mas: [Panel, string][] = [...NAV.filter(([k]) => !PIE.includes(k) && k !== 'menu'), ['patrimonio', 'Patrimonio'], ['menu', 'Partida']], en = mas.some(([k]) => k === J.nav.p)
   return <>{J.mas && <div class="tapa" onClick={() => { J.mas = false; pinta() }} />}<div class="nav sombra">{J.mas && <div class="mas sombra"><div class="ch">{mas.map(uno)}</div></div>}<nav class="ch">{pie.map(uno)}<button class={J.mas || en ? 'on' : ''} aria-expanded={J.mas} onClick={() => { J.mas = !J.mas; pinta() }}><I n="menu" t={23} />Más{!J.mas && n.inmuebles ? <em>{n.inmuebles}</em> : null}</button></nav></div></>
 }
@@ -117,25 +126,27 @@ function Hoja({ children }: { children: any }) {
 /* ---------- tarjetas ---------- */
 function Decide({ S }: { S: Estado }) {
   const d = S.decisiones.find(d => d.id === J.dec); if (!d) { J.dec = null; return null } const E = EVENTOS[d.ev], x = d.dat, q = d.vence - S.dia
-  return <div class="velo"><div class="carta ch" role="dialog" aria-modal="true"><h1>{E.tit(S, x)}</h1><p>{E.txt(S, x)}</p><div class="col">{E.op.map((o, i) => { const no = o.no?.(S, x), t = o.d?.(S, x); return <button class="op" disabled={!!no} onClick={() => { const tit = o.t, r = decide(S, d, i); J.dec = null; J.res = r ? { t: tit, x: r } : null; guarda(); pinta() }}><b>{o.t}</b>{(no || t) && <span class="t2">{no || t}</span>}</button> })}</div><div class="fila" style={{ marginTop: '16px' }}><span class="t2 peq">Tienes {q} {q === 1 ? 'día' : 'días'}. Si no respondes: {E.op[E.calla].t[0].toLowerCase() + E.op[E.calla].t.slice(1)}.</span><B peq on={() => { J.dec = null; pinta() }}>Pensarlo</B></div></div></div>
+  const r = resuelve(S, d), m = !r && !E.grave && !x?.e ? mano(S) : undefined, quien = r?.p.n ?? m?.n, delega = () => { const i = mejorOpcion(S, d, r ? acierto(r.p) : .4 + m!.k * .8), t = E.tit(S, x), o = E.op[i].t, z = decide(S, d, i); if (r) apunta(S, r.e, r.dep.id, r.p.n, t, `${o}. ${z}`); else cuenta(S, t, `${o}. ${z}`); J.dec = null; J.res = { t: `${quien!.split(' ')[0]} elige: ${o[0].toLowerCase()}${o.slice(1)}`, x: z || 'Hecho.' }; guarda(); pinta() }
+  return <div class="velo"><div class="carta ch" role="dialog" aria-modal="true"><h1>{E.tit(S, x)}</h1><p>{E.txt(S, x)}</p><div class="col">{E.op.map((o, i) => { const no = o.no?.(S, x), t = o.d?.(S, x); return <button class="op" disabled={!!no} onClick={() => { const tit = o.t, r = decide(S, d, i); J.dec = null; J.res = r ? { t: tit, x: r } : null; guarda(); pinta() }}><b>{o.t}</b>{(no || t) && <span class="t2">{no || t}</span>}</button> })}</div><div class="fila" style={{ marginTop: '16px' }}><span class="t2 peq">Tienes {q} {q === 1 ? 'día' : 'días'}. Si no respondes: {E.op[E.calla].t[0].toLowerCase() + E.op[E.calla].t.slice(1)}.</span><span class="fila g6">{quien && <B peq on={delega}>Que decida {quien.split(' ')[0]}</B>}<B peq on={() => { J.dec = null; pinta() }}>Pensarlo</B></span></div></div></div>
 }
 const LUJO = ['', 'Cal blanca, persianas verdes y tu primer colchón de verdad.', 'Cristal, naves reformadas y gente que te devuelve las llamadas.', 'Travertino, latón y una mesa siempre a tu nombre.', 'Mármol, silencio y muy poca gente a este lado de la verja.']
 const Sube = ({ S }: { S: Estado }) => <div class="velo"><div class="carta ch etnueva" role="dialog"><p style={{ margin: '0 auto 4px' }}>Nueva etapa</p><h1>{ETAPAS[J.subida!].n}</h1><p>{LUJO[J.subida!]} Lo has aguantado mes tras mes, no un día de suerte.</p><B pri on={() => { J.subida = null; pinta() }}>Seguir</B></div></div>
 /* ---------- todo junto ---------- */
-const PAN: Partial<Record<Panel, any>> = { sitios: Sitios, empresas: Empresas, inmuebles: Inmuebles, inversiones: Inversiones, banco: Banco, vida: Vida, noticias: Noticias, patrimonio: Patrimonio, menu: Menu }
+const PAN: Partial<Record<Panel, any>> = { sitios: Sitios, empresas: Empresas, inmuebles: Inmuebles, inversiones: Inversiones, banco: Banco, vida: Vida, noticias: Noticias, patrimonio: Patrimonio, menu: Menu, hoy: Hoy }
 mideForma()
 export function App() {
   usaJuego(); useEffect(() => { const f = () => { mideForma(); pinta() }; addEventListener('resize', f); return () => removeEventListener('resize', f) }, []); const cv = useRef<HTMLCanvasElement>(null), S = J.S, m = J.m
-  useEffect(() => { let M: Mundo; try { M = new Mundo(cv.current!, 0, F.tactil) } catch (e) { J.error = 'Este equipo no puede mostrar la ciudad en 3D.'; pinta(); return } J.m = M; M.alPie = pinta; (window as any).m = M; (window as any).J = J; (window as any).pasea = pasea
+  useEffect(() => { let M: Mundo; try { M = new Mundo(cv.current!, 0, F.tactil) } catch (e) { J.error = 'Este equipo no puede mostrar la ciudad en 3D.'; pinta(); return } J.m = M; M.alPie = pinta; (window as any).m = M; (window as any).J = J; (window as any).pasea = pasea; (window as any).conduce = conduce
     M.carga((k, t) => { J.av = k; J.avT = t; pinta() }).then(async () => { M.vuela({ x: -150, z: 300, d: 1250, az: .62, pol: 1.3 }); await listaPartidas(); await arrancaNube(); J.fase = 'inicio'; reloj(); conecta(); sigue(); setInterval(() => { if (J.fase === 'inicio' && !document.hidden) { M.m.az += .0011; M.sucio = true } }, 33); pinta() }).catch(e => { console.error(e); J.error = mac ? 'No se ha podido cargar la ciudad. Cierra la app y vuelve a abrirla.' : 'No se ha podido cargar la ciudad. Mira tu conexión y recarga la página.'; pinta() }) }, [])
   const et = S?.etapa ?? 0; useEffect(() => { document.documentElement.dataset.e = String(et); m?.etapa(et) }, [et, m]); useEffect(() => { if (m && J.fase !== 'carga') escena(S, m) })
   const P = S && J.fase === 'juego' ? PAN[J.nav.p] : null, not = S?.noticias[0]
-  return <><div class="mundo"><canvas ref={cv} />{S && m && J.fase === 'juego' && !J.paseo && <Detras S={S} m={m} />}</div>{J.viaje && <div class="fundido" key={'f' + J.viaje} />}
+  return <><div class="mundo"><canvas ref={cv} />{S && m && J.fase === 'juego' && !J.paseo && !J.coche && <Detras S={S} m={m} />}</div>{J.viaje && <div class="fundido" key={'f' + J.viaje} />}
     {J.fase === 'carga' && <div class="carga"><h1>Patrimonio</h1>{J.error ? <p>{J.error}</p> : <><span class="prog"><i style={{ width: J.av * 100 + '%' }} /></span><p>{J.avT || 'Abriendo la ciudad'}</p></>}</div>}
     {J.fase === 'inicio' && <Inicio />}{J.fase === 'nueva' && <Nueva />}
     {S && m && J.fase === 'juego' && J.paseo && <><Pantalla S={S} m={m} />{P && J.paseo.av >= 1 && <div class="cap con-panel"><Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja></div>}</>}
-    {S && m && J.fase === 'juego' && !J.paseo && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
-    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !(S && (detras(S) || J.nav.p === 'vida' && ['tu', 'ropa'].includes(J.pestana.vida ?? 'tu'))) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
+    {S && m && J.fase === 'juego' && J.coche && <AlVolante S={S} m={m} />}
+    {S && m && J.fase === 'juego' && !J.paseo && !J.coche && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
+    {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !J.coche && !(S && (detras(S) || teVes() || J.nav.p === 'vida' && (J.pestana.vida ?? 'tu') === 'tu')) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
     {J.tostadas.length > 0 && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 30 }}><div class="tostadas" role="status">{J.tostadas.map(t => <div key={t.id} class="tostada ch"><span class={t.k === 'mal' ? 'nal' : ''}>{t.t}</span></div>)}</div></div>}
     {J.version && <button class="nueva ch" onClick={actualiza}><I n="orden" t={18} /><span>Hay una versión nueva</span><b>Actualizar</b></button>}{J.llega ? <Llega /> : J.choque ? <Choque /> : J.codigo && <PonCodigo />}
     {S && J.fase === 'juego' && !J.llega && !J.choque && !J.codigo && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : S.mundo.portada ? <Portada S={S} /> : J.dec ? <Decide S={S} /> : null)}</>

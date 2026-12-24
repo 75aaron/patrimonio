@@ -8,7 +8,7 @@ export const AMBIENTES: Ambiente[] = [
   { sol: '#ffc98c', solI: 4.6, az: 232, el: 19, cielo: '#6d86a8', horizonte: '#f1d3ae', suelo: '#8a6a4e', hemi: .95, niebla: .9, expo: 1.04, sat: 1.08, calor: .4, noche: .12 },
   { sol: '#ff9a78', solI: .55, az: 246, el: 13, cielo: '#16234f', horizonte: '#8a6a7e', suelo: '#262c46', hemi: .62, niebla: 1.15, expo: 1.22, sat: .9, calor: 0, noche: 1 },
 ]
-export const U = { noche: { value: 0 }, sat: { value: 1 }, calor: { value: 0 }, cielo: { value: new T.Color() }, horizonte: { value: new T.Color() }, tiempo: { value: 0 }, sol: { value: new T.Vector3(0, 1, 0) }, solC: { value: new T.Color() } }
+export const U = { noche: { value: 0 }, sat: { value: 1 }, calor: { value: 0 }, cielo: { value: new T.Color() }, horizonte: { value: new T.Color() }, tiempo: { value: 0 }, sol: { value: new T.Vector3(0, 1, 0) }, solC: { value: new T.Color() }, /** Al volante: el suelo se ve de cerca. */ pie: { value: 0 }, /** Dónde se dibujan los árboles buenos: x, z, radio y si están. */ arbol: { value: new T.Vector4(0, 0, 0, 0) } }
 export class Luz {
   sol = new T.DirectionalLight(0xffffff, 3); hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.6); niebla = new T.Fog(0xdddddd, 2500, 9000); a: Ambiente; desde: Ambiente; hacia: Ambiente; k = 1; expo = 1
   constructor(esc: T.Scene, i: number, mapa = 3072) { this.a = { ...AMBIENTES[i] }; this.desde = this.a; this.hacia = this.a; esc.add(this.sol, this.sol.target, this.hemi); esc.fog = this.niebla; this.sol.castShadow = true; const s = this.sol.shadow; s.mapSize.set(mapa, mapa); s.bias = -.0004; s.normalBias = 0; s.autoUpdate = false; s.intensity = .92; this.pon(this.a) }

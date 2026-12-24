@@ -7,9 +7,12 @@ import { valorMesa } from './mesa.ts'
 import { COMPRAS } from '../datos/marcas.ts'
 import { valorAhorro, valorCasas, valorProyectos } from './ahorro.ts'
 import { totalDebido } from './relaciones.ts'
+import { tipoInm } from '../datos/inmuebles.ts'
+import { valorBienes } from './bienes.ts'
+const porUd = (t: { ud?: number; m: [number, number] }, venta: number, m2: number) => t.ud! * (venta / 5300) ** .85 * m2 / ((t.m[0] + t.m[1]) / 2)
 export const deudaDe = (S: Estado, de: string) => suma(S.prestamos.filter(p => p.a === de), p => p.pend)
-export const valorPiso = (S: Estado, i: { distrito: string; m2: number; estado: number; ajuste: number }) => { const d = distrito(i.distrito); return d.venta * DESCUENTO_CIERRE * S.macro.vivienda * i.m2 * (.76 + .36 * i.estado) * i.ajuste * (1 + .12 * Math.max(0, 60 - i.m2) / 60) }
-export const rentaPiso = (S: Estado, i: { distrito: string; m2: number; estado: number }) => distrito(i.distrito).alquiler * TOPE_ALQUILER * S.macro.alquiler * i.m2 * (.82 + .24 * i.estado) * (1 + .3 * Math.max(0, 60 - i.m2) / 60)
+export const valorPiso = (S: Estado, i: { distrito: string; m2: number; estado: number; ajuste: number; tipo?: string }) => { const d = distrito(i.distrito), t = tipoInm(i.tipo); return (t.ud ? porUd(t, d.venta, i.m2) * .935 : d.venta * DESCUENTO_CIERRE * t.v * i.m2) * S.macro.vivienda * (.76 + .36 * i.estado) * i.ajuste * (t.vive ? 1 + .12 * Math.max(0, 60 - i.m2) / 60 : 1) }
+export const rentaPiso = (S: Estado, i: { distrito: string; m2: number; estado: number; tipo?: string }) => { const t = tipoInm(i.tipo), d = distrito(i.distrito); return t.r ? (t.ud ? porUd(t, d.venta, i.m2) : d.venta * DESCUENTO_CIERRE * t.v * i.m2) * t.r * S.macro.alquiler * (.82 + .24 * i.estado) : d.alquiler * (t.id === 'atico' ? 1.17 : t.id === 'casa' ? .84 : 1) * TOPE_ALQUILER * S.macro.alquiler * i.m2 * (.82 + .24 * i.estado) * (1 + .3 * Math.max(0, 60 - i.m2) / 60) }
 const ult = (e: Empresa, n = 12) => e.meses.slice(-n)
 export const crecimiento = (e: Empresa) => { const a = suma(ult(e, 3), m => m.ventas), b = suma(e.meses.slice(-9, -6), m => m.ventas); return b > 100 ? lim(a / b - 1, -.7, 2.5) : 0 }
 /** Valor de toda la empresa (capital), con múltiplos de mercado de pyme. */
@@ -29,9 +32,9 @@ export function valorEmpresa(S: Estado, e: Empresa): number {
 }
 export const valorStartups = (S: Estado, de = 'personal') => suma(S.startups.filter(s => s.estado === 'viva' && (s.de ?? 'personal') === de), s => s.val * s.pct * .75)
 export function desglose(S: Estado) {
-  return { efectivo: S.j.efectivo, bolsa: valorCartera(S, 'personal'), empresas: suma(S.empresas, e => e.matriz ? 0 : valorEmpresa(S, e) * e.pct), inmuebles: suma(S.inmuebles.filter(i => i.de === 'personal'), i => valorPiso(S, i)), startups: valorStartups(S), cosas: suma(S.j.cosas, c => c.v), ahorro: valorAhorro(S), proyectos: valorProyectos(S), casas: valorCasas(S), deudas: -deudaDe(S, 'personal') - suma(S.j.deudaHacienda, d => d.e) - totalDebido(S) }
+  return { efectivo: S.j.efectivo, bolsa: valorCartera(S, 'personal'), empresas: suma(S.empresas, e => e.matriz ? 0 : valorEmpresa(S, e) * e.pct), inmuebles: suma(S.inmuebles.filter(i => i.de === 'personal'), i => valorPiso(S, i)), startups: valorStartups(S), cosas: suma(S.j.cosas, c => c.v), ahorro: valorAhorro(S), proyectos: valorProyectos(S), casas: valorCasas(S), bienes: valorBienes(S), deudas: -deudaDe(S, 'personal') - suma(S.j.deudaHacienda, d => d.e) - totalDebido(S) }
 }
-export const patrimonio = (S: Estado) => { const d = desglose(S); return d.efectivo + d.bolsa + d.empresas + d.inmuebles + d.startups + d.cosas + d.ahorro + d.proyectos + d.casas + d.deudas }
+export const patrimonio = (S: Estado) => { const d = desglose(S); return d.efectivo + d.bolsa + d.empresas + d.inmuebles + d.startups + d.cosas + d.ahorro + d.proyectos + d.casas + d.bienes + d.deudas }
 export const ETAPAS = [
   { n: 'Sants', desde: -1e15, t: 'Llegar a fin de mes' }, { n: 'Gràcia', desde: 80000, t: 'Aguantar y crecer' }, { n: 'Poblenou', desde: 550000, t: 'Una empresa de verdad' }, { n: 'Eixample', desde: 5e6, t: 'Un grupo' }, { n: 'Pedralbes', desde: 40e6, t: 'Una fortuna' },
 ]

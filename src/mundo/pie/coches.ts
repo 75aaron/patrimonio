@@ -1,10 +1,12 @@
 // Los coches de tu garaje. Dos modelos reales: Audi e-tron GT © gbarzu y Porsche 911 (930) Turbo © Karol Miklas (Lionsharp
-// Studios), ambos CC BY 4.0, adaptados. Los demás se guardan bajo su funda.
+// Studios), ambos CC BY 4.0, adaptados. Los demás se levantan con sus medidas reales (carro.ts).
 import * as T from 'three'
 import { RUTA } from '../../ruta.ts'
 import { modelo } from '../modelos.ts'
 import { liso, vidrio } from './mats.ts'
 import { patea } from './luzpie.ts'
+import { arma } from './carro.ts'
+import { auto } from '../../datos/autos.ts'
 type Parte = { part: string; mat: string; geo: T.BufferGeometry }
 const archivos = new Map<string, Promise<Parte[]>>()
 const carga = (n: string) => { let p = archivos.get(n); if (!p) { p = fetch(`${RUTA}coches/coche_${n}.bin`).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer() }).then(abre); p.catch(() => archivos.delete(n)); archivos.set(n, p) } return p }
@@ -29,6 +31,7 @@ export const REALES: Record<string, [string, string]> = { etron: ['audi', '#3d44
 /** El coche, con el morro hacia +z y las ruedas en el suelo. */
 export function coche(id: string, lista?: () => void, color?: string): T.Group {
   const g = new T.Group(), r = REALES[id]; g.name = 'coche'
+  if (!r && auto(id)) { g.add(arma(id, color).g); if (lista) setTimeout(lista); return g }
   if (!r) { const f = modelo('covered_car', { lista: () => { f.traverse(o => { const m = o as T.Mesh; if (m.isMesh) m.material = funda(color ?? '#54585d', (m.material as T.MeshStandardMaterial).normalMap) }); lista?.() } }); g.add(f); return g }
-  carga(r[0]).then(P => { for (const { mat, geo } of P) { const cl = mat === 'glass' || mat === 'lens', m = new T.Mesh(geo, mat === 'paint' ? pintura(color ?? r[1]) : piel(r[0], mat)); m.castShadow = m.receiveShadow = !cl; if (cl) m.renderOrder = mat === 'lens' ? 4 : 3; g.add(m) } lista?.() }).catch(e => console.warn('coche', id, e)); return g
+  carga(r[0]).then(P => { for (const { mat, geo } of P) { const cl = mat === 'glass' || mat === 'lens', m = new T.Mesh(geo, mat === 'paint' ? pintura(color ?? r[1]) : piel(r[0], mat)); m.castShadow = m.receiveShadow = !cl; m.userData.mat = mat; if (cl) m.renderOrder = mat === 'lens' ? 4 : 3; g.add(m) } lista?.() }).catch(e => console.warn('coche', id, e)); return g
 }

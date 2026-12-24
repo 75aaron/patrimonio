@@ -13,7 +13,7 @@ case "$(command git config user.email)$(command git log -1 --format=%ae%ce)" in 
 echo "1. Pruebas"
 E='node --experimental-strip-types --no-warnings'; P=()
 npx tsc --noEmit >"$T/tipos" 2>&1 & P+=("$!:tipos")
-for p in repara acciones mesa; do $E "herramientas/$p.ts" >"$T/$p" 2>&1 & P+=("$!:$p"); done
+for p in repara acciones mesa equipo; do $E "herramientas/$p.ts" >"$T/$p" 2>&1 & P+=("$!:$p"); done
 $E herramientas/humo.ts 2 >"$T/humo" 2>&1 & P+=("$!:humo")
 for x in "${P[@]}"; do wait "${x%%:*}" || { echo "Falla la prueba «${x#*:}»: no se publica."; tail -20 "$T/${x#*:}"; exit 1; }; done
 

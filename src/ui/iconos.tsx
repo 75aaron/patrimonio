@@ -24,6 +24,16 @@ const D: Record<string, string> = {
   cajas: 'M3 12.500h8v8H3zM13 12.500h8v8h-8zM8 3.500h8v9H8zM7 12.500v3M17 12.500v3M12 3.500v3',
   percha: 'M12 9V7.500l2-1V4.500L12.500 3h-1L10 4.500M12 9 2.500 16v2.500h19V16z',
   coche: 'M3 17.500v-5L5.500 7h13L21 12.500v5zM3 12.500h18M5.500 17.500v2.500M18.500 17.500v2.500M6.500 15h2M15.500 15h2',
+  volante: 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM3 10.500h7l2 2 2-2h7M12 12.500V21',
+  aviso: 'M12 3 22 20.500H2zM12 9.500v5M12 17.200v.6',
+  suena: 'M3 9v6h4l5 4V5L7 9zM15.500 9l1.500 1.500v3L15.500 15M18.500 6.500 21 9v6l-2.500 2.500',
+  calla: 'M3 9v6h4l5 4V5L7 9zM16 9.500l5 5M21 9.500l-5 5',
+  agenda: 'M5 3h14v18H5zM9 3v18M12 8h4M12 11.500h4M2.500 7H7M2.500 12H7M2.500 17H7',
+  maletin: 'M3 8h18v12H3zM8.500 8V5h7v3M3 13.500h18M12 12v3',
+  planta: 'M7 14.500h10L15.500 21.500h-7zM12 14.500V8M12 10 6.500 8.500V4L12 7zM12 8l5.500-1.500V2.500L12 5.500z',
+  balanza: 'M12 3v17.500M7 20.500h10M4 6.500h16M4 6.500 1.500 13.500h5zM20 6.500l-2.500 7h5z',
+  edificio: 'M5 21V3h10v18M15 9h5v12M2.500 21h19M8.500 7h3M8.500 11h3M8.500 15h3',
+  bolsa: 'M5 8h14l1.500 13h-17zM8.500 10.500V6L10 3.500h4L15.500 6v4.500',
   reloj: 'M8.500 6h7L19 9.500v5L15.500 18h-7L5 14.500v-5zM8.500 6 9 2.500h6l.5 3.500M8.500 18l.5 3.500h6l.5-3.500M12 9v3l2 1.500',
   marco: 'M3 3.500h18v17H3zM6.500 7h11v10h-11zM6.500 15l3.500-3.500 2.500 2.500 2-2 3 3',
   barco: 'M12 2.500V14M12 4l6.500 8H12M12 6.500 6.500 12H12M3 14.500h18l-3 5H6zM2.500 22h19',
@@ -107,4 +117,4 @@ const FONDO = ['#c9cfc9', '#d6cdbf', '#c3cbd3', '#d5c8c4', '#cfd0c2', '#c8c4cf']
 export const Cara = ({ id, n = '', t = 46 }: { id?: string; n?: string; t?: number }) => { const c = id ?? caraNombre(n); return <span class="cara" style={{ width: t + 'px', height: t + 'px', background: `linear-gradient(160deg,#f3f1ec,${FONDO[huella(c) % 6]})` }}><img src={`${RUTA}foto/caras/${c}.webp`} alt={n} width={t} height={t} loading="lazy" draggable={false} /></span> }
 export { CARAS, esMujer }
 export const IC_NEG: Record<string, string> = { cafeteria: 'cafe', restaurante: 'cubiertos', burger: 'burger', cocinaf: 'olla', panaderia: 'pan', cocteleria: 'copa', heladeria: 'helado', foodtruck: 'furgon', peluqueria: 'tijeras', estetica: 'flor', dental: 'diente', fisio: 'mano', veterinaria: 'huella', gimnasio: 'pesas', padel: 'raqueta', academia: 'birrete', guarderia: 'cubo', ropabarrio: 'percha', colmado: 'cesta', lavanderia: 'lavadora', hotel: 'cama', gestoria: 'cuentas', arquitectura: 'compas', solar: 'sol', limpieza: 'cubeta', audiovisual: 'foto', eventos: 'estrella', inmobiliaria: 'casa', ciber: 'escudo', correduria: 'paraguas', consejo: 'diana', joyeria: 'diamante', gafas: 'gafas', cafe: 'cafe', vinos: 'copa', mascotas: 'huella', deporte: 'camiseta', juego: 'mando', cursos: 'birrete', marketplace: 'apreton', fintech: 'tarjeta', saluddig: 'pulso',  dropship: 'caja', moda: 'percha', cosmetica: 'gota', hogar: 'lampara', nutricion: 'pesas', saaspyme: 'codigo', app: 'movil', ia: 'chispa', agencia: 'megafono', consultora: 'terminal', reformas: 'martillo', alquiler: 'llave', flip: 'rodillo', promotora: 'grua', gestora: 'columnas' }
-export const IC_CAT: Record<string, string> = { coche: 'coche', reloj: 'reloj', barco: 'barco', aire: 'avion', arte: 'marco', joya: 'diamante', capricho: 'estrella' }
+export const IC_CAT: Record<string, string> = { coche: 'coche', reloj: 'reloj', barco: 'barco', aire: 'avion', arte: 'marco', joya: 'diamante', capricho: 'estrella', bolso: 'bolsa', diseno: 'casa', hogar: 'sol' }

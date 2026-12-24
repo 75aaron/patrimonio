@@ -7,40 +7,48 @@ import { hipoteca } from './banco.ts'
 import { rentaPiso, valorPiso } from './valor.ts'
 import { cuotaPrestamo } from './base.ts'
 import { mods } from './plan.ts'
+import { TIPOS, modoAlq, tipoInm, type TipoInm } from '../datos/inmuebles.ts'
+import { tiene } from './servicio.ts'
 const caja = (S: Estado, de: Cuenta) => de === 'personal' ? S.j.efectivo : empresaDe(S, de)!.caja
 export const mueve = (S: Estado, de: Cuenta, v: number, c: 'otros' | 'local' | 'intereses' = 'otros', contable = true) => { if (de === 'personal') S.j.efectivo += v; else { const e = empresaDe(S, de)!; e.caja += v; if (contable) { if (v < 0) e.mes[c] -= v; else e.mes.ventas += v } } }
 const jitter = (S: Estado, d: string): [number, number] => { const c = distrito(d).c; return [Math.round(c[0] + normal(S, 0, 420)), Math.round(c[1] + normal(S, 0, 420))] }
-export function generaPiso(S: Estado, subasta = false): Oportunidad {
-  const caros = S.etapa >= 3, d = elige(S, caros ? DISTRITOS : DISTRITOS.filter(x => x.venta < 6000 || prob(S, .35))), m2 = Math.round(prob(S, .7) ? entre(S, 38, 85) : entre(S, 85, caros ? 240 : 130)), estado = lim(entre(S, .05, 1), 0, 1), ajuste = +(entre(S, .9, 1.12)).toFixed(3)
-  const v = valorPiso(S, { distrito: d.id, m2, estado, ajuste }), urg = prob(S, .22), pide = Math.round(v * (subasta ? entre(S, .58, .78) : urg ? entre(S, .86, .96) : entre(S, .99, 1.16)) / 1000) * 1000, sol = jitter(S, d.id), n = entero(S, 3, 380)
-  const mot = subasta ? 'Subasta judicial. Sin visita, sin hipoteca y puede haber ocupantes.' : urg ? elige(S, ['Herencia: los hermanos quieren vender ya.', 'El dueño se muda en un mes.', 'Divorcio: aceptan negociar.', 'Un fondo cierra el año y suelta cartera.']) : elige(S, ['Anuncio de portal.', 'Lo enseña una agencia del barrio.', 'Particular, sin prisa.', 'Ya ha habido tres visitas hoy.'])
-  return { id: id(S, 'o'), tipo: subasta ? 'subasta' : 'piso', t: `${elige(S, d.calles)}, ${n}`, txt: mot, vence: S.dia + (subasta ? entero(S, 9, 20) : Math.round(entre(S, 6, 44) * (pide < v * .97 ? .45 : 1) / Math.max(.4, S.macro.liquidez))), dat: { m2, estado, ajuste, pide, sol, desc: urg ? .06 : .035, regateado: false }, distrito: d.id }
+const ESTADO_MOT = ['Anuncio de portal.', 'Lo enseña una agencia del barrio.', 'Particular, sin prisa.', 'Ya ha habido tres visitas hoy.']
+/** Un inmueble de un tipo y un distrito concretos, a la venta. */
+export function generaInmueble(S: Estado, tipo: TipoInm = 'piso', dis?: string, subasta = false): Oportunidad {
+  const t = tipoInm(tipo), caros = S.etapa >= 3, D = (caros || dis ? DISTRITOS : DISTRITOS.filter(x => x.venta < 6000 || prob(S, .35))).filter(d => dis ? d.id === dis : !t.ds || t.ds.includes(d.id)), d = D.length ? elige(S, D) : distrito(dis ?? t.ds?.[0] ?? 'ei'), [m0, m1] = t.m
+  const m2 = Math.round(tipo === 'piso' ? prob(S, .7) ? entre(S, 38, 85) : entre(S, 85, caros ? 240 : 130) : m0 + (m1 - m0) * entre(S, 0, 1) ** (caros ? 1.2 : 1.8)), estado = lim(entre(S, .05, 1), 0, 1), ajuste = +(entre(S, .9, 1.12)).toFixed(3)
+  const v = valorPiso(S, { distrito: d.id, m2, estado, ajuste, tipo }), urg = prob(S, .22), pr = v < 6e4 ? 500 : 1000, pide = Math.round(v * (subasta ? entre(S, .58, .78) : urg ? entre(S, .86, .96) : entre(S, .99, 1.16)) / pr) * pr, sol = jitter(S, d.id), n = entero(S, 3, 380)
+  const mot = subasta ? 'Subasta judicial. Sin visita, sin hipoteca y puede haber ocupantes.' : urg ? elige(S, t.vive ? ['Herencia: los hermanos quieren vender ya.', 'El dueño se muda en un mes.', 'Divorcio: aceptan negociar.', 'Un fondo cierra el año y suelta cartera.'] : ['La empresa que lo usaba ha cerrado.', 'Un banco quiere quitárselo de encima.', 'Jubilación: no hay quien siga.', 'Un fondo cierra el año y suelta cartera.']) : elige(S, ESTADO_MOT)
+  return { id: id(S, 'o'), tipo: subasta ? 'subasta' : 'piso', t: `${elige(S, d.calles)}, ${n}`, txt: mot, vence: S.dia + (subasta ? entero(S, 9, 20) : Math.round(entre(S, 6, 44) * (pide < v * .97 ? .45 : 1) / Math.max(.4, S.macro.liquidez) * (t.sale < .6 ? 1.6 : 1))), dat: { m2, estado, ajuste, pide, sol, desc: urg ? .06 : .035, regateado: false, ...(tipo === 'piso' ? {} : { tipo }) }, distrito: d.id }
 }
+export function generaPiso(S: Estado, subasta = false): Oportunidad { const L = TIPOS.filter(t => S.etapa >= t.min && (!subasta || t.peso > 1.5)), tot = suma(L, t => t.peso); let q = entre(S, 0, tot), t = L[0]; for (const x of L) if ((q -= x.peso) <= 0) { t = x; break } return generaInmueble(S, t.id, undefined, subasta) }
+/** Hipoteca para comprar esto: cada tipo tiene su tope y lo pequeño no se hipoteca. */
+export function hipotecaDe(S: Estado, de: Cuenta, o: Oportunidad, hogar = false) { const t = tipoInm(o.dat.tipo), h = hipoteca(S, de, o.dat.pide, hogar ? 'hogar' : 'inversion', rentaPiso(S, { ...o.dat, distrito: o.distrito! })); if (!t.ltv || o.dat.pide < 38000) return { ...h, no: 'Por tan poco dinero no hacen hipotecas.' }; if (t.ltv < 1) { const k = t.ltv; h.presta *= k; h.cuota *= k; h.entrada = o.dat.pide - h.presta } return h }
 export const pisosDe = (S: Estado) => suma(S.inmuebles.filter(i => i.de === 'personal' || (empresaDe(S, i.de)?.pct ?? 0) > .5), () => 1)
 export function gastosCompra(S: Estado, precio: number) { return itp(precio, pisosDe(S) >= 5) + 1150 + precio * .0028 + 420 }
 export function regatear(S: Estado, o: Oportunidad) { if (o.dat.regateado) return ''; o.dat.regateado = true; const f = o.dat.desc + S.j.hab.ventas / 1400 + (1 - S.macro.liquidez) * .08; if (prob(S, .16)) { o.vence = S.dia; return 'El vendedor se ofende y retira la oferta.' } if (prob(S, .3)) return 'No bajan ni un euro.'; const b = Math.round(o.dat.pide * entre(S, .35, 1) * f / 500) * 500; o.dat.pide -= b; return `Aceptan bajar ${eur(b)}.` }
 export function comprarPiso(S: Estado, de: Cuenta, o: Oportunidad, conHipoteca: boolean, hogar = false): string {
-  const p = o.dat.pide, g = gastosCompra(S, p), renta = rentaPiso(S, { distrito: o.distrito!, m2: o.dat.m2, estado: o.dat.estado })
+  const p = o.dat.pide, g = gastosCompra(S, p), t = tipoInm(o.dat.tipo); if (hogar && !t.vive) return `Nadie puede vivir en ${t.un}.`
   if (o.tipo === 'subasta') conHipoteca = false
-  const h = conHipoteca ? hipoteca(S, de, p, hogar ? 'hogar' : 'inversion', renta) : null; if (h?.no) return h.no
+  const h = conHipoteca ? hipotecaDe(S, de, o, hogar) : null; if (h?.no) return h.no
   const pone = (h ? h.entrada : p) + g; if (caja(S, de) < pone) return `Necesitas ${eur(pone)} y no los tienes en esa cuenta.`
-  mueve(S, de, -pone, 'otros', false); const k: Inmueble = { id: id(S, 'i'), de, dir: o.t, distrito: o.distrito!, m2: o.dat.m2, estado: o.dat.estado, compra: p, gastos: g, dia: S.dia, ajuste: o.dat.ajuste, sol: o.dat.sol, uso: hogar ? 'vivienda' : 'vacio', renta: 0 }
+  mueve(S, de, -pone, 'otros', false); const k: Inmueble = { id: id(S, 'i'), de, dir: o.t, distrito: o.distrito!, m2: o.dat.m2, estado: o.dat.estado, compra: p, gastos: g, dia: S.dia, ajuste: o.dat.ajuste, sol: o.dat.sol, uso: hogar ? 'vivienda' : 'vacio', renta: 0, ...(o.dat.tipo ? { tipo: o.dat.tipo } : {}) }
   if (o.tipo === 'subasta' && prob(S, .33)) { k.impago = S.dia + entero(S, 150, 420); nota(S, 'mal', `${k.dir} está ocupado`, 'Tendrás que esperar al desahucio para usarlo.') }
   S.inmuebles.push(k); if (h) S.prestamos.push({ id: id(S, 'p'), a: de, n: `Hipoteca de ${k.dir}`, pend: h.presta, ini: h.presta, tin: h.tin / 100, cuota: h.cuota, meses: h.meses, aval: true, inm: k.id, impagos: 0 })
   if (hogar) { S.j.hogar = 'propio'; S.j.hogarPropio = k.id } S.ops = S.ops.filter(x => x !== o); S.j.red = lim(S.j.red + .5, 0, 100)
-  nota(S, 'tuyo', `Compras ${k.dir}`, `${k.m2} m² en ${distrito(k.distrito).n} por ${eur(p)}, más ${eur(g)} de impuestos y gastos.`); S.logros.includes('piso') || S.logros.push('piso'); return ''
+  nota(S, 'tuyo', `Compras ${k.dir}`, `${t.n}, ${k.m2} m² en ${distrito(k.distrito).n} por ${eur(p)}, más ${eur(g)} de impuestos y gastos.`); S.logros.includes('piso') || S.logros.push('piso'); return ''
 }
 /** A quién se lo alquilas o vendes cambia el precio que se acepta y lo que tarda. */
 const planDe = (S: Estado, de: Cuenta) => de === 'personal' ? null : (e => e?.plan ? mods(e) : null)(empresaDe(S, de))
-export const refRenta = (S: Estado, i: Inmueble) => { const k = planDe(S, i.de); return Math.round(rentaPiso(S, i) * (k ? k.ref * (.88 + .12 * k.af) : 1)) }
+export const refRenta = (S: Estado, i: Inmueble) => { const k = planDe(S, i.de); return Math.round(rentaPiso(S, i) * (tipoInm(i.tipo).vive ? modoAlq(i.modo).k : 1) * (k ? k.ref * (.88 + .12 * k.af) : 1)) }
 export const refVenta = (S: Estado, i: Inmueble) => { const k = planDe(S, i.de); return valorPiso(S, i) * (k ? k.ref * (.94 + .06 * k.af) : 1) }
-export const costeObra = (S: Estado, i: Inmueble, n: 'lavado' | 'integral' | 'lujo') => i.m2 * REFORMA_M2[n] * S.macro.precios * S.macro.obra * (activaReformas(S) ? .84 : 1)
+export const costeObra = (S: Estado, i: Inmueble, n: 'lavado' | 'integral' | 'lujo') => i.m2 * tipoInm(i.tipo).obra * REFORMA_M2[n] * S.macro.precios * S.macro.obra * (activaReformas(S) ? .84 : 1)
 const activaReformas = (S: Estado) => S.empresas.some(e => e.neg === 'reformas' && e.estado === 'activa' && e.pct > .5)
 export function reformar(S: Estado, i: Inmueble, n: 'lavado' | 'integral' | 'lujo') {
-  if (i.uso === 'alquilado' || i.uso === 'obra' || (i.impago ?? 0) > S.dia) return false; const c = costeObra(S, i, n); if (caja(S, i.de) < c * .5) return false
+  if (i.uso === 'alquilado' || i.uso === 'obra' || i.uso === 'propio' || (i.impago ?? 0) > S.dia) return false; const c = costeObra(S, i, n); if (caja(S, i.de) < c * .5) return false
   const dias = Math.round((n === 'lavado' ? 28 : 75 + i.m2 * .7) * entre(S, .95, prob(S, .3) ? 1.8 : 1.2)); i.uso = 'obra'; i.anuncio = undefined; i.obra = { fin: S.dia + dias, nivel: n, coste: c }; mueve(S, i.de, -c * .5, 'otros', false); i.gastos += c * .5; return true
 }
-export const anunciar = (S: Estado, i: Inmueble, tipo: 'venta' | 'alquiler', precio: number) => { if (i.uso === 'obra' || i.uso === 'alquilado' && tipo === 'alquiler' || (i.impago ?? 0) > S.dia) return false; i.anuncio = { tipo, precio, desde: S.dia }; return true }
+export const anunciar = (S: Estado, i: Inmueble, tipo: 'venta' | 'alquiler', precio: number) => { if (i.uso === 'obra' || i.uso === 'propio' || i.uso === 'alquilado' && tipo === 'alquiler' || (i.impago ?? 0) > S.dia) return false; i.anuncio = { tipo, precio, desde: S.dia }; return true }
 function venderPiso(S: Estado, i: Inmueble, precio: number) {
   const h = S.prestamos.find(p => p.inm === i.id), com = precio * .036, plus = Math.max(0, precio - i.compra) * .012 + 350, neto = precio - com - plus, gan = precio - com - plus - i.compra - i.gastos
   if (h) { S.prestamos = S.prestamos.filter(p => p !== h) } mueve(S, i.de, neto - (h ? h.pend * 1.004 : 0), 'otros', false)
@@ -50,18 +58,23 @@ function venderPiso(S: Estado, i: Inmueble, precio: number) {
 export function diaInmuebles(S: Estado) {
   for (const i of [...S.inmuebles]) {
     if (i.obra && S.dia >= i.obra.fin) { const extra = i.obra.coste * (.5 + (prob(S, .34) ? entre(S, .05, .3) : 0)); mueve(S, i.de, -extra, 'otros', false); i.gastos += extra; i.estado = Math.max(i.estado, i.obra.nivel === 'lavado' ? Math.min(.62, i.estado + .25) : i.obra.nivel === 'integral' ? .93 : 1.12); if (i.obra.nivel === 'lujo') i.ajuste *= 1.05; i.uso = S.j.hogarPropio === i.id ? 'vivienda' : 'vacio'; i.obra = undefined; nota(S, 'bien', `Termina la obra de ${i.dir}`, `Último pago: ${eur(extra)}.`) }
-    if (i.anuncio && i.uso !== 'obra') { const a = i.anuncio
-      if (a.tipo === 'venta') { const f = a.precio / refVenta(S, i), p = .021 * (planDe(S, i.de)?.vel ?? 1) * Math.exp(-9.5 * (f - 1)) * S.macro.liquidez * (i.uso === 'alquilado' ? .3 : 1); if (prob(S, lim(p, 0, .3))) venderPiso(S, i, Math.round(a.precio * entre(S, .965, 1) / 500) * 500) }
-      else { const f = a.precio / refRenta(S, i); if (f <= 1.03 && prob(S, lim(.085 * Math.exp(-5 * (f - 1)), 0, .5))) { i.uso = 'alquilado'; i.renta = a.precio; i.anuncio = undefined; nota(S, 'bien', `Alquilas ${i.dir}`, `${eur(i.renta)} al mes.`) } } }
+    if (i.uso === 'vacio' && !i.anuncio && (i.agencia || i.de === 'personal' && i.modo && tiene(S, 'patrimonio')) && (i.impago ?? 0) <= S.dia) i.anuncio = { tipo: 'alquiler', precio: refRenta(S, i), desde: S.dia }
+    if (i.anuncio && i.uso !== 'obra') { const a = i.anuncio, tp = tipoInm(i.tipo)
+      if (a.tipo === 'venta') { const f = a.precio / refVenta(S, i), p = .021 * (planDe(S, i.de)?.vel ?? 1) * Math.exp(-9.5 * (f - 1)) * S.macro.liquidez * (i.uso === 'alquilado' ? tp.vive ? .3 : .9 : 1) * Math.min(1, tp.sale + .2); if (prob(S, lim(p, 0, .3))) venderPiso(S, i, Math.round(a.precio * entre(S, .965, 1) / 500) * 500) }
+      else { const f = a.precio / refRenta(S, i); if (f <= 1.03 && prob(S, lim(.085 * tp.sale * Math.exp(-5 * (f - 1)), 0, .5))) { i.uso = 'alquilado'; i.renta = a.precio; i.anuncio = undefined; nota(S, 'bien', `Alquilas ${i.dir}`, `${eur(i.renta)} al mes.`) } } }
   }
 }
 export function mesInmuebles(S: Estado) {
-  for (const i of S.inmuebles) { const v = valorPiso(S, i), fijo = v * .0034 / 12 + i.m2 * 1.15 + 22; mueve(S, i.de, -fijo, 'local')
+  for (const i of S.inmuebles) { const tp = tipoInm(i.tipo), mo = modoAlq(tp.vive ? i.modo : undefined), v = valorPiso(S, i), fijo = v * .0034 / 12 + i.m2 * tp.gasto + (tp.ud ? 5 : 22); mueve(S, i.de, -fijo, 'local')
     if (i.uso === 'alquilado') { if ((i.impago ?? 0) > S.dia) { if ((i.impago! - S.dia) < 32) { i.uso = 'vacio'; i.renta = 0; nota(S, 'tuyo', `Recuperas ${i.dir}`, 'El inquilino que no pagaba se ha ido.') } continue }
-      mueve(S, i.de, i.renta); if (i.de === 'personal') S.j.fisc.actividad += (i.renta - fijo) * .5
-      const kp = planDe(S, i.de); if (prob(S, (.0035 + Math.max(0, S.macro.paro - 10) * .0007) * (kp ? 1 - kp.cal * .45 : 1))) { i.impago = S.dia + entero(S, 200, 480); nota(S, 'mal', `Tu inquilino de ${i.dir} deja de pagar`, 'El desahucio tardará meses.') } else if (prob(S, .018 / (kp?.rep ?? 1))) { i.uso = 'vacio'; i.renta = 0; i.estado = Math.max(.1, i.estado - .06); nota(S, 'tuyo', `Se va el inquilino de ${i.dir}`) } }
-    i.estado = Math.max(.05, i.estado - .0011) }
+      const neta = i.renta * (i.agencia ? .88 : 1); mueve(S, i.de, neta); if (i.de === 'personal') S.j.fisc.actividad += (neta - fijo) * (tp.vive && mo.id === 'normal' ? .5 : .9)
+      const kp = planDe(S, i.de); if (prob(S, (.0035 + Math.max(0, S.macro.paro - 10) * .0007) * (kp ? 1 - kp.cal * .45 : 1) * tp.impago * mo.impago * (i.agencia ? .7 : 1))) { i.impago = S.dia + entero(S, 200, 480); nota(S, 'mal', `Tu inquilino de ${i.dir} deja de pagar`, 'El desahucio tardará meses.') } else if (prob(S, .018 * tp.rota * mo.rota / (kp?.rep ?? 1))) { i.uso = 'vacio'; i.renta = 0; i.estado = Math.max(.1, i.estado - (tp.ud ? .01 : .06) * Math.min(1.4, mo.gasta) / Math.max(1, mo.rota * .6)); nota(S, 'tuyo', `Se va el inquilino de ${i.dir}`) } }
+    i.estado = Math.max(.05, i.estado - .0011 * mo.gasta) }
 }
+/** Que una empresa tuya se instale en un inmueble tuyo: deja de pagar alquiler por esos metros. */
+export function instala(S: Estado, i: Inmueble, e: Empresa | null): string | true { if (!e) { if (i.uso === 'propio') { i.uso = 'vacio'; i.para = undefined } return true } const t = tipoInm(i.tipo); if (i.uso !== 'vacio') return 'Antes tiene que estar vacío.'; if (!sirvePara(e, t.id)) return `${e.n} no puede trabajar ahí.`; for (const q of S.inmuebles) if (q.para === e.id) { q.para = undefined; q.uso = 'vacio' } i.anuncio = undefined; i.uso = 'propio'; i.para = e.id; nota(S, 'tuyo', `${e.n} se instala en ${i.dir}`, 'Un alquiler menos que pagar.'); return true }
+export const sirvePara = (e: Empresa, tipo: string) => viva(e) && (e.modelo === 'local' ? tipo === 'local' && !negocioSinLocal(e) : !['casa', 'coworking'].includes(e.local) && (tipo === 'oficina' || tipo === 'edificio' || tipo === 'local' || tipo === 'nave' && e.modelo === 'producto'))
+const negocioSinLocal = (e: Empresa) => !(e.op.tiendas?.length)
 /* ---------- obra nueva ---------- */
 export function generaSolar(S: Estado): Oportunidad {
   const d = elige(S, DISTRITOS.filter(x => x.venta < (S.etapa > 3 ? 9e9 : 6000))), viv = entero(S, 6, S.etapa > 3 ? 48 : 16), m2 = viv * entero(S, 78, 98), venta = d.venta * 1.24 * S.macro.vivienda, residual = venta * .8 - OBRA_NUEVA_M2 * S.macro.precios * 1.3, pide = Math.round(Math.max(420, residual * entre(S, .7, 1.02)) * m2 / 10000) * 10000

@@ -8,10 +8,11 @@ import { miedo } from './indicadores.ts'
 import { mercadosIniciales, mesRivales } from './rivales.ts'
 import { ORIGENES, cierreFiscal, concursoPersonal, diaJugador, mesJugador, vencimientosHacienda } from './jugador.ts'
 import { cerrar, cierreAnual, diaEmpresa, ivaTrimestre, mesEmpresa, nuevaEmpresa, nuevoProyecto, pagarSociedades, costeMensual } from './empresa.ts'
-import { diaInmuebles, generaPiso, generaSolar, mesInmuebles, mesPromos } from './inmo.ts'
+import { diaInmuebles, generaInmueble, generaPiso, generaSolar, mesInmuebles, mesPromos } from './inmo.ts'
 import { diaFondo, generaEmpresa, generaStartup, mesFondo, mesStartups } from './fondo.ts'
 import { prestamosMes, ingresoPersonal } from './banco.ts'
-import { caducan, lanza, mesEventos } from './eventos.ts'
+import { caducan, decide, lanza, mesEventos } from './eventos.ts'
+import { cuentaDireccion, diaMando, fotoDe, semanaMando } from './mando.ts'
 import { ocasiones } from './ocasiones.ts'
 import { diaOcio } from './ocio.ts'
 import { caracter, conoce, elegido } from './relaciones.ts'
@@ -21,6 +22,8 @@ import { patrimonio } from './valor.ts'
 import { completa, diaFichajes } from './fichajes.ts'
 import { mesEtapas } from './etapas.ts'
 import { cuotaPrestamo } from './base.ts'
+import { diaServicio, mesServicio } from './servicio.ts'
+import { mesBienes } from './bienes.ts'
 export const VERSION = 1
 export function nuevaPartida(c: { nombre: string; origen: string; aspecto?: Jugador['aspecto']; ropa?: string; modo?: string; meta?: string | null; semilla?: number }): Estado {
   const o = ORIGENES.find(x => x.id === c.origen)!, sem = c.semilla ?? Math.floor(Math.random() * 2 ** 31), az = { rng: sem }
@@ -28,13 +31,13 @@ export function nuevaPartida(c: { nombre: string; origen: string; aspecto?: Juga
     j: { n: c.nombre, origen: o.id, efectivo: o.ahorro, empleo: o.empleo.bruto ? { ...o.empleo, desde: -400 } : null, hab: { ...o.hab }, energia: 82, red: o.red, credito: o.credito, horas: {}, baja: 0, hogar: o.hogar, nivel: 1, ropa: c.ropa ?? 'basico', armario: ['basico'], cosas: [], aspecto: c.aspecto ?? { piel: 1, pelo: 0, tono: 1, cuerpo: 0 }, fisc: { trabajo: 0, ret: 0, actividad: 0, ahorro: 0, retA: 0 }, deudaHacienda: [], insolvente: 0, buscando: 0, paro: 0, prestigio: 14 } }
   S.rng = az.rng; S.mercados = mercadosIniciales(S); S.j.animo = 62; S.j.cercanos = 64; S.rel = {}; if (c.modo) elegido(S, c.modo); else caracter(S); if (c.ropa && c.ropa !== 'basico') S.j.armario.push(c.ropa)
   if (o.id === 'familiar') { const e = nuevaEmpresa(S, 'reformas', 'Reformes Hermanos', 'sl', 'sm'); e.n = `Reformes ${c.nombre.split(' ').pop()}`; e.fundada = -4200; e.caja = 13500; e.marca = 24; e.satis = 68; e.local = 'estudio'; e.decor = { ...e.decor, pared: 'p1' }; e.op = { tarifa: .95, fama: 30, proy: [], ads: 0, leads: 0, ganados: 0, max: 9, hechos: 60, subc: true }; e.fisc.aniosBen = 9; e.invertido = 0; for (const [n, p, a] of [['Manel Prats', 1.12, 74], ['Driss Alaoui', .96, 66]] as const) e.plantilla.push({ id: ++S.cont, n, puesto: 'oficial', sueldo: 26800, prod: p, animo: a, desde: -2500, sabido: true }); S.empresas.push(e); S.j.horas[e.id] = 45; nuevoProyecto(S, e, 26000, 'Comunitat de veïns'); S.prestamos.push({ id: id(S, 'p'), a: e.id, n: 'Préstamo que dejó tu padre', pend: 64000, ini: 90000, tin: .061, cuota: cuotaPrestamo(64000, .061, 66), meses: 66, aval: true, impagos: 0 }) }
-  for (let k = 0; k < 7; k++) S.ops.push(generaPiso(S)); S.ops.push(generaPiso(S, true), generaSolar(S), generaEmpresa(S), generaStartup(S), generaStartup(S))
+  for (let k = 0; k < 7; k++) S.ops.push(generaInmueble(S)); for (const t of ['parking', 'trastero', 'local', 'estudio', 'atico'] as const) S.ops.push(generaInmueble(S, t)); S.ops.push(generaPiso(S, true), generaSolar(S), generaEmpresa(S), generaStartup(S), generaStartup(S))
   S.hist.push({ d: 0, v: patrimonio(S) }); nota(S, 'economia', 'El Banco de España prevé crecer un 2,2 % este año', 'Inflación del 3,1 % y paro del 10,1 %. El euríbor está en el 3,35 %.'); return S
 }
 function diaOps(S: Estado) {
-  for (const o of S.ops) if (o.vence <= S.dia && ['piso', 'empresa', 'startup'].includes(o.tipo) && prob(S, .1) && o.dat.pide < 600000) nota(S, 'mercado', o.tipo === 'piso' ? `Se vende el piso de ${o.t}` : `Otro se queda con ${o.t}`, 'La oportunidad ha pasado.')
+  for (const o of S.ops) if (o.vence <= S.dia && ['piso', 'empresa', 'startup'].includes(o.tipo) && prob(S, .1) && o.dat.pide < 600000) nota(S, 'mercado', o.tipo === 'piso' ? `Se vende lo de ${o.t}` : `Otro se queda con ${o.t}`, 'La oportunidad ha pasado.')
   S.ops = S.ops.filter(o => o.vence > S.dia); const n = (t: string) => S.ops.filter(o => o.tipo === t).length, L = S.macro.liquidez
-  if (n('piso') < 13 && prob(S, .2 + (1 - L) * .1)) S.ops.push(generaPiso(S)); if (n('subasta') < 3 && prob(S, .02 + (1 - L) * .05)) S.ops.push(generaPiso(S, true)); if (n('solar') < 3 && prob(S, .025)) S.ops.push(generaSolar(S))
+  if (n('piso') < 21 && prob(S, .32 + (1 - L) * .12)) S.ops.push(generaPiso(S)); if (n('subasta') < 3 && prob(S, .02 + (1 - L) * .05)) S.ops.push(generaPiso(S, true)); if (n('solar') < 3 && prob(S, .025)) S.ops.push(generaSolar(S))
   if (n('startup') < 5 && prob(S, .018 + S.j.red * .0006)) S.ops.push(generaStartup(S)); if (n('empresa') < 5 && prob(S, .014 + S.j.red * .0005)) S.ops.push(generaEmpresa(S))
 }
 /** Partidas guardadas antes de que existiera algún negocio. */
@@ -42,10 +45,10 @@ export function ponAlDia(S: Estado) { const m = mercadosIniciales({ ...S, rng: S
 /** Avanza un día. Todo lo que pasa en el juego pasa aquí. */
 export function avanzar(S: Estado) {
   S.dia++; const f = fecha(S.dia), D = f.getUTCDate(), m = f.getUTCMonth(), lunes = f.getUTCDay() === 1
-  exteriorDia(S); bolsaDia(S, S.dia % 7 === 5 || S.dia % 7 === 6 ? {} : empujones(S)); diaJugador(S); seViste(S); diaOcio(S); seViste(S); for (const e of S.empresas) { diaEmpresa(S, e); if (e.modelo === 'fondo') diaFondo(S, e) } diaInmuebles(S); diaOps(S); diaAcciones(S); diaFichajes(S)
-  if (lunes) { const h = S.mundo.hist; h.push([S.dia, +S.mundo.vix.toFixed(1), miedo(S), +bono10(S).toFixed(2), +S.mundo.pmi.toFixed(1), S.mundo.bce]); if (h.length > 260) h.shift(); S.hist.push({ d: S.dia, v: Math.round(patrimonio(S)) }); if (S.hist.length > 1600) S.hist = S.hist.filter((_, i) => i % 2 === 0); for (const e of S.empresas.filter(opera)) if (e.delega) { const d = e.plantilla.find(p => p.puesto === 'director'); if (d) pilota(S, e, d.prod * (.6 + d.animo / 175)) } }
+  exteriorDia(S); bolsaDia(S, S.dia % 7 === 5 || S.dia % 7 === 6 ? {} : empujones(S)); diaJugador(S); seViste(S); diaOcio(S); seViste(S); for (const e of S.empresas) { diaEmpresa(S, e); if (e.modelo === 'fondo') diaFondo(S, e) } diaInmuebles(S); diaOps(S); diaAcciones(S); diaFichajes(S); diaServicio(S)
+  if (lunes) { const h = S.mundo.hist; h.push([S.dia, +S.mundo.vix.toFixed(1), miedo(S), +bono10(S).toFixed(2), +S.mundo.pmi.toFixed(1), S.mundo.bce]); if (h.length > 260) h.shift(); S.hist.push({ d: S.dia, v: Math.round(patrimonio(S)) }); if (S.hist.length > 1600) S.hist = S.hist.filter((_, i) => i % 2 === 0); for (const e of S.empresas.filter(opera)) if (e.delega) { const d = e.plantilla.find(p => p.puesto === 'director'); if (d) { const a = fotoDe(e); pilota(S, e, d.prod * (.6 + d.animo / 175)); cuentaDireccion(S, e, a, d) } } for (const e of S.empresas) semanaMando(S, e) }
   if (D === 1) {
-    mundoMes(S, macroMes(S)); mesInmuebles(S); for (const e of S.empresas) { mesEmpresa(S, e); if (e.modelo === 'fondo' && viva(e)) { mesFondo(S, e); mesMesa(S, e) } } mesPromos(S); prestamosMes(S); mesJugador(S); mesRivales(S); mesStartups(S); mesEventos(S); mesAcciones(S); planesMes(S); mesEtapas(S)
+    mundoMes(S, macroMes(S)); mesInmuebles(S); for (const e of S.empresas) { mesEmpresa(S, e); if (e.modelo === 'fondo' && viva(e)) { mesFondo(S, e); mesMesa(S, e) } } mesPromos(S); mesBienes(S); mesServicio(S); prestamosMes(S); mesJugador(S); mesRivales(S); mesStartups(S); mesEventos(S); mesAcciones(S); planesMes(S); mesEtapas(S)
     if (m % 3 === 0) dividendos(S)
     if (m === 0) { cierreAnual(S, f.getUTCFullYear() - 1); cierreFiscal(S) }
     for (const e of S.empresas.filter(opera)) { if (e.delega && e.caja > 0) continue; if (e.rojo > 12 && e.rojo < 76) lanza(S, 'sinCaja', { e: e.id, v: Math.max(2500, Math.round((-e.caja + costeMensual(e) * 2 + 1500) / 500) * 500) }) }
@@ -53,6 +56,6 @@ export function avanzar(S: Estado) {
     if (S.j.efectivo < -Math.max(16000, ingresoPersonal(S) * 9) && !S.decisiones.some(d => d.ev === 'personalRojo')) concursoPersonal(S)
   }
   if (D === 20 && m % 3 === 0) ivaTrimestre(S); if (D === 25 && m === 6) pagarSociedades(S)
-  vencimientosHacienda(S); caducan(S); for (const e of S.empresas.filter(opera)) if (e.rojo > 78) cerrar(S, e, 'concurso')
+  vencimientosHacienda(S); diaMando(S, decide); caducan(S); for (const e of S.empresas.filter(opera)) if (e.rojo > 78) cerrar(S, e, 'concurso')
   if (lunes) { ocasiones(S, lanza) }
 }

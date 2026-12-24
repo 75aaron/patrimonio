@@ -2,12 +2,18 @@ import type { Empresa, Estado } from './tipos.ts'
 import { COMPRAS, HOGARES, MUEBLES, NIVEL_VIDA, ROPA, LOCALES, HUECOS, type Hueco, type Perfil } from '../datos/marcas.ts'
 import { negocio } from '../datos/negocios.ts'
 import { lim, suma } from './base.ts'
+import { enUso, puestas } from './llevar.ts'
+import { porte } from './servicio.ts'
+import { distrito } from '../datos/barcelona.ts'
+import { tipoInm } from '../datos/inmuebles.ts'
+/** Tu casa, si es tuya: metros, comodidad y lo que dice de ti. */
+export const casaPropia = (S: Estado) => { const i = S.j.hogar === 'propio' ? S.inmuebles.find(i => i.id === S.j.hogarPropio) : undefined; if (!i) return null; const t = tipoInm(i.tipo).id, extra = t === 'casa' ? 1.6 : t === 'atico' ? 1.2 : t === 'estudio' ? -1.5 : 0; return { m2: i.m2, conf: lim(.6 + i.m2 / 42 + i.estado * 2.2 + extra, -1, 12), img: lim(4 + i.m2 / 6.5 + distrito(i.distrito).prestigio * .32 + i.estado * 14 + extra * 5, 4, 97) } }
 const mejor = (S: Estado, cat: string) => Math.max(0, ...S.j.cosas.map(c => COMPRAS.find(x => x.id === c.id)!).filter(c => c.cat === cat).map(c => c.img))
 export const ropa = (S: Estado) => ROPA.find(x => x.id === (S.j.diario ?? S.j.ropa)) ?? ROPA[0]
 /** Imagen personal de 0 a 100: cómo te ven antes de que abras la boca. */
 export const imagenPersonal = (S: Estado) => {
-  const h = HOGARES.find(x => x.id === S.j.hogar), extra = Math.max(mejor(S, 'barco'), mejor(S, 'aire'), mejor(S, 'arte'))
-  return lim(ropa(S).img * .42 + mejor(S, 'coche') * .17 + mejor(S, 'reloj') * .11 + (h?.img ?? 40) * .14 + NIVEL_VIDA[S.j.nivel].img * .1 + extra * .06 + 6, 0, 100)
+  const h = HOGARES.find(x => x.id === S.j.hogar), extra = Math.max(mejor(S, 'barco'), mejor(S, 'aire'), mejor(S, 'arte'), mejor(S, 'diseno') * .7)
+  return lim(ropa(S).img * .42 + (enUso(S, 'coche')?.img ?? 0) * .17 + (enUso(S, 'reloj')?.img ?? 0) * .11 + Math.max(0, ...puestas(S).map(c => c.img)) * .035 + (enUso(S, 'bolso')?.img ?? 0) * .035 + (casaPropia(S)?.img ?? h?.img ?? 40) * .14 + NIVEL_VIDA[S.j.nivel].img * .1 + extra * .06 + 6 + porte(S) * (1 - ropa(S).img / 160), 0, 100)
 }
 export const encaje = (S: Estado, p: Perfil) => ropa(S).va[p] ?? .4
 export const imagenOficina = (e: Empresa) => {

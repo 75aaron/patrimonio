@@ -5,11 +5,12 @@ import type { Visita } from '../mundo/pie/paseo.ts'
 import { viva } from '../motor/base.ts'
 import { RUTA } from '../ruta.ts'
 import { J } from './juego.ts'
+import { teVes } from './cosas.tsx'
 import { fotoLocal, paseable, sitioPie, visita, type Destino } from './visita.ts'
 /** Qué toca enseñar según el panel abierto, y su foto mientras se monta. */
 export function detras(S: Estado): { d: Destino; img: string } | null {
   const { p, id } = J.nav; if (p === 'empresas') { const e = S.empresas.find(x => x.id === id && viva(x)); if (!e) return null; if (paseable(e)) return { d: { q: 'oficina', id: e.id }, img: fotoLocal(e) }; return e.modelo !== 'local' && e.local === 'casa' ? { d: { q: 'casa' }, img: hogar(S) } : null }
-  const t = J.pestana.vida ?? 'tu'; if (p === 'vida' && (t === 'casa' || t === 'compras' || t === 'tu' && !J.m?.ligero)) return { d: { q: 'casa' }, img: hogar(S) }
+  if (teVes()) return null; const t = J.pestana.vida ?? 'tu'; if (p === 'vida' && (t === 'casa' || t === 'compras' || t === 'ayuda' || t === 'tu' && !J.m?.ligero)) return { d: { q: 'casa' }, img: hogar(S) }
   if (p === 'sitios' && J.dentro && sitioPie(J.dentro)) return { d: { q: 'sitio', id: J.dentro }, img: 'sitios/' + J.dentro }
   return null
 }

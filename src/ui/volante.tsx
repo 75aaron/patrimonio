@@ -1,0 +1,71 @@
+// Al volante de lo tuyo: eliges a dónde ir, conduces de verdad por la ciudad y al llegar entras.
+import { useEffect, useRef, useState } from 'preact/hooks'
+import type { Estado } from '../motor/tipos.ts'
+import type { Mundo } from '../mundo/mundo.ts'
+import type { Meta3 } from '../mundo/conduce.ts'
+import { lim, viva } from '../motor/base.ts'
+import { aparca, compra, conducibles, enUso, loQueLlevas } from '../motor/llevar.ts'
+import { auto } from '../datos/autos.ts'
+import { SITIOS, sitio } from '../datos/sitios.ts'
+import { donde, viaje } from '../motor/sitios.ts'
+import { J, guarda, pinta, tostada, va } from './juego.ts'
+import { I, Logo } from './iconos.tsx'
+import { B, Seg } from './piezas.tsx'
+import { F } from './forma.ts'
+import { lugar, paseable, sitioPie } from './visita.ts'
+import { pasea } from './paseo.tsx'
+import { puedeProbar } from './cosas.tsx'
+export type Rumbo = { k: 'sitio' | 'casa' | 'empresa' | 'piso'; id: string }
+
+/** Un destino con nombre y sitio en el mapa. */
+function punto(S: Estado, r?: Rumbo | null): Meta3 | null {
+  if (!r) return null; if (r.k === 'casa') { const [x, y] = donde(S); return { id: 'casa', n: 'Tu casa', x, y } } if (r.k === 'sitio') { const q = sitio(r.id); return q ? { id: q.id, n: q.n, x: q.xy[0], y: q.xy[1] } : null }
+  if (r.k === 'piso') { const o = S.ops.find(o => o.id === r.id); if (o?.dat.sol) return { id: o.id, n: o.t, x: o.dat.sol[0], y: o.dat.sol[1] }; const i = S.inmuebles.find(i => i.id === r.id); return i ? { id: i.id, n: i.dir, x: i.sol[0], y: i.sol[1] } : null } const e = S.empresas.find(e => e.id === r.id); if (!e) return null; const [x, y] = lugar(e); return { id: e.id, n: e.n, x, y }
+}
+/** Sales a la calle. Empiezas donde estés: en casa, en el sitio en el que has entrado o en tu oficina. */
+export async function conduce(id: string, r?: Rumbo | null) {
+  const S = J.S, m = J.m; if (!S || !m || J.coche && J.coche.av < 1 || J.paseo && J.paseo.av < 1) return; const mio = S.j.cosas.some(c => c.id === id), q = compra(id); if (!q || !auto(id) || !mio && !puedeProbar(S, q)) { tostada('Las llaves solo te las dejan si podrías comprarlo.', 'mal'); return } if (S.j.baja) { tostada('Estás de baja: hoy no conduces.', 'mal'); return }
+  const P = J.paseo, de = P?.q === 'sitio' ? sitio(P.id)?.xy : P?.q === 'oficina' ? (() => { const e = S.empresas.find(e => e.id === P.id); return e && lugar(e) })() : J.dentro ? sitio(J.dentro)?.xy : null, antes = P?.antes ?? { ...J.nav }; if (P) { m.dejaPasear(); J.paseo = null; J.charla = null }
+  J.coche = { id, av: 0, r: r ?? null, antes, vuelta: 0 }; J.nav = { p: 'ciudad' }; J.mas = false; J.dentro = J.viaje = null; pinta()
+  try { await m.conduce(id, de ?? donde(S), punto(S, r), { aspecto: S.j.aspecto as any, ropa: S.j.diario ?? S.j.ropa, lleva: loQueLlevas(S) }, k => { if (J.coche) { J.coche.av = Math.min(.99, k); pinta() } }); m.coche!.sonido = J.sonido; if (!J.coche) { m.deja(); return } J.coche.av = 1; pinta() } catch (e) { console.error(e); tostada('No se ha podido salir a la calle. Prueba otra vez.', 'mal'); m.deja(); J.coche = null; va(antes) }
+}
+/** Aparcas. Si has llegado a donde ibas, entras. */
+export function aparcaYa(entra = false) {
+  const S = J.S, m = J.m, c = J.coche; if (!S || !m || !c) return; const v = m.coche!, r = aparca(S, c.id, { km: v.km, golpes: v.golpes, radar: v.radar, min: v.min }); if (r.t) tostada(r.t, r.mal ? 'mal' : undefined); else if (!S.j.cosas.some(x => x.id === c.id)) tostada(v.golpes ? 'Lo devuelves con un golpe. El vendedor sonríe con los dientes apretados.' : 'Devuelves las llaves. Cuesta un poco.'); m.deja(); J.coche = null; guarda()
+  if (entra && c.r) { if (c.r.k === 'sitio') { if (sitioPie(c.r.id)) { J.dentro = c.r.id; J.nav = { p: 'sitios', id: c.r.id }; pasea({ q: 'sitio', id: c.r.id }) } else { J.nav = { p: 'sitios', id: c.r.id }; J.dentro = c.r.id; pinta() } } else if (c.r.k === 'casa') pasea({ q: 'casa' }); else if (c.r.k === 'piso') va({ p: 'inmuebles', id: c.r.id }); else { const e = S.empresas.find(e => e.id === c.r!.id); if (e && paseable(e)) { J.nav = { p: 'empresas', id: e.id }; pasea({ q: 'oficina', id: e.id }) } else va({ p: 'empresas', id: c.r.id }) } } else va(c.antes.p === 'sitios' ? { p: 'ciudad' } : c.antes)
+}
+/** Botón para ir a un sitio con el coche que usas. */
+export const EnCoche = ({ S, r, t }: { S: Estado; r?: Rumbo; t?: string }) => { const l = conducibles(S), u = enUso(S, 'coche'), c = l.find(x => x.id === u?.id) ?? l[0]; if (!c || J.paseo && !J.paseo.q) return null; return <B solo on={() => conduce(c.id, r)}><I n="volante" t={18} /> {t ?? 'Ir'} en {c.n.replace(/ \(.*| de segunda mano.*/, '')}</B> }
+function Destinos({ S, cierra }: { S: Estado; cierra: () => void }) {
+  const [t, st] = useState('sitios'), pon = (r: Rumbo | null) => { J.coche!.r = r; J.m!.coche!.pon(punto(S, r)); cierra() }, es = S.empresas.filter(viva), km = (xy: [number, number]) => { const v = J.m!.coche!; return Math.hypot(xy[0] - v.x, xy[1] + v.z) * 1.35 / 1000 }, K = (v: number) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' km'
+  return <div class="charla ch destinos"><div class="fila"><h2>¿A dónde vas?</h2><button class="cerrar" aria-label="Cerrar" onClick={cierra}><I n="cierra" t={18} /></button></div><Seg lleno l={[['sitios', 'Sitios'], ['tuyo', 'Lo tuyo']]} a={t} on={st} />
+    <div class="lista">{t === 'sitios' ? SITIOS.map(q => ({ q, k: km(q.xy) })).sort((a, b) => a.k - b.k).map(({ q, k }) => <button class="fila" onClick={() => pon({ k: 'sitio', id: q.id })}><span class="fila ini"><span class="icp"><I n={q.ic} /></span><span><b>{q.n}</b><small class="bl">{q.que}</small></span></span><span class="t2 peq nw">{K(k)}</span></button>) : <><button class="fila" onClick={() => pon({ k: 'casa', id: 'casa' })}><span class="fila ini"><span class="icp"><I n="casa" /></span><b>Tu casa</b></span><span class="t2 peq nw">{K(km(donde(S)))}</span></button>{es.map(e => <button class="fila" onClick={() => pon({ k: 'empresa', id: e.id })}><span class="fila ini"><Logo n={e.n} c={e.color} t={38} /><b>{e.n}</b></span><span class="t2 peq nw">{K(km(lugar(e)))}</span></button>)}{S.inmuebles.map(i => <button class="fila" onClick={() => pon({ k: 'piso', id: i.id })}><span class="fila ini"><span class="icp"><I n="inmuebles" /></span><b>{i.dir}</b></span><span class="t2 peq nw">{K(km(i.sol))}</span></button>)}</>}</div>
+    {J.coche!.r && <B peq on={() => pon(null)}>Ir sin rumbo</B>}</div>
+}
+/* ---------- mandos para los dedos ---------- */
+function Pedal({ k, t }: { k: 'gas' | 'freno'; t: string }) { const p = (v: number) => (e: PointerEvent) => { e.preventDefault(); const c = J.m!.coche!; c.mando.hay = true; c.mando[k] = v; if (v) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }; return <button class={`pedal ${k}`} aria-label={t} onPointerDown={p(1)} onPointerUp={p(0)} onPointerCancel={p(0)} onContextMenu={e => e.preventDefault()}><I n={k === 'gas' ? 'sube' : 'baja'} t={30} /></button> }
+function Aro3() {
+  const r = useRef<HTMLDivElement>(null), baja = (e: PointerEvent) => { const el = r.current!, x0 = e.clientX, M = 74, c = J.m!.coche!; c.mando.hay = true; el.setPointerCapture(e.pointerId); const mv = (x: PointerEvent) => { if (x.pointerId !== e.pointerId) return; const k = lim((x.clientX - x0) / M, -1, 1); c.mando.giro = Math.sign(k) * Math.abs(k) ** 1.35; (el.firstElementChild as HTMLElement).style.transform = `rotate(${k * 100}deg)` }, fin = (x: PointerEvent) => { if (x.pointerId !== e.pointerId) return; c.mando.giro = 0; (el.firstElementChild as HTMLElement).style.transform = ''; el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', fin); el.removeEventListener('pointercancel', fin) }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin) }
+  return <div class="volante" ref={r} onPointerDown={baja} aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9" /><path d="M10 47h28l6 8v35M90 47H62l-6 8v35" fill="none" stroke="currentColor" stroke-width="7" /><circle cx="50" cy="50" r="13" fill="currentColor" /></svg></div>
+}
+const FLECHA = { recto: 'M12 21V4M6 10l6-6 6 6', izquierda: 'M18 21v-9a3 3 0 0 0-3-3H5M10 4 5 9l5 5', derecha: 'M6 21v-9a3 3 0 0 1 3-3h10M14 4l5 5-5 5', llega: 'M12 21s7-6.4 7-12A7 7 0 0 0 5 9c0 5.600 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z' }
+/** Lo que ves mientras conduces. */
+export function AlVolante({ S, m }: { S: Estado; m: Mundo }) {
+  const C = J.coche!, c = m.coche, tac = F.tactil, [des, sd] = useState(false), [ayuda, sa] = useState(true), [, re] = useState(0), v = useRef<HTMLElement>(null), calle = useRef<HTMLElement>(null), lm = useRef<HTMLElement>(null), av = useRef<HTMLDivElement>(null), gd = useRef<HTMLElement>(null), gt = useRef<HTMLElement>(null), gp = useRef<SVGPathElement>(null), qd = useRef<HTMLElement>(null), mp = useRef<HTMLCanvasElement>(null), fl = useRef<HTMLDivElement>(null), aro = useRef<SVGCircleElement>(null), ocupado = des || !!J.dec || !!J.res || J.subida !== null || !!S.mundo.portada
+  useEffect(() => { m.pieQuieto = ocupado || C.av < 1 }, [ocupado, C.av]); useEffect(() => () => { m.pieQuieto = false }, [])
+  useEffect(() => { const t = setTimeout(() => sa(false), 11000); return () => clearTimeout(t) }, []); useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (des) sd(false); else aparcaYa() } else if (e.key.toLowerCase() === 'e' && J.m?.coche?.llega) aparcaYa(true); else if (e.key.toLowerCase() === 'm') sd(x => !x) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [des])
+  useEffect(() => { let u = 0, um = 0, ll = false; const tx = (r: { current: any }, t: string) => { if (r.current && r.current.textContent !== t) r.current.textContent = t }, css = () => { const s = getComputedStyle(document.documentElement), g = (k: string) => s.getPropertyValue(k).trim(); return { calle: g('--lin'), ruta: g('--serie'), yo: g('--ink'), fondo: g('--p') } }; let col = css()
+    m.alConducir = () => { const c = m.coche; if (!c?.listo) return; const t = performance.now(); if (fl.current) fl.current.style.opacity = String(c.flash * .85); if (t - u > 80) { u = t; const k = Math.round(Math.abs(c.v) * 3.6); tx(v, String(k)); if (aro.current) aro.current.style.strokeDashoffset = String(207 * (1 - Math.min(1, k / c.a.v))); tx(calle, c.via?.n || 'Barcelona'); tx(lm, String(c.limite)); lm.current?.parentElement?.classList.toggle('pasa', k > c.limite + 7); if (av.current) { const on = c.avisoRadar > 0 && t - c.min >= 0; av.current.style.display = on ? '' : 'none'; if (on) tx({ current: av.current.lastElementChild }, `Radar a ${c.avisoRadar} m`) } const g = c.giroEn; if (g && gp.current) { gp.current.setAttribute('d', FLECHA[g.q]); const D = Math.max(0, g.d); tx(gd, D > 950 ? (D / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(D / 10) * 10 + ' m'); tx(gt, g.q === 'llega' ? g.n : g.n || 'Gira'); tx(qd, `${F.f === 'alto' ? '' : 'Quedan '}${(c.quedan / 1000).toFixed(1).replace('.', ',')} km`) } const q = !!c.llega; if (q !== ll) { ll = q; re(x => x + 1) } if (!!g !== !!gd.current) re(x => x + 1) }
+      if (t - um > 55 && mp.current) { um = t; const e = mp.current, d = Math.min(2, devicePixelRatio), w = Math.round(e.clientWidth * d), h = Math.round(e.clientHeight * d); if (e.width !== w || e.height !== h) { e.width = w; e.height = h; col = css() } if (w) c.mapa(e.getContext('2d')!, w, h, d, col) } }; return () => { m.alConducir = () => { } } }, [m])
+  const n = compra(C.id)?.n ?? 'coche'; if (C.av < 1) return <div class="entrando"><h1>{n}</h1><span class="prog"><i style={{ width: lim(C.av * 100, 4, 100) + '%' }} /></span></div>
+  const g = c?.giroEn, llega = !!c?.llega && !!C.r, noche = (c?.luz.a.noche ?? 0) > .4
+  return <><div class="destello" ref={fl} /><div class="pie-sup"><button class="ch" onClick={() => aparcaYa()}><I n="atras" t={18} /><span>Aparcar</span></button><span class="ch lugar"><b ref={calle as any}>Barcelona</b></span><button class="ch" aria-label="Cambiar la vista" onClick={() => { const c = m.coche!; c.vista = c.vista === 'fuera' ? 'cerca' : c.vista === 'cerca' ? 'dentro' : 'fuera' }}><I n="ojo" t={20} />{!F.f && <span>Vista</span>}</button><button class="ch" aria-label={noche ? 'Conducir de día' : 'Conducir de noche'} onClick={() => { m.coche!.noche(!noche); setTimeout(pinta, 1900) }}><I n={noche ? 'sol' : 'lampara'} t={20} /></button><button class="ch" aria-label={J.sonido ? 'Quitar el sonido' : 'Poner el sonido'} aria-pressed={J.sonido} onClick={() => { J.sonido = !J.sonido; m.coche!.suena(J.sonido); pinta() }}><I n={J.sonido ? 'suena' : 'calla'} t={20} /></button><button class="ch" onClick={() => sd(!des)}><I n="diana" t={20} />{!F.f && <span>Destino</span>}</button></div>
+    {g && !des && <div class="giro ch"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path ref={gp} d={FLECHA[g.q]} /></svg><span><b ref={gd as any} /><small ref={gt as any} /></span><small class="t2" ref={qd as any} /></div>}
+    <div class="avr ch" ref={av} style={{ display: 'none' }}><I n="aviso" t={18} /><b /></div>
+    {!des && <><div class="mapa ch"><canvas ref={mp} /></div><div class="vel3"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" pathLength={276} stroke-dasharray="207 276" /><circle ref={aro} class="on" cx="60" cy="60" r="44" pathLength={276} stroke-dasharray="207 276" /></svg><span><b ref={v as any}>0</b><small>km/h</small></span><i class="limite"><b ref={lm as any}>50</b></i></div></>}
+    {tac && !des && <><Aro3 /><Pedal k="freno" t="Frenar y marcha atrás" /><Pedal k="gas" t="Acelerar" /></>}
+    {llega && !des && <button class="usar ch llega" onClick={() => aparcaYa(true)}>{!tac && <kbd>E</kbd>}<span>Aparcar y entrar</span></button>}
+    {ayuda && !des && !llega && <p class="ayuda ch"><span>{tac ? 'Desliza el volante para girar. A la derecha, freno y acelerador.' : 'WASD o flechas para conducir, espacio para el freno de mano, C cambia la vista y H pita.'}</span></p>}
+    {des && <Destinos S={S} cierra={() => sd(false)} />}</>
+}
+

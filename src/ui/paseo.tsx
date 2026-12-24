@@ -13,7 +13,9 @@ import { B, Medidor } from './piezas.tsx'
 import { F } from './forma.ts'
 import { RUTA } from '../ruta.ts'
 import { sitio } from '../datos/sitios.ts'
-import { rotulos, visita, type Destino } from './visita.ts'
+import { coches, rotulos, visita, type Destino } from './visita.ts'
+import { conduce } from './volante.tsx'
+import { loQueLlevas } from '../motor/llevar.ts'
 import { claveDe } from './tras.tsx'
 export async function pasea(d: Destino) {
   const S = J.S, m = J.m; if (!S || !m || J.paseo && J.paseo.av < 1) return; const v = visita(S, d); if (!v) { tostada('Ahí todavía no se puede entrar.', 'mal'); return }
@@ -32,7 +34,7 @@ function letrero(S: Estado, c: Cosa): string {
   const e = empresaDe(S); switch (c.que) {
     case 'persona': { const p = e?.plantilla[c.n ?? -1]; return p ? `Hablar con ${p.n.split(' ')[0]}` : (c.n ?? 0) >= 50 && e?.modelo === 'local' ? 'Preguntar qué tal' : 'Saludar' }
     case 'carta': return 'Cambiar los precios'; case 'tpv': return 'Mirar la caja';
-    case 'mesa': return e ? 'Sentarte a tu mesa' : 'Encender el ordenador'; case 'juntas': return 'Reunir al equipo'; case 'recepcion': return 'Preguntar en recepción'; case 'cafe': return 'Hacerte un café'; case 'tele': return 'Ver las noticias'; case 'ropa': return 'Cambiarte de ropa'; case 'cama': return 'Tumbarte un rato'; case 'vitrina': return 'Ver tus relojes y joyas'; case 'caja': return 'Abrir la caja fuerte'; case 'fuego': return 'Sentarte junto al fuego'; case 'bar': return 'Servirte una copa'; case 'garaje': return 'Bajar al garaje'; case 'casa': return 'Volver a casa'; case 'coche': return `Dar una vuelta con el ${c.texto}`; default: return c.texto ?? 'Usar'
+    case 'mesa': return e ? 'Sentarte a tu mesa' : 'Encender el ordenador'; case 'juntas': return 'Reunir al equipo'; case 'recepcion': return 'Preguntar en recepción'; case 'cafe': return 'Hacerte un café'; case 'tele': return 'Ver las noticias'; case 'ropa': return 'Cambiarte de ropa'; case 'cama': return 'Tumbarte un rato'; case 'vitrina': return 'Ver tus relojes y joyas'; case 'caja': return 'Abrir la caja fuerte'; case 'fuego': return 'Sentarte junto al fuego'; case 'bar': return 'Servirte una copa'; case 'garaje': return 'Bajar al garaje'; case 'casa': return 'Volver a casa'; case 'coche': return `Conducir el ${c.texto}`; default: return c.texto ?? 'Usar'
   }
 }
 function usa(S: Estado, c: Cosa) {
@@ -49,7 +51,7 @@ function usa(S: Estado, c: Cosa) {
     case 'vitrina': disfruta(S, 'vitrina'); abre(() => { J.pestana.vida = 'compras'; J.pestana.cat = 'reloj'; va({ p: 'vida' }) }); return
     case 'caja': abre(() => { J.pestana.inv = 'guardar'; va({ p: 'inversiones' }) }); return
     case 'garaje': pasea({ q: 'garaje', id: P.id }); return; case 'casa': pasea({ q: 'casa', id: P.id }); return
-    case 'coche': dicho(disfruta(S, 'coche', c.texto)); return; case 'salir': deja(); return
+    case 'coche': { const q = coches(S).find(x => x.n === c.texto); if (q) { document.exitPointerLock?.(); conduce(q.id) } return } case 'salir': deja(); return
   }
 }
 /* ---------- palanca para el pulgar ---------- */
@@ -71,7 +73,7 @@ function Charla({ S }: { S: Estado }) {
 export function Pantalla({ S, m }: { S: Estado; m: Mundo }) {
   const P = J.paseo!, p = m.pie, [ayuda, sa] = useState(true), panel = J.nav.p !== 'ciudad', ocupado = panel || !!J.charla || !!J.dec || !!J.res || J.subida !== null || !!S.mundo.portada
   useEffect(() => { m.alPie = pinta; m.alRaton = pinta; m.alUsar = () => { const c = m.pie?.cerca, S = J.S; if (c && S && !J.charla && J.nav.p === 'ciudad') usa(S, c) }; m.alSalir = () => { if (J.charla) { J.charla = null; pinta() } else if (J.nav.p !== 'ciudad') va({ p: 'ciudad' }); else deja() }; const t = setTimeout(() => sa(false), 14000); return () => { clearTimeout(t); m.alUsar = m.alSalir = m.alRaton = () => { } } }, [m])
-  useEffect(() => { m.pieQuieto = ocupado }, [ocupado]); useEffect(() => { p?.viste(S.j.aspecto as any, J.probar ?? S.j.ropa); const e = empresaDe(S); if (e?.modelo === 'local') p?.cartel(rotulos(e)) })
+  useEffect(() => { m.pieQuieto = ocupado }, [ocupado]); useEffect(() => { p?.viste(S.j.aspecto as any, J.probar ?? S.j.ropa, loQueLlevas(S, J.prueba)); const e = empresaDe(S); if (e?.modelo === 'local') p?.cartel(rotulos(e)) })
   if (P.av < 1) return <div class="entrando"><h1>{P.t}</h1><span class="prog"><i style={{ width: lim(P.av * 100, 4, 100) + '%' }} /></span></div>
   const c = p?.cerca, tac = F.tactil, noche = (p?.noche ?? 0) > .5
   return <><div class={`pie-sup ${panel ? 'con' : ''}`}><button class="ch" onClick={deja}><I n="atras" t={18} /><span>Salir</span></button><span class="ch lugar"><b>{P.t}</b>{p?.sala && p.sala.n !== P.t && <small>{P.q === 'sitio' ? p.sala.n.replace(/^Tu (.)/, (_, x) => x.toUpperCase()) : p.sala.n}</small>}</span><button class="ch" aria-label={noche ? 'Ver de día' : 'Ver de noche'} onClick={() => { m.pie!.cambiaLuz(); pinta() }}><I n={noche ? 'sol' : 'lampara'} t={20} />{!F.f && <span>{noche ? 'De día' : 'De noche'}</span>}</button></div>

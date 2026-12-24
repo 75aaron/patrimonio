@@ -4,6 +4,10 @@ import type { CasaMia, Hucha, Proy2 } from './ahorro.ts'
 import type { Modelo, Sector } from '../datos/negocios.ts'
 import type { Hueco } from '../datos/marcas.ts'
 import type { Area, Mod } from '../datos/planes.ts'
+import type { Mando, Parte, Propuesta } from './mando.ts'
+import type { Encargo, Hecho2, Sirve } from './servicio.ts'
+import type { Bien } from './bienes.ts'
+import type { TipoInm } from '../datos/inmuebles.ts'
 export type Cuenta = 'personal' | string
 export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string
   /** Carácter (se descubre con el tiempo: vis 2 = se sabe) · estudios · años de oficio · prácticas · media jornada · cuánto puede mejorar · día del último curso */
@@ -34,6 +38,8 @@ export interface Empresa {
   ola?: { h: string; f: number; e: number }
   /** Normas de cada departamento · empujones que duran unas semanas · última vez que se hizo cada cosa · objetivo del trimestre · empresa que la compró */
   pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string
+  /** Hasta dónde decide cada responsable · a quién has puesto al frente · lo que te proponen · lo que han decidido */
+  mando?: Record<string, Mando>; frente?: Record<string, number>; prop?: Propuesta[]; parte?: Parte[]
 }
 /** Objetivo del trimestre: qué se mide, de dónde se parte, a dónde hay que llegar y cuánto se ha apostado. */
 export interface Reto { q: 'ventas' | 'beneficio' | 'clientes'; niv: number; ini: number; v: number; d: number; fin: number }
@@ -41,8 +47,10 @@ export interface Plan0 { idea: string; texto?: string; pub: string; pos: string;
 export interface Prestamo { id: string; a: Cuenta; n: string; pend: number; ini: number; tin: number; cuota: number; meses: number; aval: boolean; inm?: string; impagos: number }
 export interface Inmueble {
   id: string; de: Cuenta; dir: string; distrito: string; m2: number; estado: number; compra: number; gastos: number; dia: number; ajuste: number; sol: [number, number]
-  uso: 'vacio' | 'alquilado' | 'obra' | 'venta' | 'vivienda'; renta: number; anuncio?: { tipo: 'venta' | 'alquiler'; precio: number; desde: number }
+  uso: 'vacio' | 'alquilado' | 'obra' | 'venta' | 'vivienda' | 'propio'; renta: number; anuncio?: { tipo: 'venta' | 'alquiler'; precio: number; desde: number }
   obra?: { fin: number; nivel: 'lavado' | 'integral' | 'lujo'; coste: number }; impago?: number
+  /** Qué es (sin nada, un piso) · cómo se alquila · empresa tuya que lo usa · una agencia lo alquila por ti */
+  tipo?: TipoInm; modo?: string; para?: string; agencia?: boolean
 }
 export interface Promocion { id: string; de: Cuenta; dir: string; distrito: string; viv: number; m2: number; suelo: number; fase: 'licencia' | 'preventa' | 'obra' | 'entrega'; hasta: number; pre: number; vendidas: number; cobrado: number; credito: number; gastado: number; precioM2: number; costeM2: number; inicio: number }
 /** `h`: tecnología de moda en la que trabaja */
@@ -81,7 +89,11 @@ export interface Jugador {
   n: string; origen: string; efectivo: number; empleo: null | { n: string; bruto: number; horas: number; desde: number }
   hab: { ventas: number; tecnica: number; obra: number; finanzas: number; gestion: number }
   energia: number; red: number; credito: number; horas: Record<string, number>; baja: number
-  hogar: string; hogarPropio?: string; nivel: number; ropa: string; /** Lo que te pones a diario; «ropa» es lo que llevas hoy. */ diario?: string; looks?: Partial<Record<'finde' | 'noche' | 'deporte', string>>; armario: string[]; cosas: { id: string; e: number; v: number; d: number }[]
+  hogar: string; hogarPropio?: string; nivel: number; ropa: string; /** Lo que te pones a diario; «ropa» es lo que llevas hoy. */ diario?: string; looks?: Partial<Record<'finde' | 'noche' | 'deporte', string>>; armario: string[]; /** `km` conducidos · `golpe`: lo que cuesta arreglarlo */ cosas: { id: string; e: number; v: number; d: number; km?: number; golpe?: number }[]
+  /** Lo que llevas puesto y lo que conduces ('' es nada; sin elegir, lo mejor que tienes) */
+  lleva?: { reloj?: string; coche?: string; bolso?: string; joyas?: string[] }
+  /** Quien trabaja para ti: gente, encargos de cada semana, recados en marcha, lo que han hecho y aspirantes */
+  casa?: { g: Sirve[]; fijo: Record<string, { on: boolean; tope?: number }>; rec: Encargo[]; parte: Hecho2[]; busca?: { r: string; d: number; l: Sirve[] } }
   aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string }
   fisc: { trabajo: number; ret: number; actividad: number; ahorro: number; retA: number }; deudaHacienda: { e: number; v: number }[]
   /** Fianza entregada en tu casa actual · desde cuándo vives ahí · casa que has pedido y día en que te contestan */
@@ -97,6 +109,6 @@ export interface Estado {
   /** `racha`: meses seguidos cumpliendo lo que pide la siguiente etapa */
   racha?: number
   /** forma de ser, con quién te llevas, dinero fuera de la bolsa, proyectos y casas de fuera */
-  car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]
+  car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]; bienes?: Bien[]
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number }[]
 }

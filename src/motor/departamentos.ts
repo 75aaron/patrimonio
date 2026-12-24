@@ -26,7 +26,7 @@ export const cuestaNormas = (e: Empresa, nomina: number, ventas: number) => ({ g
 /* ---------- personas ---------- */
 export const gentes = (e: Empresa, d: Dep) => e.plantilla.filter(p => d.pu.includes(p.puesto))
 /** Quien manda en el departamento: el cargo más alto que pueda dirigir. */
-export const jefe = (e: Empresa, d: Dep): Empleado | undefined => gentes(e, d).filter(p => p.puesto === 'director' || p.puesto === 'encargado' || escalon(p).manda).sort((a, b) => catDe(b) - catDe(a) || b.prod - a.prod)[0]
+export const jefe = (e: Empresa, d: Dep): Empleado | undefined => (e.frente?.[d.id] !== undefined ? gentes(e, d).find(p => p.id === e.frente![d.id]) : undefined) ?? gentes(e, d).filter(p => p.puesto === 'director' || p.puesto === 'encargado' || escalon(p).manda).sort((a, b) => catDe(b) - catDe(a) || b.prod - a.prod)[0]
 const rendir = (p: Empleado) => p.prod * rinde(p) * (.6 + p.animo / 175)
 /** Cuánta gente pide cada departamento según el tamaño. */
 export function pide(e: Empresa, d: string) { const n = e.plantilla.length + 1; return d === 'direccion' ? 1 : d === 'finanzas' ? Math.max(.6, n / 21) : d === 'rrhh' ? Math.max(.6, n / 27) : d === 'legal' ? Math.max(.6, n / 42) : d === 'marketing' ? Math.max(.7, n / 13) : d === 'negocio' ? Math.max(.7, n / 9) : d === 'clientes' ? Math.max(.7, n / 9) : d === 'riesgos' ? Math.max(.7, n / 14 + (e.op.aum ?? 0) / 7e7) : d === 'tecnologia' ? Math.max(.8, n / 14) : Math.max(1, n * .42) }

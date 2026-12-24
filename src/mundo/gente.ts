@@ -3,6 +3,7 @@
 import { RUTA } from '../ruta.ts'
 import * as T from 'three'
 import { CARAS, caraDe } from '../datos/caras.ts'
+import { adorna, type Lleva } from './adorno.ts'
 export { CARAS }
 export interface Aspecto { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string }
 export type Gesto = 'quieto' | 'respira' | 'habla' | 'mesa' | 'silla' | 'piensa' | 'movil' | 'anda' | 'bebe' | 'miramesa' | 'saluda' | 'papeles' | 'rie' | 'mira' | 'relaja' | 'llama' | 'charla'
@@ -44,20 +45,50 @@ function piel(m: T.MeshStandardMaterial, de: T.Color, a: T.Color, negro: boolean
 }
 /** Dónde acaban las mangas y empieza el cuello, en la postura de reposo. */
 const limites = async (id: string) => { const M = await molde(id), en = (h: string) => { const i = M.j.h.findIndex((x: any) => x.n === h); return i < 0 ? null : M.inv[i].clone().invert().elements }, m = en('Bip01_L_Hand'), n = en('Bip01_Neck'); return [Math.abs(m?.[12] ?? 60) - 3, (n?.[13] ?? 145) + 4] }
+/* Cara y cuerpo de personas distintas se juntan en un corte inclinado a media altura del cuello. */
+const hueso = (M: Molde, n: string) => { const i = M.j.h.findIndex((h: any) => h.n === n); return i < 0 ? null : new T.Vector3().setFromMatrixPosition(M.inv[i].clone().invert()) }
+/** Altura sobre el corte de un punto dado respecto al hueso del cuello: arriba manda la cara, abajo el cuerpo. */
+const sobre = (y: number, z: number) => y - 4.2 + .36 * z, GAJOS = 48
+/** Radio del cuello en el corte, por gajos. */
+function anilla(M: Molde, S: ArrayLike<number>, N: T.Vector3) { const P = M.geo.cara.attributes.position, r = new Float32Array(GAJOS), h = (i: number) => sobre(P.getZ(i) - N.y, -P.getY(i) - N.z); for (let i = 0; i < S.length; i += 3) for (let k = 0; k < 3; k++) { const a = S[i + k], b = S[i + (k + 1) % 3], u = h(a), v = h(b); if (u > 0 === v > 0) continue; const f = u / (u - v), x = P.getX(a) + (P.getX(b) - P.getX(a)) * f, z = -(P.getY(a) + (P.getY(b) - P.getY(a)) * f) - N.z, d = Math.hypot(x, z); if (d > 9.2) continue; const g = Math.floor((Math.atan2(x, z) / Math.PI / 2 + 1) * GAJOS) % GAJOS; r[g] = Math.max(r[g], d) }
+  for (let v = 0; v < GAJOS; v++) { if (r.every(Boolean)) break; const q = r.slice(); for (let i = 0; i < GAJOS; i++) if (!q[i]) { const a = q[(i + 1) % GAJOS], b = q[(i + GAJOS - 1) % GAJOS]; r[i] = a && b ? (a + b) / 2 : a || b } } return r }
+/** Separa la piel de la cabeza (la isla de la textura que pasa por la garganta) de pelo, pendientes y collares. */
+function pielSola(M: Molde): number[] {
+  if (M.j.sola) return M.j.sola; const g = M.geo.cara, P = g.attributes.position, U = g.attributes.uv, S = g.index!.array, N = hueso(M, 'Bip01_Neck')!, m = new Map<string, number>(), w = new Map<number, number>(), pa = new Map<number, number>()
+  const fi = (a: number): number => { let r = a; while (pa.get(r) !== r) r = pa.get(r)!; while (pa.get(a) !== r) { const n = pa.get(a)!; pa.set(a, r); a = n } return r }, W = (i: number) => { let v = w.get(i); if (v === undefined) { const k = `${Math.round(P.getX(i) * 50)},${Math.round(P.getY(i) * 50)},${Math.round(P.getZ(i) * 50)},${Math.round(U.getX(i) * 1000)},${Math.round(U.getY(i) * 1000)}`; v = m.get(k) ?? i; m.set(k, v); w.set(i, v); if (!pa.has(v)) pa.set(v, v) } return v }
+  for (let i = 0; i < S.length; i += 3) for (const k of [1, 2]) { const x = fi(W(S[i])), y = fi(W(S[i + k])); if (x !== y) pa.set(x, y) }
+  const n = new Map<number, number>(); for (let i = 0; i < S.length; i += 3) { const a = S[i], z = -P.getY(a) - N.z; if (Math.abs(P.getX(a)) < 2 && z > 0 && z < 9 && Math.abs(sobre(P.getZ(a) - N.y, z)) < 2.5) { const r = fi(W(a)); n.set(r, (n.get(r) ?? 0) + 1) } } let b = -1, bn = 0; for (const [k, v] of n) if (v > bn) { b = k; bn = v }
+  const l: number[] = [], o: number[] = []; const lejos = (i: number) => { const z = -P.getY(i) - N.z, h = sobre(P.getZ(i) - N.y, z); return h < 3 && Math.hypot(P.getX(i), z) > 9 + Math.max(0, -2.2 - h) * 2.2 }, mujer = M.j.h.length > 0 && N.y < 149; for (let i = 0; i < S.length; i += 3) (fi(W(S[i])) === b && !(mujer && (lejos(S[i]) || lejos(S[i + 1]) || lejos(S[i + 2]))) ? l : o).push(S[i], S[i + 1], S[i + 2]); for (const [k, q] of [['piel', l], ['resto', o]] as [string, number[]][]) { const e = new T.BufferGeometry(); for (const a in g.attributes) e.setAttribute(a, g.attributes[a]); e.setIndex(q); e.boundingSphere = g.boundingSphere; M.geo[k] = e } return M.j.sola = l
+}
+/** El cuello propio del cuerpo, con el contorno del de la cara que lleva encima. */
+function escote(B: Molde, C: Molde): T.BufferGeometry | null {
+  const c = B.geo.cara, N = hueso(B, 'Bip01_Neck'), Q = hueso(C, 'Bip01_Neck'); if (!c || !C.geo.cara || !N || !Q) return null
+  const P = c.attributes.position, S = pielSola(B), h = (i: number) => sobre(P.getZ(i) - N.y, -P.getY(i) - N.z), l: number[] = []; for (let i = 0; i < S.length; i += 3) if (Math.min(h(S[i]), h(S[i + 1]), h(S[i + 2])) < .7) l.push(S[i], S[i + 1], S[i + 2]); if (!l.length) return null
+  const a = anilla(B, S, N), b = anilla(C, pielSola(C), Q), f = a.map((r, i) => r && b[i] ? Math.min(1.35, Math.max(.7, b[i] / r)) : 1), g = new T.BufferGeometry(), p = new Float32Array(P.array as Float32Array)
+  for (const i of new Set(l)) { const x = p[i * 3], z = -p[i * 3 + 1] - N.z, k = Math.min(1, Math.max(0, (h(i) + 4.2) / 4.2)), t = (Math.atan2(x, z) / Math.PI / 2 + 1) * GAJOS - .5, u = Math.floor(t), e = f[u % GAJOS] + (f[(u + 1) % GAJOS] - f[u % GAJOS]) * (t - u), q = 1 + (e * .994 - 1) * k * k * (3 - 2 * k); p[i * 3] = x * q; p[i * 3 + 1] = -(z * q + N.z) }
+  for (const k of ['normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, c.attributes[k]); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(l); g.boundingSphere = c.boundingSphere!.clone(); return g
+}
+/** Corta la malla por la junta e iguala el tono a los dos lados. */
+function junta(m: T.Material, M: Molde, abajo: boolean, tono: T.Color, arriba: T.Color, baja: T.Color) {
+  const N = hueso(M, 'Bip01_Neck')!; m.onBeforeCompile = s => { Object.assign(s.uniforms, { uN: { value: N }, uTono: { value: tono }, uArr: { value: arriba }, uBaj: { value: baja } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH; uniform vec3 uN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=position.z-uN.y-4.2+.36*(-position.y-uN.z);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; uniform vec3 uTono,uArr,uBaj;').replace('#include <map_fragment>', `#include <map_fragment>
+    ${abajo ? 'if(vH>.55) discard; diffuseColor.rgb*=mix(uBaj,uArr,smoothstep(-6.5,-1.,vH));' : 'if(vH<0.) discard;'} diffuseColor.rgb=mix(diffuseColor.rgb,uTono,${abajo ? 'smoothstep(-3.6,0.,vH)*.86' : '(1.-smoothstep(0.,2.6,vH))*.86'});`) }; m.customProgramCacheKey = () => 'junta' + abajo
+}
 const mats = new Map<string, Promise<T.Material>>()
-function material(id: string, k: string, cara: string, ropa: string, tinte?: string) {
-  const negro = (ropa === 'gala' || ropa === 'terciopelo') && id.includes('Business_Male'), c = k === 'ropa' ? `${id}|${k}|${cara}|${negro}|${tinte ?? ''}` : `${id}|${k}`; let p = mats.get(c); if (p) return p
+function material(id: string, k: string, cara: string, ropa: string, tinte?: string, une?: string) {
+  const negro = (ropa === 'gala' || ropa === 'terciopelo') && id.includes('Business_Male'), c = k === 'ropa' ? `${id}|${k}|${cara}|${negro}|${tinte ?? ''}` : une ? `${id}|${k}|${une}` : `${id}|${k}`; let p = mats.get(c); if (p) return p
   p = (async () => {
-    const con = k !== 'pelo' && k !== 'puntas' && k !== 'gafas', [map, nm, tn] = await Promise.all([tex(`${id}_${k === 'puntas' ? 'pelo' : k}|c`), con ? tex(`${id}_${k}_n`).catch(() => null) : null, tonos('')])
+    const con = k !== 'pelo' && k !== 'puntas' && k !== 'gafas', [map, nm, tn] = await Promise.all([tex(`${id}_${k === 'puntas' ? 'pelo' : k === 'escote' ? 'cara' : k}|c`), con ? tex(`${id}_${k === 'escote' ? 'cara' : k}_n`).catch(() => null) : null, tonos('')])
     if (k === 'gafas') return new T.MeshStandardMaterial({ map, alphaTest: .3, side: T.DoubleSide, roughness: .25, metalness: 0, alphaToCoverage: true })
     /* El pelo va en dos capas: el cuerpo, macizo, y las puntas, que se funden con lo que hay detrás. */
     if (k === 'pelo' || k === 'puntas') { const m = new T.MeshPhysicalMaterial({ map, side: T.DoubleSide, roughness: .74, metalness: 0, specularIntensity: .22, sheen: .35, sheenRoughness: .45, sheenColor: '#4a3a2c' }); if (k === 'pelo') { m.alphaTest = .55; m.alphaToCoverage = true } else { m.alphaTest = .03; m.transparent = true; m.depthWrite = false } return m }
-    const m = new T.MeshPhysicalMaterial({ map, normalMap: nm ?? undefined, roughness: k === 'cara' ? .52 : k === 'casco' || k === 'equipo' ? .4 : .82, metalness: 0 }); m.normalScale.setScalar(k === 'cara' ? .8 : 1); if (k === 'cara') { m.specularIntensity = .6; m.sheen = .25; m.sheenRoughness = .5; m.sheenColor.set('#a8543c') } else if (k === 'ropa') { m.specularIntensity = .45; m.sheen = .18; m.sheenRoughness = .7; m.sheenColor.set('#ffffff') }
+    const m = new T.MeshPhysicalMaterial({ map, normalMap: nm ?? undefined, roughness: k === 'cara' || k === 'escote' ? .52 : k === 'casco' || k === 'equipo' ? .4 : .82, metalness: 0 }); m.normalScale.setScalar(k === 'cara' ? .8 : 1); if (k === 'cara' || k === 'escote') { m.specularIntensity = .6; m.sheen = .25; m.sheenRoughness = .5; m.sheenColor.set('#a8543c') } else if (k === 'ropa') { m.specularIntensity = .45; m.sheen = .18; m.sheenRoughness = .7; m.sheenColor.set('#ffffff') }
+    if (une) { const M = await molde(id), A = tn[k === 'cara' ? une : id], F = tn[k === 'cara' ? id : une], uno = new T.Color(1, 1, 1), ra = (x?: number[], y?: number[]) => { if (!x || !y) return uno; const p = lin(x), q = lin(y); return new T.Color(q.r / p.r, q.g / p.g, q.b / p.b) }, ma = (t: any) => t?.m && t.m[0] > 90 ? t.m : t?.n, tono = F?.n ?? [195, 140, 106]; junta(m, M, k !== 'cara', lin(tono), ra(A?.n, tono), ra(ma(A), ma(F) ?? tono)) }
     if (k === 'ropa') { const a = tn[id]?.m, b = tn[cara]?.m ?? tn[cara]?.c; if (a && b) piel(m, lin(a), lin(id === cara ? a : b), negro, tinte, tn[id]?.[tinte?.[0] === 'a' ? 'l' : tinte?.[0].toLowerCase() ?? 'o'], tinte ? await limites(id) : undefined) }
     return m
   })(); p.catch(() => mats.delete(c)); mats.set(c, p); return p
 }
-export interface Opc { gesto?: Gesto; cuerpo?: string; lista?: () => void }
+export interface Opc { gesto?: Gesto; cuerpo?: string; lista?: () => void; /** Reloj y joyas que lleva puestos. */ lleva?: Lleva }
 /** Devuelve el grupo al momento y lo rellena cuando llegan los datos (en metros, con los pies en y = 0). */
 export function persona(a: Aspecto, ropa: string, o: Opc = {}): T.Group { return figura(caraDe(a), o.cuerpo ?? CUERPO[ropa]?.[a.sexo === 1 ? 1 : 0] ?? caraDe(a), o, ropa) }
 export function figura(cara: string, conjunto = cara, o: Opc = {}, ropa = ''): T.Group {
@@ -70,11 +101,11 @@ export function figura(cara: string, conjunto = cara, o: Opc = {}, ropa = ''): T
     const suma = (H: any[]) => { const N = H.filter(h => !hs.has(h.n)); for (const h of N) { const b = new T.Bone(); b.name = h.n; b.position.fromArray(h.p); b.quaternion.fromArray(h.q); hs.set(h.n, b) } for (const h of N) (hs.get(H[h.e]?.n) ?? raiz).add(hs.get(h.n)!) }; suma(B.j.h); suma(C.j.h)
     if (cara !== cuerpo) for (const h of C.j.h) { const p = C.j.h[h.e]?.n; if (p === 'Bip01_Head' || p === 'Bip01_MJaw') { const b = hs.get(h.n)!; b.position.fromArray(h.p); b.quaternion.fromArray(h.q) } }
     const esq = (M: Molde) => new T.Skeleton(M.j.h.map((h: any) => hs.get(h.n)!), M.inv), eB = esq(B), eC = cara === cuerpo ? eB : esq(C)
-    const partes: [Molde, string, string, T.Skeleton][] = [[B, 'ropa', cuerpo, eB], [C, 'cara', cara, eC]]; if (B.geo.casco) partes.push([B, 'casco', cuerpo, eB]); if (B.geo.equipo) partes.push([B, 'equipo', cuerpo, eB]); if (C.geo.pelo && !B.geo.casco) partes.push([C, 'pelo', cara, eC], [C, 'puntas', cara, eC]); if (C.geo.gafas) partes.push([C, 'gafas', cara, eC])
-    const mt = await Promise.all(partes.map(([, k, id]) => material(id, k, cara, ropa, tinte)))
+    const partes: [Molde, string, string, T.Skeleton][] = [[B, 'ropa', cuerpo, eB], [C, 'cara', cara, eC]]; const cue = cara !== cuerpo ? escote(B, C) : null; if (cue) { partes.push([B, 'escote', cuerpo, eB]); if (C.geo.resto?.index!.count) partes.push([C, 'resto', cara, eC]) } if (B.geo.casco) partes.push([B, 'casco', cuerpo, eB]); if (B.geo.equipo) partes.push([B, 'equipo', cuerpo, eB]); if (C.geo.pelo && !B.geo.casco) partes.push([C, 'pelo', cara, eC], [C, 'puntas', cara, eC]); if (C.geo.gafas) partes.push([C, 'gafas', cara, eC])
+    const mt = await Promise.all(partes.map(([, k, id]) => material(id, k === 'resto' ? 'cara' : k, cara, ropa, tinte, cue ? k === 'cara' ? cuerpo : k === 'escote' ? cara : undefined : undefined)))
     if (!u.vive) return
-    partes.forEach(([M, k, , e], i) => { const m = new T.SkinnedMesh(M.geo[k === 'puntas' ? 'pelo' : k], mt[i]); m.bind(e, M.bind); m.castShadow = k !== 'puntas'; m.receiveShadow = true; if (k === 'puntas') m.renderOrder = 1; m.frustumCulled = false; dentro.add(m) })
-    g.add(dentro); u.mez = new T.AnimationMixer(dentro); u.alto = alto; u.G = G; u.hs = hs; u.par = [hs.get('Bip01_LEyeBlinkTop'), hs.get('Bip01_REyeBlinkTop')].filter(Boolean).map(b => ({ b, y: b!.position.clone(), f: hs.get(b!.name.replace('Top', 'Bottom'))?.position.clone() })); u.boca = hs.get('Bip01_MJaw'); u.boca0 = u.boca?.quaternion.clone(); gesto(g, u.pide ?? o.gesto ?? 'quieto'); o.lista?.()
+    partes.forEach(([M, k, , e], i) => { const m = new T.SkinnedMesh(k === 'escote' ? cue! : M.geo[k === 'puntas' ? 'pelo' : k === 'cara' && cue ? 'piel' : k], mt[i]); m.bind(e, M.bind); m.castShadow = k !== 'puntas' && k !== 'escote'; m.receiveShadow = true; if (k === 'puntas') m.renderOrder = 1; m.frustumCulled = false; dentro.add(m) })
+    g.add(dentro); u.mez = new T.AnimationMixer(dentro); u.alto = alto; u.G = G; u.hs = hs; u.par = [hs.get('Bip01_LEyeBlinkTop'), hs.get('Bip01_REyeBlinkTop')].filter(Boolean).map(b => ({ b, y: b!.position.clone(), f: hs.get(b!.name.replace('Top', 'Bottom'))?.position.clone() })); u.boca = hs.get('Bip01_MJaw'); u.boca0 = u.boca?.quaternion.clone(); gesto(g, u.pide ?? o.gesto ?? 'quieto'); if (o.lleva && !B.geo.equipo && (o.lleva.reloj || o.lleva.joyas?.length)) u.adornos = adorna(hs, B, C, pielSola(B), o.lleva, !/Female/.test(cuerpo), /Business_Male/.test(cuerpo)); o.lista?.()
   })().catch(e => console.warn('persona', cara, cuerpo, e))
   return g
 }
@@ -85,4 +116,4 @@ export function animaPersona(g: T.Group, t: number, f = 0) {
   const c = (t + f * 1.31) % (3.4 + f % 2), k = c < .16 ? 1 - Math.abs(c / .08 - 1) : 0; for (const p of u.par) if (p.f) p.b.position.lerpVectors(p.y, p.f, k * .86)
   if (u.boca && u.gesto === 'habla') { const v = Math.max(0, Math.sin(t * 11 + f) * Math.sin(t * 3.1 + f) + .15) * .09; u.boca.quaternion.copy(u.boca0).multiply(qq.setFromAxisAngle(eje, -v)) }
 }
-export const suelta = (g: T.Group) => { g.userData.vive = false; g.userData.mez?.stopAllAction(); g.traverse(o => (o as T.SkinnedMesh).skeleton?.dispose()) }
+export const suelta = (g: T.Group) => { g.userData.vive = false; g.userData.mez?.stopAllAction(); for (const a of g.userData.adornos ?? []) a.traverse((q: T.Object3D) => (q as T.Mesh).geometry?.dispose()); g.traverse(o => (o as T.SkinnedMesh).skeleton?.dispose()) }
