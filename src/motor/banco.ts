@@ -40,7 +40,7 @@ export function pedir(S: Estado, de: Cuenta, o: Oferta, importe: number) {
   S.prestamos.push({ id: id(S, 'p'), a: de, n: o.n, pend: importe, ini: importe, tin: o.tin / 100, cuota: c, meses: o.meses, aval: o.aval, impagos: 0 })
   if (de === 'personal') S.j.efectivo += importe; else empresaDe(S, de)!.caja += importe
   if (o.id === 'familia') S.vistos.familia = S.dia
-  nota(S, 'tuyo', `Préstamo de ${eur(importe)} concedido`, `${o.n}: ${eur(c)} al mes durante ${o.meses} meses al ${o.tin.toLocaleString('es-ES')} %.`); return true
+  nota(S, 'tuyo', `Préstamo de ${eur(importe)} concedido`, `${o.n}: ${eur(c)} al mes durante ${o.meses} meses al ${o.tin.toLocaleString('es-ES')} %.`); return true
 }
 export function amortizar(S: Estado, p: Prestamo, importe: number) { const v = Math.min(importe, p.pend); const k = v * .005 * (p.tin > 0 ? 1 : 0); if (p.a === 'personal') { if (S.j.efectivo < v + k) return false; S.j.efectivo -= v + k } else { const e = empresaDe(S, p.a)!; if (e.caja < v + k) return false; e.caja -= v + k; e.mes.intereses += k }
   p.pend -= v; if (p.pend < 1) S.prestamos = S.prestamos.filter(x => x !== p); else p.cuota = cuotaPrestamo(p.pend, p.tin, p.meses); return true }

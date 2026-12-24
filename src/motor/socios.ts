@@ -29,12 +29,12 @@ export function buscaSocios(S: Estado, negId: string, falta = 0, tuyo = 0): Prop
 }
 /** Qué tal se tomará una contraoferta (0 a 1). */
 export const acepta = (S: Estado, p: Propuesta, q: number) => lim(1.02 - (p.pide - q) / (p.pide * .5) * (1.25 - S.j.hab.ventas / 200), 0, 1)
-export function negocia(S: Estado, p: Propuesta, q: number) { if (q >= p.pide || prob(S, acepta(S, p, q))) return true; S.vistos['no' + p.n] = S.dia; nota(S, 'tuyo', `${p.n} no acepta`, `Le ofrecías el ${Math.round(q * 100)} % y pedía el ${Math.round(p.pide * 100)} %.`); return false }
+export function negocia(S: Estado, p: Propuesta, q: number) { if (q >= p.pide || prob(S, acepta(S, p, q))) return true; S.vistos['no' + p.n] = S.dia; nota(S, 'tuyo', `${p.n} no acepta`, `Le ofrecías el ${Math.round(q * 100)} % y pedía el ${Math.round(p.pide * 100)} %.`); return false }
 /** Entra alguien a trabajar a cambio de una parte. Firmáis cuatro años de permanencia: si se va antes, devuelve lo que no se ha ganado. */
 export function entraSocio(S: Estado, e: Empresa, p: Propuesta, q: number) {
   for (const s of e.socios) s.pct *= 1 - q; for (const m of e.plantilla) if (m.socio) m.socio *= 1 - q; e.pct *= 1 - q; e.socios.push({ n: p.n, pct: q })
   if (p.tipo === 'trabajo') e.plantilla.push({ id: ++S.cont, n: p.n, puesto: p.puesto, sueldo: 0, prod: p.prod * p.horas / 38, animo: 82, desde: S.dia, sabido: false, socio: q, cara: p.cara }); else e.caja += p.pone
-  nota(S, 'tuyo', `${p.n} entra en ${e.n} con el ${Math.round(q * 100)} %`, p.tipo === 'dinero' ? `Pone ${eur(p.pone)}.` : `Trabajará unas ${p.horas} horas a la semana sin sueldo.`)
+  nota(S, 'tuyo', `${p.n} entra en ${e.n} con el ${Math.round(q * 100)} %`, p.tipo === 'dinero' ? `Pone ${eur(p.pone)}.` : `Trabajará unas ${p.horas} horas a la semana sin sueldo.`)
 }
 /** Cada mes: ¿sigue mereciendo la pena para quien trabaja gratis? */
 export function mesSocio(S: Estado, e: Empresa, p: Empresa['plantilla'][number]) {
@@ -42,7 +42,7 @@ export function mesSocio(S: Estado, e: Empresa, p: Empresa['plantilla'][number])
   p.animo += (lim(70 + lim(ben / 90, -14, 24) - Math.max(0, meses - 8) * (ben < 400 ? 2.4 : 0) + (e.pct < .55 ? 4 : 0), 5, 96) - p.animo) * .22
   if (!prob(S, p.animo < 40 ? .13 : p.animo < 55 ? .035 : .004)) return
   const q = p.socio!, gana = q * lim(meses / 48, 0, 1) * (meses < 12 ? 0 : 1), s = e.socios.find(s => s.n === p.n); e.pct += q - gana; if (s) { s.pct = gana; if (!gana) e.socios = e.socios.filter(x => x !== s) }
-  e.plantilla = e.plantilla.filter(x => x !== p); nota(S, 'mal', `${p.n} deja ${e.n}`, gana ? `Se queda con el ${Math.round(gana * 100)} % que ya se había ganado.` : 'No había cumplido el primer año: recuperas toda su parte.'); S.aviso.push({ t: `Tu socio en ${e.n} se va`, d: S.dia })
+  e.plantilla = e.plantilla.filter(x => x !== p); nota(S, 'mal', `${p.n} deja ${e.n}`, gana ? `Se queda con el ${Math.round(gana * 100)} % que ya se había ganado.` : 'No había cumplido el primer año: recuperas toda su parte.'); S.aviso.push({ t: `Tu socio en ${e.n} se va`, d: S.dia })
 }
 export const precioParte = (S: Estado, e: Empresa, q: number) => Math.max(600, Math.round(valorEmpresa(S, e) * q * 1.1 / 50) * 50)
 export function comprarParte(S: Estado, e: Empresa, n: string): string | true {

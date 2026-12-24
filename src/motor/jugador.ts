@@ -1,6 +1,7 @@
 import type { Estado, Jugador } from './tipos.ts'
 import { opera, activas, entero, entre, eur, lim, normal, nota, prob, suma, elige, viva } from './base.ts'
 import { COMPRAS, HOGARES, NIVEL_VIDA, ROPA } from '../datos/marcas.ts'
+import { tasaAhorro } from './politica.ts'
 import { irpf, irpfAhorro, impPatrimonio, netoMensual, SMI } from '../datos/fiscal.ts'
 import { casaPropia, imagenPersonal, ostentacion } from './imagen.ts'
 import { comodidad, rebajaGastos, tiene, vigor } from './servicio.ts'
@@ -43,7 +44,7 @@ export function mesJugador(S: Estado) {
   mesOcio(S); const obj = lim(12 + Math.log10(Math.max(1, patrimonio(S)) / 8000 + 1) * 19 + imagenPersonal(S) * .16 + activas(S).length * 1.5 - ostentacion(S, patrimonio(S)) * 22, 3, 98); j.prestigio += (obj - j.prestigio) * .022; j.red = lim(j.red - .1, 3, 100)
 }
 /** Renta y patrimonio del año anterior: se calcula en enero y se paga a final de junio. */
-export function cierreFiscal(S: Estado) { const f = S.j.fisc, act = Math.max(0, f.actividad), tot = irpf(f.trabajo * .935 + act, f.trabajo > act) + irpfAhorro(f.ahorro), p = desglose(S), ase = tiene(S, 'asesoria'), pat = impPatrimonio(p.efectivo + p.bolsa + p.startups + p.cosas + p.ahorro + p.proyectos + p.casas + p.bienes + p.deudas + Math.max(0, p.inmuebles - (S.j.hogarPropio ? 300000 : 0))), d = (tot + pat) * (ase ? .955 - (ase.k - 1) * .03 : 1) - f.ret - f.retA
+export function cierreFiscal(S: Estado) { const f = S.j.fisc, act = Math.max(0, f.actividad), tot = irpf(f.trabajo * .935 + act, f.trabajo > act) + irpfAhorro(f.ahorro) + Math.max(0, f.ahorro) * tasaAhorro(S), p = desglose(S), ase = tiene(S, 'asesoria'), pat = impPatrimonio(p.efectivo + p.bolsa + p.startups + p.cosas + p.ahorro + p.proyectos + p.casas + p.bienes + p.deudas + Math.max(0, p.inmuebles - (S.j.hogarPropio ? 300000 : 0))), d = (tot + pat) * (ase ? .955 - (ase.k - 1) * .03 : 1) - f.ret - f.retA
   S.j.fisc = { trabajo: 0, ret: 0, actividad: 0, ahorro: Math.min(0, f.ahorro), retA: 0 }; if (d > 60) { S.j.deudaHacienda.push({ e: d, v: S.dia + 177 }); nota(S, 'tuyo', `En junio pagarás ${eur(d)} a Hacienda`, pat > 0 ? `Incluye ${eur(pat)} de Impuesto sobre el Patrimonio.` : 'Es la declaración de la renta del año que acaba de cerrar.') } else if (d < -20) { S.j.deudaHacienda.push({ e: d, v: S.dia + 130 }) } }
 export function vencimientosHacienda(S: Estado) { for (const d of S.j.deudaHacienda) if (d.v === S.dia) { S.j.efectivo -= d.e; nota(S, 'tuyo', d.e > 0 ? `Pagas ${eur(d.e)} de la renta` : `Hacienda te devuelve ${eur(-d.e)}`) } S.j.deudaHacienda = S.j.deudaHacienda.filter(d => d.v > S.dia) }
 export const venderCosa = (S: Estado, i: number, urg = 1) => { const c = S.j.cosas[i]; S.j.efectivo += c.v * .92 * urg; S.j.cosas.splice(i, 1); guarda(S, c.id) }

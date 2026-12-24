@@ -117,3 +117,25 @@ export function animaPersona(g: T.Group, t: number, f = 0) {
   if (u.boca && u.gesto === 'habla') { const v = Math.max(0, Math.sin(t * 11 + f) * Math.sin(t * 3.1 + f) + .15) * .09; u.boca.quaternion.copy(u.boca0).multiply(qq.setFromAxisAngle(eje, -v)) }
 }
 export const suelta = (g: T.Group) => { g.userData.vive = false; g.userData.mez?.stopAllAction(); for (const a of g.userData.adornos ?? []) a.traverse((q: T.Object3D) => (q as T.Mesh).geometry?.dispose()); g.traverse(o => (o as T.SkinnedMesh).skeleton?.dispose()) }
+/** Postura al manillar: asiento, puño y estribo, en metros sobre la moto (x hacia la izquierda, y arriba, z hacia delante). */
+export interface Monta { as: [number, number]; mano: [number, number, number]; pie: [number, number, number]; tronco: number; /** Centro y radio de los pedales. */ ped?: [number, number, number] }
+const va = new T.Vector3(), vb = new T.Vector3(), vc = new T.Vector3(), vt = new T.Vector3(), ve = new T.Vector3(), vp = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion()
+const giraMundo = (b: T.Object3D, q: T.Quaternion) => { b.parent!.getWorldQuaternion(q2); b.quaternion.premultiply(q3.copy(q2).invert().multiply(q).multiply(q2)); b.updateWorldMatrix(false, true) }
+/** Brazo o pierna de dos huesos hasta `t`, con el codo o la rodilla hacia `polo`. */
+function alcanza(A: T.Object3D, B: T.Object3D, C: T.Object3D, t: T.Vector3, polo: T.Vector3) {
+  const p = (v: T.Vector3, o: T.Object3D) => v.setFromMatrixPosition(o.matrixWorld); p(va, A); p(vb, B); p(vc, C); const l1 = va.distanceTo(vb), l2 = vb.distanceTo(vc), dir = vp.copy(t).sub(va), d = Math.min(dir.length(), (l1 + l2) * .998); dir.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); ve.copy(polo).addScaledVector(dir, -polo.dot(dir)).normalize().multiplyScalar(h).addScaledVector(dir, x).add(va)
+  const fin = vt.copy(va).addScaledVector(dir, d).clone(); giraMundo(A, q1.setFromUnitVectors(vb.sub(va).normalize(), ve.clone().sub(va).normalize())); p(vb, B); p(vc, C); giraMundo(B, q1.setFromUnitVectors(vc.sub(vb).normalize(), fin.sub(vb).normalize()))
+}
+/** Sienta a la persona en la moto o la bici: se llama tras `animaPersona`. `giro`: vuelta de los pedales en radianes. */
+export function cabalga(g: T.Group, M: Monta, giro = 0) {
+  const u: any = g.userData, hs: Map<string, T.Bone> | undefined = u.hs, P = g.parent; if (!hs || !P) return; const b = (n: string) => hs.get('Bip01_' + n)!, pel = b('Pelvis'); if (!pel || !b('L_Calf')) return
+  if (!u.base) u.base = [...hs.values()].map(o => [o, o.quaternion.clone()]); else for (const [o, q] of u.base) o.quaternion.copy(q)
+  g.updateWorldMatrix(true, true); const W = P.matrixWorld, eX = new T.Vector3(1, 0, 0).transformDirection(W), punto = (x: number, y: number, z: number) => new T.Vector3(x, y, z).applyMatrix4(W), dirr = (x: number, y: number, z: number) => new T.Vector3(x, y, z).transformDirection(W)
+  const pl = P.worldToLocal(vt.setFromMatrixPosition(pel.matrixWorld).clone()); g.position.y += M.as[0] + .1 - pl.y; g.position.z += M.as[1] - pl.z; g.position.x -= pl.x; g.updateWorldMatrix(true, true)
+  const fin = new Map<string, T.Quaternion>(); for (const n of ['L_Foot', 'R_Foot', 'L_Hand', 'R_Hand', 'Head']) fin.set(n, b(n).getWorldQuaternion(new T.Quaternion()))
+  const tr = ['Spine', 'Spine1', 'Spine2'].map(b).filter(Boolean); for (const s of tr) giraMundo(s, q1.setFromAxisAngle(eX, M.tronco / tr.length))
+  for (const [l, s] of [['L', 1], ['R', -1]] as [string, number][]) { const m = M.ped, a = giro + (s > 0 ? 0 : Math.PI), py = m ? m[1] + Math.cos(a) * m[2] : M.pie[1], pz = m ? m[0] + Math.sin(a) * m[2] : M.pie[2]
+    alcanza(b(l + '_Thigh'), b(l + '_Calf'), b(l + '_Foot'), punto(s * M.pie[0], py + .1, pz - .07), dirr(s * .34, .55, 1)); alcanza(b(l + '_UpperArm'), b(l + '_Forearm'), b(l + '_Hand'), punto(s * M.mano[0], M.mano[1] + .02, M.mano[2] - .075), dirr(s * .7, -1, -.35)) }
+  for (const [n, q0] of fin) { let q = q0; const o = b(n); o.parent!.getWorldQuaternion(q2); if (n === 'Head') q = q.clone().premultiply(q1.setFromAxisAngle(eX, M.tronco * .25)); if (n.endsWith('Hand')) q = q.clone().premultiply(q1.setFromAxisAngle(eX, .2)); o.quaternion.copy(q2.invert().multiply(q)); o.updateWorldMatrix(false, true) }
+  for (const l of ['L', 'R']) for (let d = 1; d < 5; d++) for (const [f, a] of [['', .75], ['1', .95], ['2', .6]] as [string, number][]) { const o = hs.get(`Bip01_${l}_Finger${d}${f}`); if (o) o.quaternion.multiply(q1.setFromAxisAngle(eje, -a)) }
+}

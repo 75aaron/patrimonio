@@ -1,13 +1,15 @@
 import * as T from 'three'
-/** La luz de la ciudad cambia con tu etapa: de una mañana gris de invierno a una noche con todo encendido. */
+/** La luz de la ciudad cambia con tu etapa: de una mañana gris de invierno a la primera luz limpia sobre el mar. La última es la noche, para conducir. */
 export interface Ambiente { sol: string; solI: number; az: number; el: number; cielo: string; horizonte: string; suelo: string; hemi: number; niebla: number; expo: number; sat: number; calor: number; noche: number }
 export const AMBIENTES: Ambiente[] = [
   { sol: '#fff4e2', solI: 3.0, az: 148, el: 33, cielo: '#8fa3b2', horizonte: '#d9dcda', suelo: '#8d8577', hemi: 1.25, niebla: 1, expo: 1.0, sat: .72, calor: 0, noche: 0 },
   { sol: '#ffedcf', solI: 3.9, az: 138, el: 42, cielo: '#6f9fc4', horizonte: '#dfe6e4', suelo: '#97876d', hemi: 1.15, niebla: .8, expo: 1.03, sat: 1, calor: .1, noche: 0 },
   { sol: '#ffffff', solI: 4.2, az: 118, el: 47, cielo: '#4d8fd0', horizonte: '#d3e4ef', suelo: '#8a8478', hemi: 1.15, niebla: .7, expo: 1.03, sat: 1.05, calor: 0, noche: 0 },
   { sol: '#ffc98c', solI: 4.6, az: 232, el: 19, cielo: '#6d86a8', horizonte: '#f1d3ae', suelo: '#8a6a4e', hemi: .95, niebla: .9, expo: 1.04, sat: 1.08, calor: .4, noche: .12 },
+  { sol: '#ffe9cb', solI: 4.7, az: 104, el: 30, cielo: '#3d84bd', horizonte: '#e9e6dc', suelo: '#8c8677', hemi: 1.1, niebla: .55, expo: 1.05, sat: 1.12, calor: .12, noche: 0 },
   { sol: '#ff9a78', solI: .55, az: 246, el: 13, cielo: '#16234f', horizonte: '#8a6a7e', suelo: '#262c46', hemi: .62, niebla: 1.15, expo: 1.22, sat: .9, calor: 0, noche: 1 },
 ]
+export const NOCHE = AMBIENTES[5]
 export const U = { noche: { value: 0 }, sat: { value: 1 }, calor: { value: 0 }, cielo: { value: new T.Color() }, horizonte: { value: new T.Color() }, tiempo: { value: 0 }, sol: { value: new T.Vector3(0, 1, 0) }, solC: { value: new T.Color() }, /** Al volante: el suelo se ve de cerca. */ pie: { value: 0 }, /** Dónde se dibujan los árboles buenos: x, z, radio y si están. */ arbol: { value: new T.Vector4(0, 0, 0, 0) } }
 export class Luz {
   sol = new T.DirectionalLight(0xffffff, 3); hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.6); niebla = new T.Fog(0xdddddd, 2500, 9000); a: Ambiente; desde: Ambiente; hacia: Ambiente; k = 1; expo = 1

@@ -1,11 +1,12 @@
 // Subir de etapa: no basta con tener dinero un día. Hay que sostener varias cosas a la vez y después dar el paso.
+import { gente as gentes } from './gente.ts'
 import type { Estado } from './tipos.ts'
 import { activas, eur, nota, suma } from './base.ts'
 import { ETAPAS, desglose, patrimonio } from './valor.ts'
 import { ingresoPersonal } from './banco.ts'
 import { gastoMensual } from './jugador.ts'
 export interface Req { t: string; v: string; k: number }
-const anual = (S: Estado) => suma(activas(S), e => suma(e.meses.slice(-12), m => m.ventas)), gente = (S: Estado) => suma(activas(S), e => e.plantilla.length)
+const anual = (S: Estado) => suma(activas(S), e => suma(e.meses.slice(-12), m => m.ventas)), gente = (S: Estado) => suma(activas(S), e => gentes(e))
 const invertido = (S: Estado) => { const d = desglose(S); return Math.max(0, d.bolsa + d.inmuebles + d.startups + d.deudas) }
 const N = (v: number) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' as any })
 /** Meses seguidos que hay que cumplirlo todo. */

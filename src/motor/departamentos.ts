@@ -1,4 +1,5 @@
 // Los departamentos en marcha: quién hay, qué normas siguen, qué se les puede pedir y qué se nota de todo ello.
+import { enGrupos, gente, nomina } from './gente.ts'
 import type { Empleado, Empresa, Estado, Reto } from './tipos.ts'
 import { eur, fecha, lim, nota, prob, suma, redondo } from './base.ts'
 import { DEP_PROY, NORMAS, PROYECTOS_MAS, depsDe, normasDe, type Dep, type Opcion2 } from '../datos/departamentos.ts'
@@ -22,18 +23,18 @@ export function ponNorma(S: Estado, e: Empresa, id: string, o: string): Res {
   nota(S, 'tuyo', `${e.n}: ${n.t[0].toLowerCase()}${n.t.slice(1)}`, `${d.n}. ${d.x}`); return true
 }
 /** Lo que cuestan al mes las normas, sobre la nómina y las ventas de hoy. */
-export const cuestaNormas = (e: Empresa, nomina: number, ventas: number) => ({ gente: norma(e, 'pers') * e.plantilla.filter(p => !p.beca).length + norma(e, 'nom') * nomina, otros: norma(e, 'pv') * Math.max(0, ventas) + norma(e, 'fijo') })
+export const cuestaNormas = (e: Empresa, nomina: number, ventas: number) => ({ gente: norma(e, 'pers') * (e.plantilla.filter(p => !p.beca).length + enGrupos(e)) + norma(e, 'nom') * nomina, otros: norma(e, 'pv') * Math.max(0, ventas) + norma(e, 'fijo') })
 /* ---------- personas ---------- */
 export const gentes = (e: Empresa, d: Dep) => e.plantilla.filter(p => d.pu.includes(p.puesto))
 /** Quien manda en el departamento: el cargo más alto que pueda dirigir. */
 export const jefe = (e: Empresa, d: Dep): Empleado | undefined => (e.frente?.[d.id] !== undefined ? gentes(e, d).find(p => p.id === e.frente![d.id]) : undefined) ?? gentes(e, d).filter(p => p.puesto === 'director' || p.puesto === 'encargado' || escalon(p).manda).sort((a, b) => catDe(b) - catDe(a) || b.prod - a.prod)[0]
 const rendir = (p: Empleado) => p.prod * rinde(p) * (.6 + p.animo / 175)
 /** Cuánta gente pide cada departamento según el tamaño. */
-export function pide(e: Empresa, d: string) { const n = e.plantilla.length + 1; return d === 'direccion' ? 1 : d === 'finanzas' ? Math.max(.6, n / 21) : d === 'rrhh' ? Math.max(.6, n / 27) : d === 'legal' ? Math.max(.6, n / 42) : d === 'marketing' ? Math.max(.7, n / 13) : d === 'negocio' ? Math.max(.7, n / 9) : d === 'clientes' ? Math.max(.7, n / 9) : d === 'riesgos' ? Math.max(.7, n / 14 + (e.op.aum ?? 0) / 7e7) : d === 'tecnologia' ? Math.max(.8, n / 14) : Math.max(1, n * .42) }
-const cub = (e: Empresa, pu: string[], d: string) => { let s = 0; for (const p of e.plantilla) if (pu.includes(p.puesto)) s += rendir(p); return s ? s / pide(e, d) : 0 }
+export function pide(e: Empresa, d: string) { const g = gente(e) + 1, n = d === 'direccion' || g < 80 ? g : 80 + (g - 80) * (e.modelo === 'industria' || e.modelo === 'local' ? .16 : .5); return d === 'direccion' ? 1 : d === 'estudios' ? Math.max(.7, n / 60) : d === 'finanzas' ? Math.max(.6, n / 21) : d === 'rrhh' ? Math.max(.6, n / 27) : d === 'legal' ? Math.max(.6, n / 42) : d === 'marketing' ? Math.max(.7, n / 13) : d === 'negocio' ? Math.max(.7, n / 9) : d === 'clientes' ? Math.max(.7, n / 9) : d === 'riesgos' ? Math.max(.7, n / 14 + (e.op.aum ?? 0) / 7e7) : d === 'tecnologia' ? Math.max(.8, n / 14) : Math.max(1, n * .42) }
+const cub = (e: Empresa, pu: string[], d: string) => { let s = 0; for (const p of e.plantilla) if (pu.includes(p.puesto)) s += rendir(p); if (e.grupos) for (const g of e.grupos) if (pu.includes(g.puesto)) s += g.n * g.prod * (.6 + g.animo / 175); return s ? s / pide(e, d) : 0 }
 export const cubre = (e: Empresa, d: Dep) => cub(e, d.pu, d.id)
 /** A partir de una docena de personas, lo que antes se arreglaba hablando necesita a alguien que se ocupe. */
-export const hueco = (e: Empresa) => lim((e.plantilla.length - 11) / 26, 0, 1)
+export const hueco = (e: Empresa) => lim((gente(e) - 11) / 26, 0, 1)
 export function modDeps(e: Empresa): Mod | null {
   if (!e.plantilla.length) return null; const c = (p: string, d: string) => Math.min(1, cub(e, [p], d)), fin = c('financiero', 'finanzas'), hu = hueco(e), leg = c('abogado', 'legal'), dis = e.modelo === 'saas' || e.modelo === 'producto' ? c('disenador', 'legal') : 0, ges = e.modelo === 'inmo' ? c('gestor', 'marketing') : 0, mk = e.modelo === 'inmo' || e.modelo === 'participada' || e.modelo === 'fondo' ? c('marketing', 'marketing') : 0, ven = e.modelo === 'inmo' || e.modelo === 'participada' ? c('comercial', 'negocio') : 0
   if (!fin && !hu && !leg && !dis && !ges && !mk && !ven) return null
@@ -53,10 +54,10 @@ export const maxProyectos = (e: Empresa) => 2 + Math.min(2, Math.floor(depsDe(e)
 /* ---------- tareas ---------- */
 export const tareasDe = (e: Empresa, dep: string) => TAREAS.filter(t => t.dep === dep && (!t.solo || t.solo.includes(e.modelo)) && !t.no?.includes(e.modelo))
 const ventasMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.ventas) / u.length : 0 }
-export const cuestaTarea = (S: Estado, e: Empresa, t: Tarea) => ((t.e ?? 0) + (t.pp ?? 0) * (e.plantilla.length + 1)) * S.macro.precios + (t.nom ?? 0) * suma(e.plantilla, p => p.sueldo) + (t.pv ?? 0) * ventasMes(e)
+export const cuestaTarea = (S: Estado, e: Empresa, t: Tarea) => ((t.e ?? 0) + (t.pp ?? 0) * (gente(e) + 1)) * S.macro.precios + (t.nom ?? 0) * nomina(e) + (t.pv ?? 0) * ventasMes(e)
 /** Por qué no se puede ahora, o nada si se puede. */
 export function pegaTarea(S: Estado, e: Empresa, t: Tarea): string | null {
-  const f = t.cada - (S.dia - (e.usos?.[t.id] ?? -9999)), c = cuestaTarea(S, e, t); if (f > 0) return `Otra vez en ${f} días`; if (t.pl && e.plantilla.length < t.pl) return t.pl === 1 ? 'Cuando haya equipo' : `Con ${t.pl} personas`
+  const f = t.cada - (S.dia - (e.usos?.[t.id] ?? -9999)), c = cuestaTarea(S, e, t); if (f > 0) return `Otra vez en ${f} días`; if (t.pl && gente(e) < t.pl) return t.pl === 1 ? 'Cuando haya equipo' : `Con ${t.pl} personas`
   if (t.ventas && ventasMes(e) < redondo(t.ventas * S.macro.precios)) return `Con ${eur(redondo(t.ventas * S.macro.precios))} de ventas al mes`; if (t.nom && !e.plantilla.some(p => p.sueldo > 0)) return 'Con alguien en nómina'; if (e.op?.fase === 'desarrollo' && (t.dep === 'marketing' || t.dep === 'negocio') && t.id !== 'cien') return 'Cuando esté lanzada'
   if ((t.f.esp === 'cobrar' || t.f.esp === 'adelantar') && !e.porCobrar.length) return 'Nadie os debe nada'; if (t.f.esp === 'evaluar' && e.plantilla.every(p => p.sabido && (p.vis ?? 2) > 1) && !t.f.prod) return 'Ya los conocéis bien'
   return c && e.caja + (e.bolsillo ? Math.max(0, S.j.efectivo) : 0) < c * 1.21 ? `Cuesta ${eur(c * 1.21)}` : null

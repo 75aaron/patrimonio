@@ -1,4 +1,5 @@
 import type { Empresa, Estado } from './tipos.ts'
+import { costeFase, cubierta, faseDe, ind, rentaUnidad, unidades } from './industria.ts'
 import { eur, suma } from './base.ts'
 import { PROV, encajeVisible, gastoFijo } from './empresa.ts'
 import { enCurso, mesa, nota100 } from './mesa.ts'
@@ -40,9 +41,17 @@ export function consejo(S: Estado, e: Empresa): { x: string; t?: string; mal?: b
     if (mc < 0) return { x: 'Pierdes dinero con cada cliente. Sube precios o baja la calidad del producto.', t: 'dia', mal: true }
     if (o.colas > .3 && gente >= aforo * .95) return { x: 'Te quedas pequeño: hay cola casi todos los días. Sube precios un poco o abre otro local.', t: 'oficina' }
     if (hay > nec * 1.7 && e.plantilla.length > 1 && gasto) return { x: `Hay más manos que trabajo: sois ${n1(hay)} y bastaría con ${n1(nec)}.`, t: 'equipo' }
-    if (rel > 1.18 && e.satis < 62) return { x: `Cobras un ${Math.round((rel - 1) * 100)} % más que los demás sin dar más. Baja precios o sube la calidad.`, t: 'dia' }
+    if (rel > 1.18 && e.satis < 62) return { x: `Cobras un ${Math.round((rel - 1) * 100)} % más que los demás sin dar más. Baja precios o sube la calidad.`, t: 'dia' }
     if (o.interior < 40) return { x: 'El local está viejo y se nota al entrar. Una reforma ligera atrae a más gente.', t: 'dia' }
     if (gasto && !o.ads && S.dia - e.abre < 400) return { x: 'Aún te conoce poca gente en el barrio. Prueba con 10 € al día en mapas y redes.', t: 'dia' }
+  }
+  if (e.modelo === 'industria') {
+    const U = unidades(e), x = ind(e), f = faseDe(e)
+    if (f && !o.f) return { x: e.caja > costeFase(S, e) ? `Toca la siguiente prueba: ${f.n[0].toLowerCase()}${f.n.slice(1)}. Cuesta ${eur(costeFase(S, e))}.` : `La siguiente prueba cuesta ${eur(costeFase(S, e))} y en la caja hay ${eur(e.caja)}. Busca inversores o mete dinero.`, t: 'dia', mal: e.caja < costeFase(S, e) }
+    if (f) return null; if (!U && !o.ped.length) return { x: `Todavía no tenéis ${x.u[1]}. Sin eso no se vende nada.`, t: 'dia' }
+    if (U && cubierta(e) < .85) return { x: `Falta gente: solo podéis usar el ${Math.round(cubierta(e) * 100)} % de lo que tenéis.`, t: 'equipo', mal: true }
+    if (U && o.occ < x.occ * .72 && S.dia - e.abre > 200) return { x: 'Sobra sitio. Baja el precio, gasta más en publicidad o reduce el tamaño.', t: 'dia', mal: gasto > 0 }
+    if (U && !gasto && o.occ > x.occ * .97 && !o.ped.length && rentaUnidad(S, e) > 0) return { x: `Vais llenos y cada ${x.u[0]} deja unos ${eur(rentaUnidad(S, e))} al mes. Es buen momento para crecer.`, t: 'dia' }
   }
   if (e.modelo === 'saas') { if (o.fase === 'desarrollo') return horas < 15 && !e.plantilla.some(p => p.puesto === 'programador') ? { x: 'El producto avanza muy despacio. Dale más horas o contrata a alguien que programe.', t: 'equipo' } : null; if (!o.ads && o.clientes < 30) return { x: 'El producto ya funciona. Ahora hacen falta clientes: céntrate en vender o prueba con anuncios.', t: 'dia' } }
   if (e.modelo === 'servicios') { const p = o.proy as any[]; if (!p.length) return { x: e.alta === false ? 'Busca el primer encargo: dedica horas, baja algo el precio y amplía contactos en Vida.' : 'No tienes encargos. Más horas, un precio algo más bajo o unos anuncios traen los primeros.', t: 'dia' }; if (p.filter(q => S.dia > q.fin).length > 1) return { x: 'Llegas tarde a varias entregas y eso cuesta fama. Contrata, subcontrata o acepta menos trabajo.', t: 'equipo', mal: true } }

@@ -2,7 +2,7 @@ import { RUTA } from '../ruta.ts'
 import type { ComponentChildren as Hijos } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { eur } from '../motor/base.ts'
-import { va } from './juego.ts'
+import { J, pinta, va } from './juego.ts'
 import { I } from './iconos.tsx'
 export const n0 = (v: number) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' as any }).replace('-', '−')
 export const n1 = (v: number, d = 1) => v.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−')
@@ -18,8 +18,8 @@ export const Tabs = ({ l, a, on }: { l: [string, string][]; a: string; on: (k: s
 }
 /** Cabecera de panel: con foto, con icono o solo con flecha de volver. */
 export const Cab = ({ t, x, atras, foto, ic, pre, children }: { t: Hijos; x?: Hijos; atras?: () => void; foto?: string; ic?: string; pre?: Hijos; children?: Hijos }) => {
-  const v = atras && <button class="cerrar" aria-label="Volver" onClick={atras}><I n="atras" /></button>, c = <button class="cerrar" aria-label="Cerrar panel" onClick={() => va({ p: 'ciudad' })}><I n="cierra" t={17} /></button>, tx = <div><h1>{t}</h1>{x && <p>{x}</p>}</div>
-  return foto ? <div class="cab foto"><img src={`${RUTA}foto/${foto}.webp`} alt="" draggable={false} /><div class="botones"><span>{v}</span>{c}</div><div class="sobre">{pre}{tx}{children}</div></div> : <div class="cab">{v}{pre ?? (ic && !atras ? <span class="marca oct"><I n={ic} t={25} /></span> : null)}{tx}{children}{c}</div>
+  const v = atras && <button class="cerrar" aria-label="Volver" onClick={atras}><I n="atras" /></button>, m = !document.documentElement.dataset.f && innerWidth > 1180 && <button class="mas2" aria-label={J.ancho ? 'Encoger el panel' : 'Ampliar el panel'} title={J.ancho ? 'Encoger' : 'Ampliar'} aria-pressed={J.ancho} onClick={() => { J.ancho = !J.ancho; try { localStorage.setItem('ancho', J.ancho ? '1' : '') } catch { } pinta() }}><I n={J.ancho ? 'encoge' : 'amplia'} t={17} /></button>, c = <button class="cerrar" aria-label="Cerrar panel" onClick={() => va({ p: 'ciudad' })}><I n="cierra" t={17} /></button>, tx = <div><h1>{t}</h1>{x && <p>{x}</p>}</div>
+  return foto ? <div class="cab foto"><img src={`${RUTA}foto/${foto}.webp`} alt="" draggable={false} /><div class="botones"><span>{v}</span><span>{m}{c}</span></div><div class="sobre">{pre}{tx}{children}</div></div> : <div class="cab">{v}{pre ?? (ic && !atras ? <span class="marca oct"><I n={ic} t={25} /></span> : null)}{tx}{children}{m}{c}</div>
 }
 export const Seg = ({ l, a, on, lleno }: { l: [string, string][]; a: string; on: (k: string) => void; lleno?: boolean }) => <div class={`seg ${lleno ? 'lleno' : ''}`} role="tablist">{l.map(([k, t]) => <button role="tab" aria-selected={k === a} class={k === a ? 'on' : ''} onClick={() => on(k)}>{t}</button>)}</div>
 /** Anillo de 0 a 100. */

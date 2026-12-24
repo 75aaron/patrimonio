@@ -98,10 +98,10 @@ export function bolsaDia(S: Estado, W: Record<string, number>) {
 }
 /** Una empresa publica sus cuentas: cambia lo que gana, y el precio se mueve por lo que no se esperaba. */
 function presenta(S: Estado, i: number, idio: number) {
-  const B = S.bolsa, v = VALORES[i], sor = normal(S, 0, .055 + idio * .1); B.q[i] = lim(B.q[i] + sor, -1.6, 1.4); B.x[i] += sor * .55
+  const B = S.bolsa, v = VALORES[i], sor = normal(S, 0, .055 + idio * .1), peso = (idio * idio * .42 + (v.div ?? 0) * .6) / 4 /* la acción media se queda por detrás del índice: lo que gana la bolsa lo ganan unas pocas */; B.q[i] = lim(B.q[i] + sor - peso, -1.6, 1.4); B.x[i] += sor * .55 - peso
   const obj = crecido(S, i) + B.q[i] + .5 * B.s[v.s] + .7 * temas(S, i) + (PETROLEO[v.t] ?? 0) * B.br + S.mundo.ciclo * lim(v.beta, .3, 2)
   B.rep[i] += (obj - B.rep[i]) * .28 + sor * .3; const t = B.trim[i]; t.push(+B.rep[i].toFixed(4)); if (t.length > 5) t.shift()
-  if ((S.sigue.includes(v.t) || Object.values(S.carteras).some(c => c[v.t])) && (Math.abs(sor) > .035)) nota(S, 'empresa', `${v.n} ${sor > 0 ? 'gana más de lo que se esperaba' : 'gana menos de lo que se esperaba'}`, `La acción ${sor > 0 ? 'sube' : 'cae'} un ${Math.abs(sor * 55).toFixed(1).replace('.', ',')} % tras presentar resultados.`, { v: [v.t] })
+  if ((S.sigue.includes(v.t) || Object.values(S.carteras).some(c => c[v.t])) && (Math.abs(sor) > .035)) nota(S, 'empresa', `${v.n} ${sor > 0 ? 'gana más de lo que se esperaba' : 'gana menos de lo que se esperaba'}`, `La acción ${sor > 0 ? 'sube' : 'cae'} un ${Math.abs(sor * 55).toFixed(1).replace('.', ',')} % tras presentar resultados.`, { v: [v.t] })
 }
 /* ---------- la cuenta de valores: historia, órdenes y aportaciones ---------- */
 export const inv = (S: Estado, c: Cuenta): Inversion => (S.inv[c] ??= { h: [], ops: [], real: 0, div: 0, com: 0 })

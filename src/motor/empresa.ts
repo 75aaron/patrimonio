@@ -1,9 +1,16 @@
 import { empujeDe } from './exterior.ts'
+import { adelanta } from './momento.ts'
+import { diaIndustria, enPlanta, montaIndustria, valorPruebas, valorUnidad } from './industria.ts'
 import { caraNombre } from '../datos/caras.ts'
 import type { Empleado, Empresa, Estado, Plan0 } from './tipos.ts'
 import { activas, elige, entre, entero, eur, id, lim, normal, nota, opera, poisson, prob, suma, viva, fecha } from './base.ts'
 import { cuestaNormas, cuidado, diaDeps, mesDeps, norma, normaPor } from './departamentos.ts'
 import { diaMesa, gestionado, liquidaMesa, arrancaMesa } from './mesa.ts'
+import { cierraLibros } from './libros.ts'
+import { cuantos, enGrupos, gente, nomina, rindeGrupo } from './gente.ts'
+import { mesGrupos } from './personas.ts'
+import { cargaSS, tipoIS } from './politica.ts'
+import { apunta } from './mando.ts'
 import { valorCartera } from './bolsa.ts'
 import { cargo, catDe, escalon, rinde, vale } from '../datos/carrera.ts'
 import { PUESTOS, negocio, type Negocio, type Partida } from '../datos/negocios.ts'
@@ -52,6 +59,7 @@ function monta(S: Estado, e: Empresa) {
   const x = negocio(e.neg).x
   if (e.modelo === 'producto') e.op = { precio: x.pvp, coste: 0, calidad: 0, stock: 0, pedidos: [], ads: 0, clientes: 0, web: 45, prov: 'portugal', tresPL: false, auto: false, ped30: 0, ped: 0, vis: 0, dev: 0, enc: Math.exp(normal(S, -.06, .3)), giros: 0 }
   if (e.modelo === 'saas') e.op = { precio: x.precio, fase: 'desarrollo', pm: 0, need: x.mvp, calidad: 0, clientes: 0, ads: 0, altas: 0, bajas: 0, ronda: null, rondas: 0, foco: 'producto', vis: 0, enc: Math.exp(normal(S, -.42, .62)), giros: 0 }
+  if (e.modelo === 'industria') montaIndustria(S, e)
   if (e.modelo === 'servicios') e.op = { tarifa: 1, fama: 8, proy: [], ads: 0, leads: 0, ganados: 0, max: 9, hechos: 0, subc: true }
 }
 export function fundar(S: Estado, negId: string, nombre: string, forma: 'autonomo' | 'sl', capital: number, distr = 'sm', ajeno = 0, plan?: Plan0, loc?: Loc): Empresa | string {
@@ -75,12 +83,12 @@ export function fundar(S: Estado, negId: string, nombre: string, forma: 'autonom
 /** Horas que rindes: fuera o de baja no hay ninguna, y sin ánimo cunden menos. */
 export const horas = (S: Estado, e: Empresa) => S.j.baja > 0 || S.j.fuera || !opera(e) ? 0 : (S.j.horas[e.id] ?? 0) * Math.min(1.12, .8 + (S.j.animo ?? 62) / 310)
 export const animoJefe = (S: Estado) => .55 + .45 * lim(S.j.energia / 55, 0, 1)
-export const cap = (e: Empresa) => e.modelo === 'local' ? 999 : Math.floor(LOCALES.find(l => l.id === e.local)!.cap * normaPor(e, 'cupo'))
-export const apretado = (e: Empresa) => e.plantilla.length + 1 > cap(e) ? .74 : 1
+export const cap = (e: Empresa) => e.modelo === 'local' ? 99999 : (e.modelo === 'industria' ? enPlanta(e) : 0) + Math.floor((LOCALES.find(l => l.id === e.local)!.cap + (e.otras?.length ? suma(e.otras, o => o.n * LOCALES.find(l => l.id === o.l)!.cap) : 0)) * normaPor(e, 'cupo'))
+export const apretado = (e: Empresa) => gente(e) + 1 > cap(e) ? .74 : 1
 /** Lo que saca adelante la gente de un oficio: cómo trabaja cada uno, su escalón, su ánimo y si alguien les dirige. */
-export const equipo = (e: Empresa, puesto: string) => { const L = e.plantilla.filter(p => p.puesto === puesto); return L.length ? suma(L, p => p.prod * rinde(p) * (.6 + p.animo / 175)) * apretado(e) * (1 + prodOficina(e) + niv(e, 'equipo') * .1 + norma(e, 'prod') + (L.length > 2 && L.some(p => escalon(p).manda) ? .06 : 0)) : 0 }
+export const equipo = (e: Empresa, puesto: string) => { const L = e.plantilla.filter(p => p.puesto === puesto), g = e.grupos?.length ? rindeGrupo(e, puesto) : 0; return L.length || g ? (suma(L, p => p.prod * rinde(p) * (.6 + p.animo / 175)) + g) * apretado(e) * (1 + prodOficina(e) + niv(e, 'equipo') * .1 + norma(e, 'prod') + (L.length > 2 && L.some(p => escalon(p).manda) ? .06 : 0)) : 0 }
 export const alquilerLocal = (S: Estado, e: Empresa) => { const p = S.inmuebles.find(i => i.para === e.id && i.uso === 'propio'); if (!p) return alquiler0(S, e); const m = e.modelo === 'local' ? suma(e.op.tiendas as any[], t => t.m2) : LOCALES.find(l => l.id === e.local)!.m2; return alquiler0(S, e) * Math.max(0, 1 - p.m2 / Math.max(1, m)) }
-const alquiler0 = (S: Estado, e: Empresa) => { if (e.modelo === 'local') return suma(e.op.tiendas as any[], t => rentaLocal(S, negocio(e.neg), t)); const l = LOCALES.find(l => l.id === e.local)!; return e.local === 'casa' ? 0 : e.local === 'coworking' ? l.renta * (e.plantilla.length + 1) * S.macro.alquiler : l.m2 * distrito(e.distrito).oficina * S.macro.alquiler * 1.18 }
+const alquiler0 = (S: Estado, e: Empresa) => { if (e.modelo === 'local') return suma(e.op.tiendas as any[], t => rentaLocal(S, negocio(e.neg), t)); const l = LOCALES.find(l => l.id === e.local)!; return e.local === 'casa' ? 0 : e.local === 'coworking' ? l.renta * (gente(e) + 1) * S.macro.alquiler : l.m2 * distrito(e.distrito).oficina * S.macro.alquiler * 1.18 + (e.otras?.length ? suma(e.otras, o => o.n * LOCALES.find(l => l.id === o.l)!.m2 * distrito(o.d).oficina) * S.macro.alquiler * 1.18 : 0) }
 /** Lo que se paga por ese puesto en este sector. */
 export const sueldoDe = (e: Empresa, puesto: string): number => { const x = negocio(e.neg)?.x; return x?.puesto === puesto && x.sueldo ? x.sueldo : PUESTOS[puesto].sueldo }
 export interface Candidato { cat?: number; n: string; puesto: string; sueldo: number; prod: number; cv: number; frase: string; cara: string }
@@ -90,10 +98,10 @@ export function candidatos(S: Estado, e: Empresa, puesto: string): Candidato[] {
   for (let i = 0; i < n; i++) { const prod = lim(normal(S, .86 + im / 480 + reputacion(S) / 900, .24), .3, 1.7), cv = lim(prod + normal(S, 0, .2), .3, 1.7); let nom = elige(S, NOMBRES); for (let k = 0; k < 8 && [...e.plantilla, ...out].some(p => p.n === nom); k++) nom = elige(S, NOMBRES); out.push({ n: nom, cara: caraNombre(nom, [S.j.aspecto.cara, ...e.plantilla.map(p => p.cara), ...out.map(p => p.cara)]), puesto, prod, cv, sueldo: Math.round(Math.max(SMI, P.sueldo * S.macro.sueldos * (.72 + .3 * cv + entre(S, -.05, .07)) * (e.local === 'casa' ? 1.06 : 1)) / 100) * 100, frase: elige(S, FR) }) }
   return out
 }
-export function contratar(S: Estado, e: Empresa, c: Candidato): Empleado { const p = { id: ++S.cont, n: c.n, puesto: c.puesto, sueldo: c.sueldo, prod: c.prod, animo: 72, desde: S.dia, sabido: false, cara: c.cara } as Empleado; if (c.cat !== undefined) p.cat = c.cat; e.plantilla.push(p); nota(S, 'tuyo', `${c.n} entra en ${e.n}`, `${cargo(p)}, ${eur(c.sueldo)} brutos al año.`); if (c.puesto === 'director') e.delega = true; return p }
+export function contratar(S: Estado, e: Empresa, c: Candidato, calla = false): Empleado { const p = { id: ++S.cont, n: c.n, puesto: c.puesto, sueldo: c.sueldo, prod: c.prod, animo: 72, desde: S.dia, sabido: false, cara: c.cara } as Empleado; if (c.cat !== undefined) p.cat = c.cat; e.plantilla.push(p); if (!calla) nota(S, 'tuyo', `${c.n} entra en ${e.n}`, `${cargo(p)}, ${eur(c.sueldo)} brutos al año.`); if (c.puesto === 'director') e.delega = true; return p }
 export const indemniza = (S: Estado, p: Empleado) => p.beca || S.dia - p.desde < 60 ? p.sueldo / 24 : p.sueldo / 365 * 33 * Math.max(.12, (S.dia - p.desde) / 365) + p.sueldo / 365 * 15
-export function despedir(S: Estado, e: Empresa, pid: number) { const p = e.plantilla.find(x => x.id === pid); if (!p) return; const c = indemniza(S, p); gasta(S, e, c, 'personal', 0); e.plantilla = e.plantilla.filter(x => x !== p); for (const q of e.plantilla) q.animo = lim(q.animo - 7, 0, 100); S.j.prestigio = lim(S.j.prestigio - .6, 0, 100); if (p.puesto === 'director') e.delega = e.plantilla.some(x => x.puesto === 'director'); nota(S, 'tuyo', `${p.n} deja ${e.n}`, `Indemnización de ${eur(c)}.`) }
-export const costeMensual = (e: Empresa) => suma(e.plantilla, p => p.sueldo / 12 * (p.beca ? 1.02 : 1 + SS_EMPRESA[PUESTOS[p.puesto].ss ?? 'oficina'])) + (e.sueldoPropio ? e.sueldoPropio / 12 + 315 : 0) + (e.pol ? (c => c.gente + c.otros)(cuestaNormas(e, suma(e.plantilla, p => p.sueldo) / 12, suma(e.meses.slice(-3), m => m.ventas) / 3)) : 0)
+export function despedir(S: Estado, e: Empresa, pid: number, calla = false) { const p = e.plantilla.find(x => x.id === pid); if (!p) return; const c = indemniza(S, p); gasta(S, e, c, 'personal', 0); e.plantilla = e.plantilla.filter(x => x !== p); for (const q of e.plantilla) q.animo = lim(q.animo - 7, 0, 100); S.j.prestigio = lim(S.j.prestigio - .6, 0, 100); if (p.puesto === 'director') e.delega = e.plantilla.some(x => x.puesto === 'director'); if (!calla) nota(S, 'tuyo', `${p.n} deja ${e.n}`, `Indemnización de ${eur(c)}.`) }
+export const costeMensual = (e: Empresa) => suma(e.plantilla, p => p.sueldo / 12 * (p.beca ? 1.02 : 1 + SS_EMPRESA[PUESTOS[p.puesto].ss ?? 'oficina'])) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.sueldo) / 12 * 1.315 : 0) + (e.sueldoPropio ? e.sueldoPropio / 12 + 315 : 0) + (e.pol ? (c => c.gente + c.otros)(cuestaNormas(e, nomina(e) / 12, suma(e.meses.slice(-3), m => m.ventas) / 3)) : 0)
 /* ---------- competencia ---------- */
 /** De 0,1 a 1,9: cuánto te elige el cliente frente a los rivales (1 = igual que ellos). */
 export function compite(S: Estado, e: Empresa, precioRel: number, calidad: number) {
@@ -110,8 +118,8 @@ export const publicidad = (S: Estado, e: Empresa) => { const pide = e.op.ads ?? 
 export const crece = (e: Empresa, esfuerzoDia: number, esc = 60) => { esfuerzoDia += niv(e, 'marca') * 70; e.marca = lim(e.marca + (1.9 * Math.log1p(esfuerzoDia * 30 / (esc * Math.exp(e.marca * .082))) - 1.25) / 30, 1, 100) }
 /** Gente que hace falta para llevar bien una empresa de este tamaño; por debajo, todo empieza a fallar. */
 export const necesaria = (S: Estado, e: Empresa) => { const v = suma(e.meses.slice(-3), m => m.ventas) * 4 / S.macro.precios; return e.modelo === 'producto' ? v / 235000 : e.modelo === 'saas' ? v / 125000 + e.op.clientes / (negocio(e.neg).x.precio > 100 ? 90 : negocio(e.neg).x.precio > 20 ? 900 : 9000) : 0 }
-export const estructura = (S: Estado, e: Empresa) => { if (e.modelo === 'local') return lim(manos(S, e) / Math.max(.3, manosPide(e)), .25, 1); const n = necesaria(S, e); if (n < 1) return 1; return lim((horas(S, e) / 38 + suma(e.plantilla, p => p.prod * rinde(p) * (p.puesto === 'director' ? 2.2 : 1)) * apretado(e)) / n, .25, 1) }
-const coordina = (e: Empresa) => { const n = e.plantilla.length, d = e.plantilla.some(p => p.puesto === 'director') ? .45 : 1; return 1 / (1 + .02 * d * Math.max(0, n - 4)) }
+export const estructura = (S: Estado, e: Empresa) => { if (e.modelo === 'local') return lim(manos(S, e) / Math.max(.3, manosPide(e)), .25, 1); const n = necesaria(S, e); if (n < 1) return 1; return lim((horas(S, e) / 38 + (suma(e.plantilla, p => p.prod * rinde(p) * (p.puesto === 'director' ? 2.2 : 1)) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.prod) : 0)) * apretado(e)) / n, .25, 1) }
+const coordina = (e: Empresa) => { const n = gente(e), d = e.plantilla.some(p => p.puesto === 'director') ? .45 : 1; return 1 / (1 + .02 * d * (Math.max(0, Math.min(n, 40) - 4) + Math.max(0, n - 40) ** .5)) }
 /* ---------- marca propia ---------- */
 function diaProducto(S: Estado, e: Empresa) {
   const x = negocio(e.neg).x, o = e.op, M = S.macro, m = fecha(S.dia).getUTCMonth(), h = horas(S, e) / 7 * animoJefe(S), hab = S.j.hab.ventas
@@ -170,7 +178,7 @@ export const encajeVisible = (e: Empresa): null | { n: string; k: number } => { 
 /* ---------- servicios ---------- */
 const CLI = ['Clínica Bonanova', 'Hotel Rec', 'Grup Vallès', 'Restaurant Nou', 'Farmàcia Puig', 'Escola Mar Bella', 'Òptica Diagonal', 'Fustes Garraf', 'Immobles Sant Pau', 'Cellers Penedès', 'Tallers Badal', 'Bufet Roca', 'Transports Llobregat', 'Gimnàs Clot', 'Sanitas Barcelona', 'Moritz', 'Ajuntament', 'Port de Barcelona', 'Joieria Rambla', 'Comunitat de veïns']
 export function nuevoProyecto(S: Estado, e: Empresa, valor: number, cliente?: string, riesgo = 1) {
-  const x = negocio(e.neg).x, base = valor / e.op.tarifa / mods(e).hora, hrs = base * (1 - x.mat) / x.hora * entre(S, .85, 1.1), fuerza = Math.max(20, (horas(S, e) * .55 + e.plantilla.filter(p => p.puesto === x.puesto).length * negocio(e.neg).x.util))
+  const x = negocio(e.neg).x, base = valor / e.op.tarifa / mods(e).hora, hrs = base * (1 - x.mat) / x.hora * entre(S, .85, 1.1), fuerza = Math.max(20, (horas(S, e) * .55 + cuantos(e, x.puesto) * negocio(e.neg).x.util))
   const p = { id: ++S.cont, c: cliente ?? elige(S, CLI), valor, hrs, hec: 0, mat: base * x.mat, sorp: prob(S, x.riesgo * riesgo) ? entre(S, 1.12, 1.6) : entre(S, .94, 1.08), fin: Math.round(S.dia + 14 + (hrs + suma(e.op.proy, (q: any) => q.hrs - q.hec)) / fuerza * 7 * 1.35), ini: S.dia }
   if (e.alta === false) darAlta(S, e)
   const ad = valor * x.adel; e.caja += ad * 1.21; e.ivaRep += ad * .21; e.op.proy.push(p); return p
@@ -180,8 +188,8 @@ function diaServicios(S: Estado, e: Empresa) {
   const pend = suma(o.proy, (p: any) => p.hrs * p.sorp - p.hec), ofi = equipo(e, x.puesto) * coordina(e), fuerza = hw * .55 * (.35 + hab / 85) + ofi * x.util, libre = pend / Math.max(8, fuerza) < o.max
   const k = mods(e), hv = hw * (pend > 0 ? .4 : .75), img = imagenEmpresa(S, e), dem = sector(S, e) * tend(S, e) * k.dem
   const leads = x.leads / 30 * (.62 + o.fama / 52 + S.j.red / 95) * (.22 + hv / 38 * (.5 + S.j.hab.ventas / 110) + equipo(e, 'comercial') * .85) * dem + visitas(e, ads, 42 * M.ads, 45, k) + niv(e, 'marca') * .12
-  const n = poisson(S, leads); o.leads = o.leads * (29 / 30) + n
-  for (let i = 0; i < n; i++) if (libre) { const mult = compite(S, e, o.tarifa, 40 + o.fama * .42); if (prob(S, lim(.27 * mult * k.af * k.conv * llega(k, 40 + o.fama * .5, o.fama) * (.72 + img / 160), .02, .74))) { const talla = (1 + o.fama / 95) ** 1.4 * (1 + Math.sqrt(e.plantilla.length) * .12), v = x.valor * k.ref * M.precios * o.tarifa * talla * Math.exp(normal(S, -.12, .5)); const p = nuevoProyecto(S, e, v); o.ganados++; if (v > x.valor * k.ref * 2.2) nota(S, 'tuyo', `${e.n} gana un encargo de ${eur(v)}`, p.c) } }
+  const esc = Math.max(1, leads / 2.5) /* a cierto tamaño ya no llegan más encargos, llegan más grandes */, n = poisson(S, leads / esc); o.leads = o.leads * (29 / 30) + n
+  for (let i = 0; i < n; i++) if (libre) { const mult = compite(S, e, o.tarifa, 40 + o.fama * .42); if (prob(S, lim(.27 * mult * k.af * k.conv * llega(k, 40 + o.fama * .5, o.fama) * (.72 + img / 160), .02, .74))) { const talla = (1 + o.fama / 95) ** 1.4 * (1 + Math.sqrt(gente(e)) * .12) * esc, v = x.valor * k.ref * M.precios * o.tarifa * talla * Math.exp(normal(S, -.12, .5)); const p = nuevoProyecto(S, e, v); o.ganados++; if (v > x.valor * k.ref * 2.2) nota(S, 'tuyo', `${e.n} gana un encargo de ${eur(v)}`, p.c) } }
   if (dw > 0 && dw < 6 && o.proy.length) {
     let hd = (hw * .55 * (.35 + hab / 85) + ofi * x.util) / 5; sube(S, negocio(e.neg).hab as any, hw / 7 * .6)
     // si no llegas, subcontratas autónomos: salva el plazo a cambio de casi todo el margen
@@ -206,18 +214,18 @@ export function diaEmpresa(S: Estado, e: Empresa) {
   if (e.estado === 'tramite') { if (S.dia >= e.abre) { if (e.modelo !== 'fondo' || S.dia >= e.op.permiso) { e.estado = 'activa'; nota(S, 'bien', `${e.n} ya puede operar`, e.modelo === 'fondo' ? 'La CNMV os da permiso para llevar el dinero de otros.' : undefined); S.aviso.push({ t: `${e.n} abre`, d: S.dia }) } } else if (e.modelo !== 'fondo') return }
   if (!opera(e)) return
   diaPlan(S, e); diaDeps(S, e); if (e.modelo === 'fondo') diaMesa(S, e)
-  if (e.modelo === 'producto') diaProducto(S, e); else if (e.modelo === 'saas') diaSaas(S, e); else if (e.modelo === 'servicios') diaServicios(S, e); else if (e.modelo === 'local') diaLocal(S, e)
+  if (e.modelo === 'producto') diaProducto(S, e); else if (e.modelo === 'saas') diaSaas(S, e); else if (e.modelo === 'servicios') diaServicios(S, e); else if (e.modelo === 'local') diaLocal(S, e); else if (e.modelo === 'industria') diaIndustria(S, e)
   if (e.porCobrar.length) { for (const c of e.porCobrar) if (c.v <= S.dia) e.caja += c.e; e.porCobrar = e.porCobrar.filter(c => c.v > S.dia) }
   if (e.porPagar.length) { for (const c of e.porPagar) if (c.v <= S.dia) e.caja -= c.e; e.porPagar = e.porPagar.filter(c => c.v > S.dia) }
   if (e.caja < 0 && e.bolsillo && S.j.efectivo > 0) { const k = Math.min(-e.caja, S.j.efectivo); S.j.efectivo -= k; e.caja += k; e.invertido += k; e.op.tuyo = (e.op.tuyo ?? 0) + k }
   e.rojo = e.caja < 0 ? e.rojo + 1 : 0
 }
-const KPI = (S: Estado, e: Empresa) => e.modelo === 'producto' ? e.op.ped30 : e.modelo === 'saas' ? e.op.clientes : e.modelo === 'servicios' ? suma(e.op.proy, (p: any) => p.valor) : e.modelo === 'fondo' ? gestionado(e) : e.modelo === 'local' ? (negocio(e.neg).x.cuota ? e.op.clientes : e.op.vis) : e.modelo === 'inmo' ? S.inmuebles.filter(i => i.de === e.id).length : e.op.ventas
+const KPI = (S: Estado, e: Empresa) => e.modelo === 'producto' ? e.op.ped30 : e.modelo === 'saas' ? e.op.clientes : e.modelo === 'servicios' ? suma(e.op.proy, (p: any) => p.valor) : e.modelo === 'fondo' ? gestionado(e) : e.modelo === 'local' ? (negocio(e.neg).x.cuota ? e.op.clientes : e.op.vis) : e.modelo === 'inmo' ? S.inmuebles.filter(i => i.de === e.id).length : e.modelo === 'industria' ? e.op.occ * 100 : e.op.ventas
 /** Gestoría, seguros y programas. Quien empieza sin nada paga lo mínimo y va subiendo con las ventas. */
 /** Lo que hay que pagar cada mes aunque no se venda nada. */
 export const gastoFijo = (S: Estado, e: Empresa) => costeMensual(e) + alquilerLocal(S, e) + (e.estado === 'activa' ? fijos(S, e) * S.macro.precios : 0)
 export function fijos(S: Estado, e: Empresa) {
-  const pag = e.plantilla.filter(p => !p.socio).length, normal = (e.forma === 'sl' ? 185 : 65) + pag * 58 + (e.modelo === 'saas' ? 140 : e.modelo === 'producto' ? 95 : 60) + (e.modelo === 'fondo' ? 3900 : 0) + (e.modelo === 'local' ? suma(tiendas(S, e), t => t.m2) * negocio(e.neg).x.fijo * 1.02 : 0); if (!e.cero) return normal
+  const pag = e.plantilla.filter(p => !p.socio).length + enGrupos(e), normal = (e.forma === 'sl' ? 185 : 65) + pag * 58 + (e.modelo === 'saas' ? 140 : e.modelo === 'producto' ? 95 : 60) + (e.modelo === 'fondo' ? 3900 : e.modelo === 'industria' ? 14000 : 0) + (e.modelo === 'local' ? suma(tiendas(S, e), t => t.m2) * negocio(e.neg).x.fijo * 1.02 : 0); if (!e.cero) return normal
   const v = e.meses.slice(-3), k = lim((v.length ? suma(v, m => m.ventas) / v.length : 0) / 6000, 0, 1), min = (e.modelo === 'producto' ? (S.dia - e.fundada < 95 ? 1 : 33) : e.modelo === 'saas' ? Math.max(0, e.op.clientes - 50) * .4 : e.alta === false ? 0 : 20) + (e.forma === 'sl' && e.alta !== false ? 60 : 0)
   return Math.min(normal, min + (normal - min) * k)
 }
@@ -225,11 +233,11 @@ export function mesEmpresa(S: Estado, e: Empresa) {
   if (!viva(e)) return
   if (e.modelo === 'participada') mesParticipada(S, e)
   // nóminas, local, gestoría, seguros y programas
-  const nom = suma(e.plantilla, p => p.sueldo / 12 * (p.beca ? 1.02 : 1 + SS_EMPRESA[PUESTOS[p.puesto].ss ?? 'oficina'])); if (nom) gasta(S, e, nom, 'personal', 0)
+  const nom = suma(e.plantilla, p => p.sueldo / 12 * (p.beca ? 1.02 : 1 + SS_EMPRESA[PUESTOS[p.puesto].ss ?? 'oficina'])) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.sueldo) / 12 * 1.315 : 0) + nomina(e) / 12 * cargaSS(S); if (nom) gasta(S, e, nom, 'personal', 0)
   if (e.sueldoPropio) { const s = e.sueldoPropio / 12; gasta(S, e, s, 'personal', 0); const neto = netoMensual(e.sueldoPropio); S.j.efectivo += neto - 315; S.j.fisc.trabajo += s; S.j.fisc.ret += s * .935 - neto }
   if (opera(e)) { const alq = alquilerLocal(S, e); if (alq) gasta(S, e, alq, 'local') } if (e.estado === 'activa') gasta(S, e, fijos(S, e) * S.macro.precios, 'otros')
   if (e.forma === 'autonomo' && e.alta !== false) { const mias = S.empresas.filter(q => viva(q) && q.forma === 'autonomo' && q.alta !== false); if (mias[0] === e) { const med = suma(mias, q => { const n = q.meses.slice(-6); return n.length ? suma(n, m => m.neto) / n.length : 0 }); gasta(S, e, cuotaAutonomo(med, (S.dia - (e.altaDia ?? e.fundada)) / 30.4), 'personal', 0) } }
-  mesDeps(S, e, suma(e.plantilla, p => p.sueldo) / 12, 1)
+  mesDeps(S, e, nomina(e) / 12, 1)
   const m = e.mes, neto = m.ventas - m.directos - m.personal - m.marketing - m.local - m.otros - m.intereses
   e.meses.push({ d: S.dia, ...m, neto, caja: e.caja, kpi: KPI(S, e) }); if (e.meses.length > 72) e.meses.shift(); e.fisc.ventas += m.ventas; e.fisc.base += neto; e.mes = mesCero()
   // ánimo, descubrir cómo trabaja cada uno, bajas voluntarias
@@ -238,9 +246,9 @@ export function mesEmpresa(S: Estado, e: Empresa) {
     if (p.socio) { if (!p.sabido && S.dia - p.desde > 85) p.sabido = true; mesSocio(S, e, p); continue }
     if (!p.sabido && S.dia - p.desde > 85) { p.sabido = true; if (p.prod < .72) nota(S, 'tuyo', `${p.n} rinde menos de lo que prometía`, e.n) }
     const mer = p.beca ? p.sueldo : sueldoDe(e, p.puesto) * vale(p) * S.macro.sueldos * (p.media ? .5 : 1) * (.72 + .3 * (p.media ? p.prod / .52 : p.prod)); p.animo += (lim(62 + (p.sueldo / mer - 1) * 90 + (apretado(e) < 1 ? -14 : 4) + prodOficina(e) * 120 + niv(e, 'equipo') * 15 + an + (p.prom ? -9 : 0) + (e.caja < 0 ? -22 : 0), 5, 96) - p.animo) * .18
-    if (prob(S, (p.animo < 45 ? .07 : p.animo < 60 ? .022 : .007) * inquieto(p) * fiel * (catDe(p) > 4 && p.puesto !== 'director' ? .7 : 1))) { e.plantilla = e.plantilla.filter(x => x !== p); if (p.puesto === 'director') e.delega = e.plantilla.some(x => x.puesto === 'director'); nota(S, 'mal', `${p.n} se va de ${e.n}`, p.animo < 55 ? 'Estaba a disgusto.' : 'Tiene otra oferta.') }
+    if (prob(S, (p.animo < 45 ? .07 : p.animo < 60 ? .022 : .007) * inquieto(p) * fiel * (catDe(p) > 4 && p.puesto !== 'director' ? .7 : 1))) { e.plantilla = e.plantilla.filter(x => x !== p); if (p.puesto === 'director') e.delega = e.plantilla.some(x => x.puesto === 'director'); if (gente(e) > 14 && catDe(p) < 4) apunta(S, e, 'rrhh', p.n, 'Se va de la empresa', p.animo < 55 ? 'Estaba a disgusto.' : 'Tiene otra oferta.', 0, true); else nota(S, 'mal', `${p.n} se va de ${e.n}`, p.animo < 55 ? 'Estaba a disgusto.' : 'Tiene otra oferta.') }
   }
-  e.clima = e.plantilla.length ? suma(e.plantilla, p => p.animo) / e.plantilla.length : 60
+  mesGrupos(S, e, an + prodOficina(e) * 120, fiel); e.clima = gente(e) ? (suma(e.plantilla, p => p.animo) + suma(e.grupos ?? [], g => g.n * g.animo)) / gente(e) : 60
   if (neto > 0) S.j.prestigio = lim(S.j.prestigio + Math.min(.55, .06 + neto / 90000) * (1 - S.j.prestigio / 100), 0, 100)
 }
 /** IVA trimestral: el dinero estaba en tu cuenta, pero no era tuyo. */
@@ -248,7 +256,7 @@ export function ivaTrimestre(S: Estado) { for (const e of S.empresas) if (viva(e
 export function cierreAnual(S: Estado, anio: number) {
   for (const e of S.empresas) if (viva(e)) { const f = e.fisc
     if (e.forma === 'autonomo') S.j.fisc.actividad += f.base * e.pct
-    else if (f.base > 0) { const usa = Math.min(f.perdidas, Math.min(1e6, f.base)); f.perdidas -= usa; f.aniosBen++; f.is = sociedades(f.base - usa, f.ventas, S.dia - e.fundada < 1600 ? f.aniosBen : 9, anio) } else f.perdidas -= f.base
+    else if (f.base > 0) { const usa = Math.min(f.perdidas, Math.min(1e6, f.base)); f.perdidas -= usa; f.aniosBen++; f.is = Math.max(0, sociedades(f.base - usa, f.ventas, S.dia - e.fundada < 1600 ? f.aniosBen : 9, anio) + (f.base - usa) * tipoIS(S)) } else f.perdidas -= f.base
     f.ventasAnt = f.ventas; f.ventas = 0; f.base = 0 }
 }
 export function pagarSociedades(S: Estado) { for (const e of S.empresas) if (viva(e) && e.fisc.is > 0) { e.caja -= e.fisc.is; nota(S, 'tuyo', `${e.n} paga ${eur(e.fisc.is)} de Impuesto de Sociedades`); e.fisc.is = 0 } }
@@ -262,9 +270,9 @@ export const aportar = (S: Estado, e: Empresa, v: number) => { if (v <= 0 || v >
 /** Sus cuentas de valores, órdenes y aportaciones desaparecen con ella. */
 export function olvida(S: Estado, e: Empresa) { for (const c of [e.id, e.id + ':p']) { delete S.carteras[c]; delete S.inv[c] } S.ordenes = S.ordenes.filter(o => o.c !== e.id && o.c !== e.id + ':p'); S.planes = S.planes.filter(p => p.c !== e.id && p.c !== e.id + ':p') }
 export function cerrar(S: Estado, e: Empresa, como: 'cierre' | 'concurso') {
-  const liq = e.modelo === 'producto' ? e.op.stock * e.op.coste * .28 : e.modelo === 'local' ? suma(e.op.tiendas as any[], t => t.m2) * negocio(e.neg).x.obra * .12 * e.op.interior / 100 : 0; for (const p of e.plantilla) e.caja -= indemniza(S, p) * (como === 'cierre' ? 1 : .6)
-  const cu = e.modelo === 'fondo' ? e.id + ':p' : e.id; e.caja += valorCartera(S, cu) * .995 + (e.modelo === 'fondo' ? liquidaMesa(S, e) : 0); olvida(S, e)
-  for (const q of S.empresas) if (q.matriz === e.id && viva(q)) { e.caja += valorEmpresa(S, q) * q.pct * .75; q.estado = 'vendida'; q.plantilla = []; S.prestamos = S.prestamos.filter(p => p.a !== q.id); delete S.j.horas[q.id]; nota(S, 'tuyo', `${q.n} se vende con prisa`, `Era de ${e.n}.`) } for (const s of S.startups) if (s.de === e.id && s.estado === 'viva') { e.caja += s.val * s.pct * .4; s.estado = 'vendida'; s.ult = `Vendida al cerrar ${e.n}` }
+  const liq = e.modelo === 'producto' ? e.op.stock * e.op.coste * .28 : e.modelo === 'local' ? suma(e.op.tiendas as any[], t => t.m2) * negocio(e.neg).x.obra * .12 * e.op.interior / 100 : e.modelo === 'industria' ? valorUnidad(S, e) * e.op.u * .62 + valorPruebas(S, e) * .3 : 0; for (const p of e.plantilla) e.caja -= indemniza(S, p) * (como === 'cierre' ? 1 : .6)
+  cierraLibros(S, e); const cu = e.modelo === 'fondo' ? e.id + ':p' : e.id; e.caja += valorCartera(S, cu) * .995 + (e.modelo === 'fondo' ? liquidaMesa(S, e) : 0); olvida(S, e)
+  for (const q of S.empresas) if (q.matriz === e.id && viva(q)) { e.caja += valorEmpresa(S, q) * q.pct * .75; q.estado = 'vendida'; q.plantilla = []; S.prestamos = S.prestamos.filter(p => p.a !== q.id); delete S.j.horas[q.id]; nota(S, 'tuyo', `${q.n} se vende con prisa`, `Era de ${e.n}.`) } for (const s of S.startups) if (s.de === e.id && s.estado === 'viva') { e.caja += s.val * s.pct * .4; s.estado = 'vendida'; s.ult = `Vendida al cerrar ${e.n}` } for (const m of [...S.momentos ?? []]) if (m.de === e.id || m.de === e.id + ':p') { e.caja += adelanta(S, m); S.momentos = S.momentos!.filter(x => x !== m) }
   e.caja += liq + suma(e.porCobrar, c => c.e) * .7
   for (const i of S.inmuebles.filter(i => i.de === e.id)) { const h = S.prestamos.find(p => p.inm === i.id); const v = i.compra * S.macro.vivienda * .74; e.caja += v - (h?.pend ?? 0); S.prestamos = S.prestamos.filter(p => p !== h) } S.inmuebles = S.inmuebles.filter(i => i.de !== e.id); S.promos = S.promos.filter(p => p.de !== e.id)
   const deudas = S.prestamos.filter(p => p.a === e.id); let caja = e.caja - Math.max(0, e.ivaRep - e.ivaSop) - e.fisc.is

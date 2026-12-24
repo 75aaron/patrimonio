@@ -1,5 +1,6 @@
 // En qué puedes basar cada negocio: qué haces, para quién, cómo te colocas, cómo cobras, dónde te anuncias y en qué inviertes.
 // Los multiplicadores son estimaciones del juego sobre la media de cada sector (1 = lo normal).
+import { PLANES_GIG } from './gigantes.ts'
 import type { Negocio } from './negocios.ts'
 import { CALLE, planesMas } from './planes-mas.ts'
 /** dem demanda · riv competencia · mvp trabajo hasta lanzar · ref precio que se acepta · rep cuánto se queda o repite la gente · coste de cada unidad · viral se cuenta solo */
@@ -135,7 +136,7 @@ export const PLANES: Record<string, { q: string; pub: Publico[]; ideas: Idea[] }
     I('crecer', 'Empresas que crecen', 'Se gana y se pierde rápido.', { ahorradores: 1.1, patrimonios: 1.05, instituciones: .8 }, { dem: 1.1 }),
     I('prudente', 'Proteger el dinero', 'Bonos, oro y poca bolsa.', { patrimonios: 1.15, instituciones: 1.25, ahorradores: 1.05 }, { ref: .75, dem: 1.1 })] },
 }
-Object.assign(PLANES, planesMas(GENTE, EMPRESAS, OBRA))
+Object.assign(PLANES, planesMas(GENTE, EMPRESAS, OBRA), PLANES_GIG)
 /** La que escribes tú: el juego no puede saber si es buena, así que parte de la media. */
 export const PROPIA: Idea = { id: 'propia', n: 'Otra idea', x: 'La escribes tú.', af: {}, m: { riv: .9, dem: .92 } }
 export const POSICION = [
@@ -185,5 +186,6 @@ export const PROYECTOS: Partial<Record<string, Proyecto[]>> = {
   saas: [OEPM, { id: 'segunda', n: 'Sacarla para el otro sistema', x: 'iPhone y Android a la vez, o web y móvil.', e: 3200, dias: 60, m: { dem: 1.16, tam: 1.3 } }, { id: 'conexion', n: 'Conectarla con otros programas', x: 'Quien la conecta ya no se va.', e: 4800, dias: 75, pide: ['clientes', 60], m: { rep: 1.28 } }, { id: 'ingles', n: 'Sacarla en inglés', x: 'De 48 millones de personas a medio mundo.', e: 2600, dias: 45, pide: ['clientes', 100], m: { tam: 2.4, dem: 1.2 } }, { id: 'sello', n: 'Certificar la seguridad', x: 'Lo primero que pide una empresa seria.', e: 9500, dias: 150, pide: ['sl', 1], m: { conv: 1.15, rep: 1.1 } }, { id: 'plan', n: 'Plan para empresas', x: 'La misma herramienta, con más control y otro precio.', e: 7200, dias: 90, pide: ['clientes', 300], m: { ref: 1.25 } }],
   servicios: [{ ...OEPM, e: 130 }, { id: 'casos', n: 'Publicar tus mejores trabajos', x: 'Antes y después, con números y con nombre.', e: 600, dias: 30, pide: ['fama', 14], m: { conv: 1.1, dem: 1.05 }, marca: 3 }, { id: 'recurrente', n: 'Ofrecer mantenimiento mensual', x: 'Menos sustos a final de mes.', e: 900, dias: 40, pide: ['fama', 22], m: { dem: 1.14, cobro: .85 } }, { id: 'sello', n: 'Certificado de calidad', x: 'Lo piden las empresas grandes y la Administración.', e: 6800, dias: 150, pide: ['sl', 1], m: { hora: 1.06, conv: 1.05 } }, { id: 'publico', n: 'Presentarte a concursos públicos', x: 'Contratos largos que cobran tarde.', e: 3400, dias: 90, pide: ['fama', 40], m: { dem: 1.2, ref: 1.15, cobro: 1.2 } }],
   local: [OEPM, { id: 'terraza', n: 'Pedir terraza o ampliar el escaparate', x: 'Licencia municipal y toldo. Se nota desde la acera.', e: 4200, dias: 90, pide: ['ventas', 6000], m: { dem: 1.12 }, marca: 2 }, { id: 'reservas', n: 'Reservas y pedidos por internet', x: 'Menos llamadas y menos huecos vacíos.', e: 1500, dias: 25, m: { conv: 1.08, rep: 1.05 } }, { id: 'fidelidad', n: 'Tarjeta para clientes fieles', x: 'La décima, gratis.', e: 900, dias: 20, pide: ['clientes', 80], m: { rep: 1.2, ref: .985 } }, { id: 'proveedor', n: 'Comprar en común con otros locales', x: 'Más volumen y mejor precio.', e: 1200, dias: 40, pide: ['ventas', 12000], m: { coste: .92 } }, { id: 'premio', n: 'Presentarte a guías y premios', x: 'Nadie te llama hasta que sales en una lista.', e: 3800, dias: 150, pide: ['ventas', 15000], m: { ref: 1.07, dem: 1.06 }, marca: 9 }, { id: 'franquicia', n: 'Franquiciar', x: 'Otros abren con tu nombre y te pagan por ello.', e: 48000, dias: 240, pide: ['ventas', 90000], m: { dem: 1.2, coste: .96 }, marca: 12 }],
+  industria: [{ ...OEPM, id: 'registro', n: 'Registrar la marca en toda Europa', x: 'Nadie más podrá usar tu nombre.', e: 4200 }],
   fondo: [OEPM, { id: 'app', n: 'App para que inviertan desde el móvil', x: 'Abrir cuenta en cinco minutos.', e: 38000, dias: 150, m: { dem: 1.25 } }],
 }

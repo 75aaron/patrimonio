@@ -65,5 +65,3 @@ export const CASAS: Casa2[] = [
   { id: 'como', n: 'Villa con embarcadero', l: 'Lago de Como', e: 14500000, m2: 900, mes: 12500, sube: .03, noche: 6500, plano: 'villa', vista: 'mar', x: 'Jardines en terrazas y una lancha de madera.' },
 ]
 
-/** Coches con modelo propio en el garaje; los demás esperan bajo su funda. */
-export const REALES: Record<string, 1> = { etron: 1, turbo: 1 }

@@ -29,6 +29,8 @@ export const INVERSORES: Inversor[] = [
   V('caixa', 'CaixaBank', 'Si entran ellos, los demás os cogen el teléfono.', 'banco', 5e6, 5e7, 56, ['buyout', 'inmo', 'deuda', 'bolsa'], { oficial: true }), V('fei', 'Fondo Europeo de Inversiones', 'Luxemburgo, nueve meses y ochenta documentos.', 'mundo', 6e6, 4.5e7, 60, ['capital', 'infra', 'deuda'], { oficial: true, fuera: true }),
   V('pensiones', 'Un fondo de pensiones holandés', 'Entran tarde y no se van nunca.', 'hucha', 1.2e7, 9e7, 70, ['infra', 'inmo', 'renta', 'buyout'], { oficial: true, fuera: true }), V('campus', 'La fundación de una universidad de Boston', 'Han visto mil fondos. Buscan el mejor.', 'birrete', 1e7, 7e7, 76, ['capital', 'buyout', 'situa'], { oficial: true, fuera: true }),
   V('noruega', 'Un fondo soberano nórdico', 'Una sola firma cambia vuestra vida.', 'diamante', 5e7, 3e8, 86, ['buyout', 'infra', 'inmo', 'bolsa'], { oficial: true, fuera: true }),
+  V('texas', 'Los profesores de Texas', 'Un millón de jubilados futuros y una sola persona que decide.', 'birrete', 6e7, 8e8, 76, ['buyout', 'capital', 'deuda', 'bolsa'], { oficial: true, fuera: true }), V('japon', 'Una aseguradora de Osaka', 'Ocho reuniones, ninguna sorpresa.', 'paraguas', 8e7, 1e9, 80, ['renta', 'infra', 'deuda', 'inmo'], { oficial: true, fuera: true }),
+  V('canada', 'El fondo de pensiones de Canadá', 'Compran aeropuertos como quien compra pisos.', 'hucha', 1.5e8, 1.8e9, 84, ['infra', 'buyout', 'inmo', 'capital'], { oficial: true, fuera: true }), V('golfo', 'Un fondo soberano del Golfo', 'Te mandan el avión.', 'diamante', 3e8, 4e9, 88, ['buyout', 'capital', 'situa', 'infra', 'bolsa'], { oficial: true, fuera: true }), V('singapur', 'El fondo de Singapur', 'Saben más de tu empresa que tú.', 'mundo', 3e8, 3.5e9, 92, ['capital', 'infra', 'buyout', 'renta', 'bolsa'], { oficial: true, fuera: true }),
 ]
 /** Encargos de asesoramiento. pw: semanas de una persona · fijo: lo que se cobra seguro · op: tamaño de la operación · parte: comisión si sale · p: probabilidad de que salga · cat: escalón que pide el cliente */
 export interface TipoEncargo { id: string; t: string; x: string; pw: number; fijo: [number, number]; op?: [number, number]; parte?: number; p?: number; peso: number; cat?: number }
@@ -39,4 +41,14 @@ export const ENCARGOS: TipoEncargo[] = [
   { id: 'bolsa', t: 'Sacar a bolsa {c}', x: 'Campana, fotos y cuatrocientas páginas de folleto.', pw: 24, fijo: [60000, 140000], op: [3e7, 2.5e8], parte: .012, p: .5, peso: .25, cat: 5 },
 ]
 export const CLIENTES = ['Galetes Montseny', 'Clíniques Dentals Mar', 'Tallers Badal', 'Hotels Costa Brava', 'Farmàcia Puig', 'Transports Garraf', 'Fustes Garraf', 'Imprenta Poblenou', 'Cellers Penedès', 'Acadèmia Diagonal', 'Vidres Besòs', 'Joguines Rubí', 'Pintures Llobregat', 'Logística Prat', 'Perfums Sarrià', 'Sabates Igualada', 'Embotits Vic', 'Teixits Sabadell', 'Òptica Diagonal', 'Plàstics Martorell']
-export const TAMANOS = [2e6, 6e6, 2e7, 6e7, 2e8]
+export const TAMANOS = [2e6, 6e6, 2e7, 6e7, 2e8, 6e8, 2e9, 1e10]
+/** Las operaciones que solo le enseñan a quien puede pagarlas. */
+export const GRANDES: Record<string, [string, string][]> = {
+  renta: [['Bonos de una eléctrica francesa', 'Emisión de mil millones a siete años'], ['Deuda de un país nórdico', 'La mejor nota posible'], ['Bonos de una operadora de telefonía', 'Pagan un poco más porque deben mucho']],
+  deuda: [['Préstamo a una cadena de clínicas', 'Quieren comprar a su rival en ocho meses'], ['Financiar doce barcos', 'Con los barcos de garantía'], ['Refinanciar una papelera', 'Cuatro mil empleados y un vencimiento en junio']],
+  inmo: [['Tres torres en la Diagonal', 'Sesenta mil metros de oficinas alquiladas'], ['Un centro comercial en Lisboa', 'Doscientas tiendas y dos cines'], ['Once hoteles en la costa', 'Los vende una familia que no se habla'], ['Cuatro mil pisos en alquiler', 'Repartidos por cinco ciudades']],
+  infra: [['Una autopista en Italia', 'Peaje hasta 2061'], ['El metro ligero de una capital', 'Treinta años de contrato'], ['Aeropuerto regional', 'Tres millones de pasajeros al año'], ['Parque eólico en el mar', 'Ochenta molinos frente a Escocia']],
+  capital: [['Una startup que ya vale mil millones', 'Última ronda antes de la bolsa'], ['Coches sin conductor', 'Han dado la vuelta a Europa'], ['Fusión nuclear', 'Si funciona, no hay nada más grande']],
+  buyout: [['Una cadena de ochocientas gasolineras', 'La vende una petrolera'], ['Fabricante de trenes', 'Seis fábricas y cartera para nueve años'], ['La mayor imprenta de Europa', 'Libros, envases y billetes'], ['Grupo de residencias', 'Ciento cuarenta centros en tres países'], ['Marca italiana de motos', 'Un mito que pierde dinero']],
+  situa: [['Una aerolínea en concurso', 'Cuarenta aviones y ningún crédito'], ['La deuda de un club de fútbol', 'Nadie quiere cobrarla en persona'], ['Un banco pequeño que se apaga', 'El Banco de España busca comprador']],
+}

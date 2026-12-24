@@ -54,7 +54,7 @@ export class Mundo {
   dejaPasear() { if (document.pointerLockElement === this.cv) document.exitPointerLock(); if (this.ligero) this.pie?.limpia(); this.modo = 'ciudad'; this.r.setRenderTarget(null); this.sucio = true; this.sombra.x = 1e9; this.cv.style.cursor = '' }
   /** La ciudad alrededor de un punto, de día o de noche, para verla desde dentro por cualquier ventana. */
   private rodea = (x: number, y: number, h: number, noche: boolean, rt: T.WebGLCubeRenderTarget) => {
-    const a = this.luz.a, r = this.r, tm = r.toneMapping, c = new T.CubeCamera(4, 40000, rt), b = terreno(x, y), n = AMBIENTES[noche ? 4 : a.noche > .05 ? 2 : AMBIENTES.indexOf(this.luz.hacia) >= 0 ? AMBIENTES.indexOf(this.luz.hacia) : 2], near = this.luz.niebla.near, far = this.luz.niebla.far
+    const a = this.luz.a, r = this.r, tm = r.toneMapping, c = new T.CubeCamera(4, 40000, rt), b = terreno(x, y), n = AMBIENTES[noche ? 5 : a.noche > .05 ? 2 : AMBIENTES.indexOf(this.luz.hacia) >= 0 ? AMBIENTES.indexOf(this.luz.hacia) : 2], near = this.luz.niebla.near, far = this.luz.niebla.far
     if (n.noche !== a.noche || noche) this.luz.pon(n); this.luz.niebla.near = 1500; this.luz.niebla.far = 9500 / n.niebla; this.luz.enfoca(new T.Vector3(x, b, -y), 1300); this.c.autos.visible = false; for (const q of this.c.arboles) q.visible = true
     c.position.set(x, b + h, -y); r.toneMapping = T.NoToneMapping; c.update(r, this.esc); r.toneMapping = tm; r.setRenderTarget(null); this.luz.pon(a); this.luz.niebla.near = near; this.luz.niebla.far = far; this.sombra.x = 1e9
   }

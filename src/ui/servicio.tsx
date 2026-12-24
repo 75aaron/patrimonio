@@ -41,7 +41,7 @@ function Pide({ S, r }: { S: Estado; r: Recado }) {
 function Siempre({ S, f }: { S: Estado; f: Fijo }) {
   const a = S.j.casa?.fijo[f.id], on = !!a?.on, rinde = S.ahorro?.find(h => h.t === 'cuenta')
   return <div class="col g10"><button class="fila" role="switch" aria-checked={on} onClick={() => haz(S => cambiaFijo(S, f.id))}><span class="fila ini cre"><span class={`icp ${on ? 'a' : ''}`}><I n={f.ic} /></span><span class="cre"><b>{f.n}</b><small class="bl">{f.x}</small></span></span><span class={`sw ${on ? 'on' : ''}`}><i /></span></button>
-    {on && f.tope && <div class="dentro col g10"><Importe t={f.tope[0]} v={a?.tope ?? f.tope[1][1]} rapidos={f.tope[1]} set={v => haz(S => cambiaFijo(S, f.id, v), f.id === 'caja' ? `Tendrás siempre ${eur(v)} a mano.` : undefined)} />{f.id === 'caja' && <p class="t2 peq">Ahora tienes {eur(S.j.efectivo)} a mano y {eur(rinde?.v ?? 0)} dando intereses al {n1(interes(S, 'cuenta'))} %.{S.j.efectivo < (a?.tope ?? 0) * .98 && !(rinde && rinde.v > 1) ? ' En cuanto entre dinero, llegará a la cantidad que has puesto.' : ''}</p>}</div>}</div>
+    {on && f.tope && <div class="dentro col g10"><Importe t={f.tope[0]} v={a?.tope ?? f.tope[1][1]} rapidos={f.tope[1]} set={v => haz(S => cambiaFijo(S, f.id, v), f.id === 'caja' ? `Tendrás siempre ${eur(v)} a mano.` : undefined)} />{f.id === 'caja' && <p class="t2 peq">Ahora tienes {eur(S.j.efectivo)} a mano y {eur(rinde?.v ?? 0)} dando intereses al {n1(interes(S, 'cuenta'))} %.{S.j.efectivo < (a?.tope ?? 0) * .98 && !(rinde && rinde.v > 1) ? ' En cuanto entre dinero, llegará a la cantidad que has puesto.' : ''}</p>}</div>}</div>
 }
 /* ---------- la pantalla ---------- */
 export function Servicio({ S }: { S: Estado }) {

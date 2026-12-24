@@ -2,18 +2,18 @@ import { COMPRAS_MAS } from './compras-mas.ts'
 // Marcas y modelos reales. Para una versión a la venta basta con cambiar este archivo (y los rivales reales de negocios.ts) por nombres ficticios.
 export type CatCompra = 'coche' | 'reloj' | 'joya' | 'bolso' | 'barco' | 'aire' | 'arte' | 'diseno' | 'hogar' | 'capricho'
 /** `conf`: comodidad que da tenerlo en casa · `cabe`: metros que hacen falta */
-export interface Compra { id: string; cat: CatCompra; n: string; e: number; mes: number; dep: number; img: number; frase: string; segunda?: boolean; color?: string; conf?: number; cabe?: number }
+export interface Compra { id: string; cat: CatCompra; n: string; e: number; mes: number; dep: number; img: number; frase: string; segunda?: boolean; color?: string; conf?: number; cabe?: number; /** ya no se vende; quien lo tiene lo conserva */ viejo?: boolean }
 const BASE: Compra[] = [
-  { id: 'bici', cat: 'coche', n: 'Bicicleta urbana Orbea', e: 690, mes: 8, dep: .2, img: 5, frase: 'Llegas antes que en coche.', color: '#3f6f73' },
-  { id: 'moto', cat: 'coche', n: 'Honda SH125i', e: 4300, mes: 75, dep: .14, img: 12, frase: 'La moto que ves en cada chaflán.', color: '#c9ccd0' },
-  { id: 'ibiza', cat: 'coche', n: 'Seat Ibiza', e: 19800, mes: 235, dep: .17, img: 18, frase: 'Hecho en Martorell.', color: '#a3231f' },
-  { id: 'formentor', cat: 'coche', n: 'Cupra Formentor', e: 41500, mes: 390, dep: .16, img: 34, frase: 'También de Martorell, con más carácter.', color: '#3b4a46' },
-  { id: 'tesla3', cat: 'coche', n: 'Tesla Model 3', e: 42900, mes: 330, dep: .19, img: 38, frase: 'Etiqueta cero en la Zona de Bajas Emisiones.', color: '#e9ebec' },
-  { id: 'macan', cat: 'coche', n: 'Porsche Macan', e: 88900, mes: 840, dep: .14, img: 60, frase: 'En Sarrià pasa desapercibido.', color: '#2b3a55' },
-  { id: '911', cat: 'coche', n: 'Porsche 911 Carrera', e: 138500, mes: 1150, dep: .08, img: 74, frase: 'Conserva su valor mejor que casi nada con ruedas.', color: '#7d8a8f' },
-  { id: 'claseg', cat: 'coche', n: 'Mercedes-Benz Clase G', e: 162000, mes: 1500, dep: .1, img: 78, frase: 'Llega antes la forma que el conductor.', color: '#1d1f20' },
-  { id: 'purosangue', cat: 'coche', n: 'Ferrari Purosangue', e: 412000, mes: 3400, dep: .06, img: 92, frase: 'Lista de espera de dos años; tú conoces a alguien.', color: '#8f1414' },
-  { id: 'phantom', cat: 'coche', n: 'Rolls-Royce Phantom', e: 560000, mes: 4600, dep: .13, img: 97, frase: 'Se conduce desde el asiento de atrás.', color: '#15151b' },
+  { id: 'bici', cat: 'coche', n: 'Bicicleta de paseo', e: 690, mes: 8, dep: .2, img: 5, frase: 'Llegas antes que en coche.', color: '#9cc9be' },
+  { id: 'moto', cat: 'coche', n: 'Honda SH125i', e: 4300, mes: 75, dep: .14, img: 12, frase: 'La moto que ves en cada chaflán.', color: '#c9ccd0', viejo: true },
+  { id: 'ibiza', cat: 'coche', n: 'Seat Ibiza', e: 19800, mes: 235, dep: .17, img: 18, frase: 'Hecho en Martorell.', color: '#a3231f', viejo: true },
+  { id: 'formentor', cat: 'coche', n: 'Cupra Formentor', e: 41500, mes: 390, dep: .16, img: 34, frase: 'También de Martorell, con más carácter.', color: '#3b4a46', viejo: true },
+  { id: 'tesla3', cat: 'coche', n: 'Tesla Model 3', e: 42900, mes: 330, dep: .19, img: 38, frase: 'Etiqueta cero en la Zona de Bajas Emisiones.', color: '#e9ebec', viejo: true },
+  { id: 'macan', cat: 'coche', n: 'Porsche Macan', e: 88900, mes: 840, dep: .14, img: 60, frase: 'En Sarrià pasa desapercibido.', color: '#2b3a55', viejo: true },
+  { id: '911', cat: 'coche', n: 'Porsche 911 Carrera 4S', e: 158000, mes: 1150, dep: .08, img: 74, frase: 'Conserva su valor mejor que casi nada con ruedas.', color: '#15161a' },
+  { id: 'claseg', cat: 'coche', n: 'Mercedes-Benz Clase G', e: 162000, mes: 1500, dep: .1, img: 78, frase: 'Llega antes la forma que el conductor.', color: '#1d2023' },
+  { id: 'purosangue', cat: 'coche', n: 'Ferrari Purosangue', e: 412000, mes: 3400, dep: .06, img: 92, frase: 'Lista de espera de dos años; tú conoces a alguien.', color: '#8f1414', viejo: true },
+  { id: 'phantom', cat: 'coche', n: 'Rolls-Royce Phantom', e: 560000, mes: 4600, dep: .13, img: 97, frase: 'Se conduce desde el asiento de atrás.', color: '#15151b', viejo: true },
   { id: 'casio', cat: 'reloj', n: 'Casio F-91W', e: 15, mes: 0, dep: 0, img: 3, frase: 'Da la hora.' },
   { id: 'tissot', cat: 'reloj', n: 'Tissot PRX', e: 415, mes: 0, dep: .2, img: 16, frase: 'Suizo y sensato.' },
   { id: 'speed', cat: 'reloj', n: 'Omega Speedmaster', e: 8100, mes: 6, dep: .05, img: 48, frase: 'El que fue a la Luna.' },
@@ -111,4 +111,6 @@ export const LOCALES = [
   { id: 'estudio', n: 'Oficina pequeña', cap: 9, m2: 85, renta: 0, img: 44, frase: 'Tu nombre en el timbre.' },
   { id: 'planta', n: 'Planta entera', cap: 45, m2: 460, renta: 0, img: 66, frase: 'Recepción, sala de juntas y luz a dos calles.' },
   { id: 'sede', n: 'Sede propia', cap: 260, m2: 2600, renta: 0, img: 90, frase: 'El edificio lleva vuestro nombre.' },
+  { id: 'torre', n: 'Torre entera', cap: 1600, m2: 15500, renta: 0, img: 95, frase: 'Veinte plantas y vistas al mar.' },
+  { id: 'campus', n: 'Campus propio', cap: 9000, m2: 82000, renta: 0, img: 100, frase: 'Varios edificios, jardín y parada de metro.' },
 ] as const

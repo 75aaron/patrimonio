@@ -3,7 +3,7 @@ import { activas, elige, entre, lim, normal, nota, prob, suma } from './base.ts'
 import { NEGOCIOS, negocio } from '../datos/negocios.ts'
 export const mercadosIniciales = (S: Estado): Record<string, Mercado> => Object.fromEntries(NEGOCIOS.map(n => [n.id, { rivales: n.rivales.map(([a, real, peso, precio, calidad]) => ({ n: a, real, peso, precio, calidad, salud: real ? 80 : entre(S, 40, 70), genio: entre(S, .2, 1), activo: true })), tend: 1, tendMeses: 0, tendN: '', ads: 1 }]))
 const NUEVOS = ['Marea', 'Olivera & Co', 'Bruc', 'Sotavent', 'Carrer Nou', 'Atlàntida', 'Forma BCN', 'Quatre Barres', 'Clau', 'Ones', 'Xaloc', 'Nord 41', 'Casa Lluna', 'Punt i Coma']
-const fuerza = (S: Estado, nid: string) => { let f = 0; for (const e of activas(S)) if (e.neg === nid) f += e.marca * .5 + (e.modelo === 'producto' ? e.op.ped30 / 45 : e.modelo === 'saas' ? e.op.clientes / 90 : e.modelo === 'servicios' ? e.op.fama * .35 : e.modelo === 'local' ? e.op.tiendas.length * 2.4 + e.satis * .03 : 4); return f }
+const fuerza = (S: Estado, nid: string) => { let f = 0; for (const e of activas(S)) if (e.neg === nid) f += e.marca * .5 + (e.modelo === 'producto' ? e.op.ped30 / 45 : e.modelo === 'saas' ? e.op.clientes / 90 : e.modelo === 'servicios' ? e.op.fama * .35 : e.modelo === 'local' ? e.op.tiendas.length * 2.4 + e.satis * .03 : e.modelo === 'industria' ? (e.op.u + e.op.l) * 1.3 : 4); return f }
 export const cuota = (S: Estado, nid: string) => { const m = S.mercados[nid], f = fuerza(S, nid), t = suma(m.rivales.filter(r => r.activo), r => r.peso * (.5 + r.salud / 100)); return f / (f + t * 3.2) }
 /** Los rivales viven con las mismas reglas: ganan, pierden, reaccionan a ti y también quiebran. */
 export function mesRivales(S: Estado) {

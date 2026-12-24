@@ -1,4 +1,5 @@
 // Decisiones que solo toma quien juega: mudanzas, muebles, sueldos, ropa, casa, contactos y venta de empresas.
+import { gente } from './gente.ts'
 import type { Empresa, Estado } from './tipos.ts'
 import { opera, fecha, activas, elige, entre, entero, eur, lim, nota, prob, suma } from './base.ts'
 import { ingresoPersonal } from './banco.ts'
@@ -10,14 +11,14 @@ import { lanza } from './eventos.ts'
 type Res = string | true
 const falta = (v: number, hay: number, q: string) => `Faltan ${eur(v - hay)} en ${q}.`
 /** Meses de contrato obligatorio, obra y equipamiento, y días hasta poder entrar. */
-export const CONTRATO: Record<string, { min: number; obra: number; dias: number }> = { casa: { min: 0, obra: 0, dias: 0 }, coworking: { min: 1, obra: 0, dias: 0 }, estudio: { min: 12, obra: 2600, dias: 12 }, planta: { min: 36, obra: 48000, dias: 50 }, sede: { min: 60, obra: 420000, dias: 130 } }
+export const CONTRATO: Record<string, { min: number; obra: number; dias: number }> = { casa: { min: 0, obra: 0, dias: 0 }, coworking: { min: 1, obra: 0, dias: 0 }, estudio: { min: 12, obra: 2600, dias: 12 }, planta: { min: 36, obra: 48000, dias: 50 }, sede: { min: 60, obra: 420000, dias: 130 }, torre: { min: 96, obra: 3.4e6, dias: 210 }, campus: { min: 120, obra: 2.1e7, dias: 330 } }
 /** Lo que cuesta romper el contrato actual antes de tiempo: un mes por año que quede, y la fianza. */
 export const costeRomper = (S: Estado, e: Empresa) => { const q = (e.contrato?.fin ?? 0) - S.dia; return q > 0 ? alquilerLocal(S, e) * Math.max(1, q / 365) : 0 }
 export const costeMudanza = (S: Estado, e: Empresa, local: string, d = e.distrito) => { if (local === e.local && d === e.distrito) return 0; const m = alquilerLocal(S, { ...e, local, distrito: d }), k = CONTRATO[local]; return costeRomper(S, e) + (local === 'casa' ? 0 : local === 'coworking' ? m : m * 4 + k.obra * S.macro.precios) }
 /** Ningún propietario firma con quien no puede pagar. */
 export const solvente = (S: Estado, e: Empresa, local: string, d = e.distrito) => { if (local === 'casa' || local === 'coworking') return true; const m = alquilerLocal(S, { ...e, local, distrito: d }), v = suma(e.meses.slice(-12), x => x.ventas); return v > m * 12 * 5 || e.caja - costeMudanza(S, e, local, d) * 1.21 > m * 12 }
 export function mudar(S: Estado, e: Empresa, local: string, d = e.distrito): Res {
-  const l = LOCALES.find(x => x.id === local)!, c = costeMudanza(S, e, local, d), k = CONTRATO[local]; if (e.mudanza) return 'Ya estáis preparando una mudanza.'; if (e.plantilla.length + 1 > l.cap) return `Sois ${e.plantilla.length + 1} y ahí caben ${l.cap}.`
+  const l = LOCALES.find(x => x.id === local)!, c = costeMudanza(S, e, local, d), k = CONTRATO[local]; if (e.mudanza) return 'Ya estáis preparando una mudanza.'; if (gente(e) + 1 > l.cap) return `Sois ${gente(e) + 1} y ahí caben ${l.cap}.`
   if (!solvente(S, e, local, d)) return 'El propietario no lo ve claro: pide que el alquiler no pase de una quinta parte de lo que vendéis, o un año de alquiler en el banco.'
   if (e.caja < c * 1.21) return falta(c * 1.21, e.caja, 'la empresa'); const vuelve = e.contrato && S.dia >= e.contrato.fin ? e.contrato.fianza : 0; if (c) gasta(S, e, c, 'local'); if (vuelve) e.caja += vuelve
   e.contrato = k.min > 1 ? { fin: S.dia + k.dias + k.min * 30, fianza: alquilerLocal(S, { ...e, local, distrito: d }) * 2 } : undefined

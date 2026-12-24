@@ -8,12 +8,21 @@ import type { Mando, Parte, Propuesta } from './mando.ts'
 import type { Encargo, Hecho2, Sirve } from './servicio.ts'
 import type { Bien } from './bienes.ts'
 import type { TipoInm } from '../datos/inmuebles.ts'
+import type { Grupo } from './gente.ts'
+import type { Libro, Pauta } from './libros.ts'
+import type { Estudio } from './prevision.ts'
+import type { Politica } from './politica.ts'
+import type { Pers, Revision } from './personas.ts'
+import type { Cotiza } from './grupo.ts'
+import type { Momento } from './momento.ts'
 export type Cuenta = 'personal' | string
 export interface Empleado { id: number; n: string; puesto: string; sueldo: number; prod: number; animo: number; desde: number; sabido: boolean; socio?: number; cara?: string
   /** Carácter (se descubre con el tiempo: vis 2 = se sabe) · estudios · años de oficio · prácticas · media jornada · cuánto puede mejorar · día del último curso */
   ras?: string[]; vis?: number; estudio?: string; centro?: string; anos?: number; edad?: number; beca?: boolean; media?: boolean; pot?: number; curso?: number
   /** Escalón de su carrera (ver datos/carrera.ts) · día del último ascenso · le has prometido uno */
-  cat?: number; asc?: number; prom?: number }
+  cat?: number; asc?: number; prom?: number
+  /** Lo que le ha puesto quien manda cada trimestre · avisos seguidos · último bonus */
+  rev?: Revision[]; avi?: number; bon?: { d: number; e: number } }
 export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number }
 export interface Empresa {
   id: string; n: string; neg: string; modelo: Modelo; forma: 'autonomo' | 'sl'; fundada: number; abre: number
@@ -40,6 +49,12 @@ export interface Empresa {
   pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string
   /** Hasta dónde decide cada responsable · a quién has puesto al frente · lo que te proponen · lo que han decidido */
   mando?: Record<string, Mando>; frente?: Record<string, number>; prop?: Propuesta[]; parte?: Parte[]
+  /** Equipos grandes sin nombre · carteras de quienes invierten · lo que se les permite · informe del departamento de estudios */
+  grupos?: Grupo[]; libros?: Libro[]; pauta?: Pauta; estudio?: Estudio
+  /** Cómo se cuida a la gente · oficinas además de la principal · países donde se vende */
+  pers?: Pers; otras?: { l: string; d: string; n: number }[]; paises?: { p: string; d: number; /** 0 a 1: cuánto se nota ya */ k?: number }[]
+  /** Acciones en bolsa */
+  cot?: Cotiza
 }
 /** Objetivo del trimestre: qué se mide, de dónde se parte, a dónde hay que llegar y cuánto se ha apostado. */
 export interface Reto { q: 'ventas' | 'beneficio' | 'clientes'; niv: number; ini: number; v: number; d: number; fin: number }
@@ -57,10 +72,10 @@ export interface Promocion { id: string; de: Cuenta; dir: string; distrito: stri
 export interface Startup { /** cuenta que puso el dinero */ de?: Cuenta; h?: string; id: string; n: string; que: string; pct: number; puesto: number; val: number; dia: number; salud: number; caja: number; estado: 'viva' | 'muerta' | 'vendida'; ult: string }
 export interface Rival { n: string; real: boolean; peso: number; precio: number; calidad: number; salud: number; genio: number; activo: boolean }
 export interface Mercado { rivales: Rival[]; tend: number; tendMeses: number; tendN: string; ads: number }
-export interface Oportunidad { id: string; tipo: 'piso' | 'solar' | 'startup' | 'empresa' | 'encargo' | 'subasta' | 'lote' | 'contacto'; t: string; txt: string; vence: number; dat: any; distrito?: string }
+export interface Oportunidad { id: string; tipo: 'momento' | 'piso' | 'solar' | 'startup' | 'empresa' | 'encargo' | 'subasta' | 'lote' | 'contacto'; t: string; txt: string; vence: number; dat: any; distrito?: string }
 export interface Decision { id: string; ev: string; dia: number; vence: number; dat: any }
 /** `h`: historia de la que habla · `v`: valores que toca */
-export interface Noticia { d: number; t: string; x?: string; k: 'economia' | 'mercado' | 'tuyo' | 'rival' | 'bien' | 'mal' | 'mundo' | 'empresa'; h?: string; v?: string[] }
+export interface Noticia { d: number; t: string; x?: string; k: 'economia' | 'mercado' | 'tuyo' | 'rival' | 'bien' | 'mal' | 'mundo' | 'empresa' | 'politica'; h?: string; v?: string[] }
 /** Una historia del mundo: guerra, tecnología nueva o moda. `f`: fase · `df`: cuándo empezó la fase · `fin`: cuándo acaba · `nov`: próxima novedad · `z`: fuerza · `c`: cronología. */
 export interface Hecho { id: string; k: 'guerra' | 'auge' | 'moda'; d: string; f: string; dia: number; df: number; fin: number; nov: number; z: number; c: [number, string][]; ref?: number }
 export interface Golpeando { k: string; a: number; p: number; t: number }
@@ -104,11 +119,13 @@ export interface Jugador {
 }
 export interface Estado {
   v: number; semilla: number; rng: number; dia: number; cont: number; j: Jugador; macro: Macro; bolsa: Bolsa
-  empresas: Empresa[]; mercados: Record<string, Mercado>; prestamos: Prestamo[]; inmuebles: Inmueble[]; promos: Promocion[]; startups: Startup[]
+  empresas: Empresa[]; mercados: Record<string, Mercado>; prestamos: Prestamo[]; inmuebles: Inmueble[]; promos: Promocion[]; startups: Startup[]; /** inversiones con plazo */ momentos?: Momento[]
   carteras: Record<Cuenta, Record<string, Posicion>>; inv: Record<Cuenta, Inversion>; sigue: string[]; ordenes: Orden[]; planes: Plan[]; ops: Oportunidad[]; decisiones: Decision[]; noticias: Noticia[]; mundo: Exterior
   /** `racha`: meses seguidos cumpliendo lo que pide la siguiente etapa */
   racha?: number
   /** forma de ser, con quién te llevas, dinero fuera de la bolsa, proyectos y casas de fuera */
   car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]; bienes?: Bien[]
+  /** Quién gobierna, qué leyes se votan y cuáles están en vigor */
+  pol?: Politica
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number }[]
 }

@@ -1,4 +1,5 @@
 // El plan de cada empresa: qué hace, para quién, cómo cobra, dónde se anuncia, en qué invierte cada mes y qué proyectos lanza.
+import { gente } from './gente.ts'
 import type { Empresa, Estado, Plan0 } from './tipos.ts'
 import { eur, lim, nota, suma, redondo } from './base.ts'
 import { negocio } from '../datos/negocios.ts'
@@ -6,6 +7,7 @@ import { COBRO, PLANES, POSICION, PROPIA, PROYECTOS, canales, type Area, type Mo
 import { gasta, pivotar } from './empresa.ts'
 import { extras, masProyectos, maxProyectos } from './departamentos.ts'
 import { gestionado } from './mesa.ts'
+import { pais } from '../datos/paises.ts'
 export const idea = (neg: string, id?: string) => id === 'propia' ? PROPIA : PLANES[neg]?.ideas.find(i => i.id === id)
 export const publico = (neg: string, id?: string) => PLANES[neg]?.pub.find(p => p.id === id)
 export const proyectosDe = (e: Empresa): Proyecto[] => [...PROYECTOS[e.modelo] ?? [], ...masProyectos(e)]
@@ -17,7 +19,9 @@ export function modsPlan(neg: string, p?: Plan0, extra: Mod[] = []): Mods {
   for (const m of [i?.m, u?.m, p && POSICION.find(x => x.id === p.pos)?.m, c?.m, ...extra]) if (m) for (const q in m) { const z = q as keyof Mod; if (z === 'cal') k.cal += m.cal!; else k[z] *= m[z]! }
   k.af = i && u ? i.af[u.id] ?? (i.id === 'propia' ? 1 : .85) : 1; k.margen = c?.margen ?? 0; k.exige = Math.max(u?.exige ?? 0, (p && POSICION.find(x => x.id === p.pos)?.exige) || 0); return k
 }
-export const mods = (e: Empresa) => { const x = extras(e); if (e.hechos?.length) for (const p of proyectosDe(e)) if (e.hechos.includes(p.id)) x.push(p.m); return modsPlan(e.neg, e.plan, x) }
+/** Mercado que suman los países donde ya se vende, en veces el de España. */
+export const extrasPais = (e: Empresa) => e.paises?.length ? suma(e.paises, q => pais(q.p).tam * (q.k ?? 0)) : 0
+export const mods = (e: Empresa) => { const x = extras(e), X = extrasPais(e); if (X && e.modelo !== 'industria') x.push({ tam: 1 + X, dem: 1 + .3 * X ** .75 }); if (e.hechos?.length) for (const p of proyectosDe(e)) if (e.hechos.includes(p.id)) x.push(p.m); return modsPlan(e.neg, e.plan, x) }
 /** Hay públicos que no te miran hasta que la calidad y el nombre acompañan. */
 export const llega = (k: Mods, calidad: number, marca: number) => k.exige ? lim((calidad * .62 + marca * .5 - k.exige + 34) / 34, .22, 1.15) : 1
 /** Lo que cobra de media quien hace lo mismo que tú. */
@@ -49,7 +53,7 @@ const red = (v: number) => v < 15 ? Math.round(v * 100 / 5) * 5 / 100 : v < 60 ?
 /** Por qué no se puede lanzar todavía un proyecto. */
 export function falta(S: Estado, e: Empresa, p: Proyecto): string | null {
   const c = p.e * S.macro.precios, u = e.meses.slice(-3), v = u.length ? suma(u, m => m.ventas) / u.length : 0
-  if (p.pide) { const [q, n] = p.pide; if (q === 'ventas' && v < redondo(n * S.macro.precios)) return `Con ${eur(redondo(n * S.macro.precios))} de ventas al mes`; if (q === 'clientes' && (e.op.clientes ?? 0) < n) return `Con ${n} clientes`; if (q === 'sl' && e.forma !== 'sl') return 'Hace falta ser una SL'; if (q === 'gente' && e.plantilla.length < n) return `Con ${n} personas`; if (q === 'aum' && gestionado(e) < n) return `Con ${eur(n)} de clientes`; if (q === 'fama' && (e.op.fama ?? 0) < n) return `Con fama ${n}` }
+  if (p.pide) { const [q, n] = p.pide; if (q === 'ventas' && v < redondo(n * S.macro.precios)) return `Con ${eur(redondo(n * S.macro.precios))} de ventas al mes`; if (q === 'clientes' && (e.op.clientes ?? 0) < n) return `Con ${n} clientes`; if (q === 'sl' && e.forma !== 'sl') return 'Hace falta ser una SL'; if (q === 'gente' && gente(e) < n) return `Con ${n} personas`; if (q === 'aum' && gestionado(e) < n) return `Con ${eur(n)} de clientes`; if (q === 'fama' && (e.op.fama ?? 0) < n) return `Con fama ${n}` }
   if (e.op.fase === 'desarrollo' && p.id !== 'registro') return 'Cuando esté lanzada'; return e.caja < c * 1.21 ? `Cuesta ${eur(c * 1.21)}` : null
 }
 export function lanzaProyecto(S: Estado, e: Empresa, id: string): string | true { const p = proyectosDe(e).find(p => p.id === id); if (!p || e.hechos?.includes(id) || e.proys?.some(x => x.id === id)) return 'Ya está en marcha.'; const f = falta(S, e, p); if (f) return f + '.'; if ((e.proys?.length ?? 0) >= maxProyectos(e)) return `Con ${maxProyectos(e)} proyectos a la vez ya vais justos. Con responsables en los departamentos podríais con más.`; gasta(S, e, p.e * S.macro.precios, 'otros'); (e.proys ??= []).push({ id, fin: S.dia + p.dias }); nota(S, 'tuyo', `${e.n} empieza un proyecto`, `${p.n}. Unos ${p.dias} días.`); return true }

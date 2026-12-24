@@ -11,10 +11,10 @@ import { GASTOS_CASA, compraCasa, entraProyecto, hipotecaCasa, interes, pon, sac
 import { J, haz, pest } from './juego.ts'
 import { B, Barra, Cifra, Confirma, Interruptor, Vacio, mas, n1 } from './piezas.tsx'
 import { I } from './iconos.tsx'
-const da = (S: Estado, p: Producto2) => p.id === 'lingote' ? 'sigue al oro' : p.id === 'efectivo' ? 'nada' : p.sobre !== undefined ? `${n1(interes(S, p.id))} % al año` : p.id === 'cine' ? 'todo o nada' : `sobre el ${n1(p.mu! * 100, 0)} % al año`
+const da = (S: Estado, p: Producto2) => p.id === 'lingote' ? 'sigue al oro' : p.id === 'efectivo' ? 'nada' : p.sobre !== undefined ? `${n1(interes(S, p.id))} % al año` : p.id === 'cine' ? 'todo o nada' : `sobre el ${n1(p.mu! * 100, 0)} % al año`
 const plazo = (m: number) => m ? m % 12 ? `${m} meses` : m === 12 ? 'un año' : `${m / 12} años` : 'cuando quieras'
 export function Guardar({ S }: { S: Estado }) { const L = S.ahorro ?? []
-  return <><div class="cifras"><Cifra t="En tu cuenta, sin rendir" v={eur(S.j.efectivo)} k={S.j.efectivo < 0 ? 'nal' : undefined} /><Cifra t="Puesto a trabajar" v={eur(valorAhorro(S))} /><Cifra t="La inflación se come" v={`${n1(S.macro.ipc)} % al año`} /></div>
+  return <><div class="cifras"><Cifra t="En tu cuenta, sin rendir" v={eur(S.j.efectivo)} k={S.j.efectivo < 0 ? 'nal' : undefined} /><Cifra t="Puesto a trabajar" v={eur(valorAhorro(S))} /><Cifra t="La inflación se come" v={`${n1(S.macro.ipc)} % al año`} /></div>
     {L.length > 0 && <section><h2>Lo que tienes puesto</h2><div class="lista">{L.map(h => <FHucha S={S} h={h} key={h.id} />)}</div></section>}
     {(Object.keys(GRUPOS) as (keyof typeof GRUPOS)[]).map(g => <section><h2>{GRUPOS[g]}</h2><div class="lista">{PRODUCTOS.filter(p => p.g === g).map(p => <FProd S={S} p={p} key={p.id} />)}</div></section>)}
     <p class="t2 peq">Hacienda se queda entre el 19 y el 30 % de lo que ganes. La bolsa, los pisos y tus empresas van aparte.</p></>

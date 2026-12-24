@@ -1,4 +1,6 @@
 // Quien dirige un departamento también decide: contrata, encarga trabajos, lanza proyectos, asciende y resuelve problemas. Tú pones hasta dónde.
+import { cuantos, gente, nomina } from './gente.ts'
+import { persDe } from './personas.ts'
 import type { Decision, Empleado, Empresa, Estado } from './tipos.ts'
 import { empresaDe, elige, entre, eur, lim, nota, opera, prob, redondo, suma } from './base.ts'
 import { depsDe, normasDe, type Dep, type Opcion2 } from '../datos/departamentos.ts'
@@ -35,18 +37,18 @@ export function ponAlFrente(S: Estado, e: Empresa, dep: string, id: number | nul
 const vM = (m?: Mod) => { if (!m) return 0; const q = m as Record<string, number>, k = (n: string, p: number) => q[n] === undefined ? 0 : (q[n] - 1) * p; return k('dem', 60) + k('conv', 34) + k('rep', 24) + k('ref', 50) + k('hora', 50) + k('vel', 14) + (q.cal ?? 0) * .7 - k('coste', 70) - k('cobro', 9) - k('riv', 16) }
 const vT = (t: Tarea) => { const f = t.f; return (vM(f.m) * (f.dias ?? 60) / 90 + (f.marca ?? 0) * .7 + (f.satis ?? 0) * .6 + (f.animo ?? 0) * .7 + (f.red ?? 0) * .8 + (f.pres ?? 0) + (f.fama ?? 0) * .7 + (f.calidad ?? 0) * .8 + (f.interior ?? 0) * .3 + (f.cli ?? 0) * 60 + (f.prod ?? 0) * 70 + (f.tratos ?? 0) * 3 + (f.inversores ?? 0) * .5 + (f.atrae ?? 0) * 5 + (f.ayuda ?? 0) * 5 + (f.esp === 'cobrar' ? 5 : f.esp === 'evaluar' ? 4 : f.esp ? 2 : 0)) * (t.p ?? 1) }
 /** Lo que da una norma menos lo que cuesta, en puntos. */
-const vN = (e: Empresa, o: Opcion2) => { const v = Math.max(1500, ventasMes(e)), nom = suma(e.plantilla, p => p.sueldo) / 12; return (o.animo ?? 0) * 1.1 + (o.marca ?? 0) * 6 + (o.satis ?? 0) * .35 + (o.prod ?? 0) * 60 + (o.atrae ?? 0) * 7 + (1 - (o.fiel ?? 1)) * 16 + vM(o.m) - ((o.pers ?? 0) * e.plantilla.length + (o.nom ?? 0) * nom + (o.pv ?? 0) * v + (o.fijo ?? 0)) / v * 95 }
+const vN = (e: Empresa, o: Opcion2) => { const v = Math.max(1500, ventasMes(e)), nom = nomina(e) / 12; return (o.animo ?? 0) * 1.1 + (o.marca ?? 0) * 6 + (o.satis ?? 0) * .35 + (o.prod ?? 0) * 60 + (o.atrae ?? 0) * 7 + (1 - (o.fiel ?? 1)) * 16 + vM(o.m) - ((o.pers ?? 0) * gente(e) + (o.nom ?? 0) * nom + (o.pv ?? 0) * v + (o.fijo ?? 0)) / v * 95 }
 const coste = (s: number) => s / 12 * 1.32
 /** Qué puesto hace falta en un departamento, si hace falta alguno y se puede pagar. */
 export function hueco1(S: Estado, e: Empresa, d: Dep): { puesto: string; x: string } | null {
-  if (e.modelo !== 'local' && e.plantilla.length + 1 >= cap(e) || e.modelo === 'participada') return null; const pu = d.pu.filter(p => p !== 'director' && p !== 'encargado'); if (!pu.length) return null
-  const n = (p: string) => e.plantilla.filter(q => q.puesto === p).length, x = negocio(e.neg)?.x ?? {}, o = e.op, sueldo = (p: string) => coste(PUESTOS[p]?.sueldo ?? 24000), libre = e.caja - gastoFijo(S, e) * 2.5, ben = benMes(e), puede = (p: string) => libre > sueldo(p) * 5 && (ben > sueldo(p) * .55 || libre > sueldo(p) * 13)
+  if (e.modelo !== 'local' && gente(e) + 1 >= cap(e) || e.modelo === 'participada' || e.modelo === 'industria' || persDe(e).contrata) return null; const pu = d.pu.filter(p => p !== 'director' && p !== 'encargado'); if (!pu.length) return null
+  const n = (p: string) => cuantos(e, p), x = negocio(e.neg)?.x ?? {}, o = e.op, sueldo = (p: string) => coste(PUESTOS[p]?.sueldo ?? 24000), libre = e.caja - gastoFijo(S, e) * 2.5, ben = benMes(e), puede = (p: string) => libre > sueldo(p) * 5 && (ben > sueldo(p) * .55 || libre > sueldo(p) * 13)
   let p: string | undefined, t = ''
   if (e.modelo === 'local' && d.id === 'operaciones') { if (manos(S, e) < manosPide(e) * 1.02) { p = x.puesto2 && n(x.puesto2) < n(x.puesto) * .45 + .3 ? x.puesto2 : x.puesto; t = 'No damos abasto en las horas fuertes.' } }
   else if (e.modelo === 'servicios' && d.id === 'operaciones') { const pend = suma(o.proy ?? [], (q: any) => q.hrs - q.hec), sem = pend / Math.max(18, 20 + n(x.puesto) * x.util); if (sem > 5) { p = x.puesto; t = `Tenemos trabajo para ${Math.round(sem)} semanas y los clientes esperan.` } }
   else if (e.modelo === 'saas' && d.id === 'producto') { if (o.fase === 'desarrollo' || n('programador') < 1 + o.clientes * o.precio / 9500) { p = 'programador'; t = 'La lista de cosas por hacer crece más deprisa que nosotros.' } }
   else if (e.modelo === 'producto' && d.id === 'operaciones') { if ((o.ped30 ?? 0) > 220 && !o.tresPL && n('almacen') < o.ped30 / 700) { p = 'almacen'; t = `${Math.round(o.ped30)} pedidos al mes ya no caben en dos manos.` } }
-  if (!p && (d.id === 'clientes' || d.id === 'operaciones' && e.modelo === 'producto') && e.modelo !== 'servicios') { const nec = necesaria(S, e) - horas(S, e) / 38 - e.plantilla.length; if (nec > .7) { p = pu[0]; t = 'Contestamos tarde y se nota en las reseñas.' } }
+  if (!p && (d.id === 'clientes' || d.id === 'operaciones' && e.modelo === 'producto') && e.modelo !== 'servicios') { const nec = necesaria(S, e) - horas(S, e) / 38 - gente(e); if (nec > .7) { p = pu[0]; t = 'Contestamos tarde y se nota en las reseñas.' } }
   if (!p && !['operaciones', 'producto'].includes(d.id) && cubre(e, d) < .7 && e.plantilla.length > 5) { p = pu.sort((a, b) => n(a) - n(b))[0]; t = 'Hacemos el trabajo de más gente de la que somos.' }
   return p && puede(p) ? { puesto: p, x: t } : null
 }

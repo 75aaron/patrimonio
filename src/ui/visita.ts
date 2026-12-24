@@ -1,3 +1,4 @@
+import { gente } from '../motor/gente.ts'
 // De la partida a la visita: qué plano te toca, quién hay dentro, qué tienes en las vitrinas y qué se ve por la ventana.
 import type { Empresa, Estado } from '../motor/tipos.ts'
 import type { Visita } from '../mundo/pie/paseo.ts'
@@ -9,7 +10,6 @@ import { distrito } from '../datos/barcelona.ts'
 import { COMPRAS, HOGARES, LOCALES } from '../datos/marcas.ts'
 import { CASAS } from '../datos/ocio.ts'
 import { caraNombre, ropaNombre } from '../datos/caras.ts'
-import { REALES } from '../datos/ocio.ts'
 import { oro } from '../motor/ahorro.ts'
 import { auto } from '../datos/autos.ts'
 import { loQueLlevas } from '../motor/llevar.ts'
@@ -19,10 +19,10 @@ const H31 = (t: string) => { let h = 7; for (const c of t) h = Math.imul(h ^ c.c
 const tiene = (S: Estado, cat: string) => S.j.cosas.map(c => COMPRAS.find(q => q.id === c.id)!).filter(d => d?.cat === cat)
 export const coches = (S: Estado) => tiene(S, 'coche').filter(c => auto(c.id) && auto(c.id)!.f !== 'bici')
 /** Lo tuyo que está a la vista: relojes, joyas, oro, efectivo, ropa y cuadros. */
-const tuyo = (S: Estado) => { const v = (t: string) => (S.ahorro ?? []).filter(h => h.t === t).reduce((a, h) => a + h.v, 0); return { nombre: S.j.n, nivel: S.etapa, plantilla: 0, coches: coches(S).map(c => ({ id: c.id, n: c.n, color: c.color })).sort((a, b) => +(b.id in REALES) - +(a.id in REALES)), relojes: tiene(S, 'reloj').sort((a, b) => b.e - a.e).map(r => r.id), joyas: tiene(S, 'joya').sort((a, b) => b.e - a.e).map(r => r.id), lingotes: Math.min(24, Math.ceil(v('lingote') / Math.max(2000, oro(S) * 20 || 2000) / 4)), fajos: Math.min(20, Math.ceil(v('efectivo') / 4000)), arte: tiene(S, 'arte').map(a => a.id), prendas: S.j.armario.length } }
+const tuyo = (S: Estado) => { const v = (t: string) => (S.ahorro ?? []).filter(h => h.t === t).reduce((a, h) => a + h.v, 0); return { nombre: S.j.n, nivel: S.etapa, plantilla: 0, coches: coches(S).map(c => ({ id: c.id, n: c.n, color: c.color })), relojes: tiene(S, 'reloj').sort((a, b) => b.e - a.e).map(r => r.id), joyas: tiene(S, 'joya').sort((a, b) => b.e - a.e).map(r => r.id), lingotes: Math.min(24, Math.ceil(v('lingote') / Math.max(2000, oro(S) * 20 || 2000) / 4)), fajos: Math.min(20, Math.ceil(v('efectivo') / 4000)), arte: tiene(S, 'arte').map(a => a.id), prendas: S.j.armario.length } }
 const HOGAR: Record<string, [string, string?]> = { padres: ['cuarto'], habitacion: ['cuarto', 'habitacion'], estudio: ['estudio'], piso: ['eixample', 'vigas'], eixample: ['eixample'], diagonal: ['moderno'], pedralbes: ['villa'] }
 const FUERA: Record<string, { p: string; pal?: string; foto?: string; giro?: number; h?: number }> = { cadaques: { p: 'moderno', foto: 'simons_town_harbour', giro: .08 }, baqueira: { p: 'eixample', pal: 'vigas', foto: 'stierberg_sunrise' }, emporda: { p: 'villa', pal: 'masia', foto: 'hilly_terrain_01' }, menorca: { p: 'villa', pal: 'mar', foto: 'secluded_beach' }, madrid: { p: 'eixample', h: 27 }, lisboa: { p: 'moderno', foto: 'spiaggia_di_mondello', giro: -.43 }, paris: { p: 'eixample', pal: 'vigas', h: 25 }, londres: { p: 'eixample', h: 24 }, dubai: { p: 'moderno', foto: 'lakeside', giro: .22 }, nuevayork: { p: 'loft', pal: 'loft', h: 46 }, ibiza: { p: 'villa', pal: 'mar', foto: 'spiaggia_di_mondello', giro: -.44 }, como: { p: 'villa', foto: 'pizzo_pernice', giro: 0.337 } }
-export const LOCAL: Record<string, string> = { coworking: 'coworking', estudio: 'oficina', planta: 'planta', sede: 'sede' }
+export const LOCAL: Record<string, string> = { coworking: 'coworking', estudio: 'oficina', planta: 'planta', sede: 'sede', torre: 'sede', campus: 'sede' }
 /** Si tiene sitio propio por el que pasear. */
 export const paseable = (e: Empresa) => viva(e) && (e.modelo === 'local' ? !!NEG[e.neg] : !!LOCAL[e.local])
 /** Qué local le toca a cada negocio, y cómo viste quien atiende. */
@@ -50,12 +50,12 @@ const EXPO = [['etron', 'Audi e-tron GT', '#3d444b'], ['turbo', 'Porsche 911 Tur
 export const rotulos = (e: Empresa): [string, string][] => carta(e).map(p => { const v = e.op.precios[p.id] as number; return [p.n, eur(v, v < 100 ? 2 : 0)] })
 /** Dónde cae cada empresa en el mapa. */
 export const lugar = (e: Empresa): [number, number] => { const c = distrito(e.distrito).c; return [c[0] + (H31(e.id + e.n) - .5) * 620, c[1] + (H31(e.n + e.id + 'y') - .5) * 620] }
-const ALTO: Record<string, number> = { coworking: 31, estudio: 34, planta: 48, sede: 74 }
+const ALTO: Record<string, number> = { coworking: 31, estudio: 34, planta: 48, sede: 74, torre: 112, campus: 30 }
 export function visita(S: Estado, d: Destino): Visita | null {
-  const yo = { aspecto: { ...S.j.aspecto }, ropa: S.j.ropa, lleva: loQueLlevas(S) }, noche = S.etapa === 4, T = tuyo(S)
+  const yo = { aspecto: { ...S.j.aspecto }, ropa: S.j.ropa, lleva: loQueLlevas(S) }, noche = false, T = tuyo(S)
   if (d.q === 'oficina') { const e = S.empresas.find(x => x.id === d.id); if (!e || !paseable(e)) return null
     if (e.modelo === 'local') { const [plano, uni] = NEG[e.neg], x = negocio(e.neg).x, a = Math.max(1, cabida(S, e).aforo), n = x.cuota ? e.op.clientes : e.op.vis, lleno = tiendas(S, e).length && n > .5 ? lim((n / a) ** .7 * 1.15, .12, 1) : 0; return { plano, titulo: e.n, clave: e.id, yo, noche, gente: e.plantilla.map(p => ({ cara: p.cara ?? caraNombre(p.n), ropa: /cocin|chef/.test(p.puesto) ? 'chef' : uni ?? ropaNombre(p.n, p.puesto, Math.floor(S.dia / 7)), nombre: p.n })), datos: { ...T, nombre: e.n, neg: e.neg, carta: rotulos(e), lleno, plantilla: e.plantilla.length, coches: [], relojes: [], joyas: [], lingotes: 0, fajos: 0 }, vista: CALLE[e.op.tiendas[0]?.calle] ?? CALLE.barrio } }
-    const [x, y] = lugar(e), h = ALTO[e.local] ?? 34; return { plano: LOCAL[e.local], titulo: e.n, clave: e.id, yo, noche, gente: e.plantilla.map(p => ({ cara: p.cara ?? caraNombre(p.n), ropa: ropaNombre(p.n, p.puesto, Math.floor(S.dia / 7)), nombre: p.n })), datos: { ...T, nombre: e.n, decor: { ...e.decor }, plantilla: e.plantilla.length, coches: [] }, vista: { ciudad: [x, y, h, 1 + H31(e.id) * 2] } } }
+    const [x, y] = lugar(e), h = ALTO[e.local] ?? 34; return { plano: LOCAL[e.local], titulo: e.n, clave: e.id, yo, noche, gente: e.plantilla.map(p => ({ cara: p.cara ?? caraNombre(p.n), ropa: ropaNombre(p.n, p.puesto, Math.floor(S.dia / 7)), nombre: p.n })), datos: { ...T, nombre: e.n, decor: { ...e.decor }, plantilla: gente(e), coches: [] }, vista: { ciudad: [x, y, h, 1 + H31(e.id) * 2] } } }
   if (d.q === 'local') { const e = S.empresas.find(x => x.id === d.e), p = LOCAL[d.id ?? '']; if (!e || !p) return null; const [x, y] = lugar(e); return { plano: p, titulo: `Visita: ${LOCALES.find(l => l.id === d.id)!.n.toLowerCase()}`, clave: 'v' + d.id, yo, noche, gente: [], datos: { ...T, nombre: e.n, coches: [], relojes: [], joyas: [], lingotes: 0, fajos: 0 }, vista: { ciudad: [x, y, ALTO[d.id!], 1.4] } } }
   if (d.q === 'sitio') { const q = sitio(d.id), f = q && PIE[q.id]; if (!q || !f) return null; const nada = { relojes: [], joyas: [], lingotes: 0, fajos: 0, arte: [], prendas: 0 }, C = f.neg ? negocio(f.neg).x.carta as { n: string; p: number }[] : []
     return { plano: f.p, titulo: q.n, clave: 's' + q.id, yo, noche, gente: f.pers.map((n, i) => ({ cara: caraNombre(n), ropa: f.ropa[i % f.ropa.length], nombre: n })), datos: { ...T, ...nada, nombre: q.n, neg: f.neg, lleno: f.lleno, plantilla: f.puestos ?? f.pers.length, carta: C.map(p => [p.n, eur(p.p, p.p < 100 ? 2 : 0)]), cartel: q.id === 'coches' ? 'Concesionario' : undefined, coches: q.id === 'coches' ? EXPO.map(([id, n, color]) => ({ id, n, color, pinta: true })) : [] }, vista: f.foto ? { foto: f.foto, giro: f.giro } : f.vista ? CALLE[f.vista] : { ciudad: [q.xy[0], q.xy[1], f.h ?? 24, 1.2] } } }

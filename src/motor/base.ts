@@ -16,9 +16,9 @@ export const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'juli
 export const mesLargo = (m: number) => MES[m]
 export const fechaTxt = (d: number, corto = false) => { const f = fecha(d); return corto ? `${f.getUTCDate()} ${MES[f.getUTCMonth()].slice(0, 3)}` : `${f.getUTCDate()} de ${MES[f.getUTCMonth()]} de ${f.getUTCFullYear()}` }
 export const eur = (v: number, dec = 0) => { const a = Math.abs(v); const s = v < 0 ? '−' : ''
-  if (dec === 0 && a >= 1e6) return s + (a / 1e6).toLocaleString('es-ES', { maximumFractionDigits: a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2 }) + ' M€'
-  return s + a.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' as any }) + ' €' }
-export const pct = (v: number, d = 1) => (v * 100).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') + ' %'
+  if (dec === 0 && a >= 1e6) return s + (a / 1e6).toLocaleString('es-ES', { maximumFractionDigits: a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2, useGrouping: 'always' as any }) + ' M€'
+  return s + a.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' as any }) + ' €' }
+export const pct = (v: number, d = 1) => (v * 100).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') + ' %'
 export const nota = (S: Estado, k: Noticia['k'], t: string, x?: string, o?: { h?: string; v?: string[] }) => { const n: Noticia = { d: S.dia, t, x, k }; if (o?.h) n.h = o.h; if (o?.v?.length) n.v = o.v; S.noticias.unshift(n); if (S.noticias.length > 260) S.noticias.length = 260 }
 /** `e12` es la cuenta de la empresa (en una gestora, el dinero de sus clientes) y `e12:p`, el capital propio de la gestora. */
 export const propia = (c: string) => c.endsWith(':p')
