@@ -2,6 +2,7 @@
 // rebotes. Se calcula de antemano (herramientas/luz.c) y se guarda en imágenes de tres dimensiones: de día y con las lámparas.
 import * as T from 'three'
 import { RUTA } from '../../ruta.ts'
+import { DATOS, alAire } from '../exterior.ts'
 const RANGO = 10
 const uno = () => { const t = new T.Data3DTexture(new Uint8Array(4).fill(128), 1, 1, 1); t.needsUpdate = true; return t }
 export const U = { uDA: { value: uno() }, uDB: { value: uno() }, uLA: { value: uno() }, uLB: { value: uno() }, uLO: { value: new T.Vector3() }, uLS: { value: new T.Vector3(1, 1, 1) }, uLK: { value: new T.Vector4(1, 1, 0, 1) }, uDia: { value: new T.Color(1, 1, 1) }, uEA: { value: new T.Vector3() }, uEB: { value: new T.Vector3() }, uEC: { value: new T.Vector3() } }
@@ -43,14 +44,14 @@ const hechos = new WeakSet<T.Material>(); export const LAMPARAS = new Set<T.Mesh
 /** Prepara un material para que se ilumine con esta luz. */
 export function patea<M extends T.Material>(m: M): M {
   if (hechos.has(m) || !(m as any).isMeshStandardMaterial) return m; hechos.add(m); const antes = m.onBeforeCompile, k0 = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : () => ''; if (m.userData.lampara) LAMPARAS.add(m as any)
-  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); const v = m.userData.vidrio, tela = m.userData.tela ?? 0; Object.assign(s.uniforms, U); env ||= ENV(); let f = s.fragmentShader.replace('#include <lights_pars_begin>', PARS).replace('#include <lights_fragment_maps>', MAPS(tela)).replace('#include <envmap_physical_pars_fragment>', env)
+  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); const v = m.userData.vidrio, tela = m.userData.tela ?? 0; Object.assign(s.uniforms, U, DATOS); env ||= ENV(); let f = s.fragmentShader.replace('#include <lights_pars_begin>', PARS).replace('#include <lights_fragment_maps>', MAPS(tela)).replace('#include <envmap_physical_pars_fragment>', env)
     if (m.userData.des) f = f.replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {vec3 q=diffuseColor.rgb/max(diffuse,vec3(1e-3));diffuseColor.rgb=diffuse*mix(q,vec3(dot(q,vec3(.3,.59,.11))),${m.userData.des.toFixed(2)});}
 #endif`)
     if (v) f = f.replace('#include <opaque_fragment>', `{float nv=saturate(dot(normal,geometryViewDir)),fr=${v.toFixed(3)}+${(1 - v).toFixed(3)}*pow(1.-nv,5.),a=diffuseColor.a,k=a+(1.-a)*fr;outgoingLight=((totalDiffuse+totalEmissiveRadiance)*a*(1.-fr)+radiance*fr+reflectedLight.directSpecular*.35)/k;diffuseColor.a=k;}
 #include <opaque_fragment>`)
-    s.fragmentShader = f }
+    s.fragmentShader = alAire(f, { coche: true }) }
   m.customProgramCacheKey = () => 'pie' + (m.userData.vidrio ?? '') + '|' + (m.userData.tela ?? '') + '|' + (m.userData.des ?? '') + '|' + k0(); return m
 }
 const copias = new WeakMap<T.Material, T.Material>()

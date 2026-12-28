@@ -7,7 +7,7 @@ export const AMBIENTES: Ambiente[] = [
   { sol: '#ffffff', solI: 4.2, az: 118, el: 47, cielo: '#4d8fd0', horizonte: '#d3e4ef', suelo: '#8a8478', hemi: 1.15, niebla: .7, expo: 1.03, sat: 1.05, calor: 0, noche: 0 },
   { sol: '#ffc98c', solI: 4.6, az: 232, el: 19, cielo: '#6d86a8', horizonte: '#f1d3ae', suelo: '#8a6a4e', hemi: .95, niebla: .9, expo: 1.04, sat: 1.08, calor: .4, noche: .12 },
   { sol: '#ffe9cb', solI: 4.7, az: 104, el: 30, cielo: '#3d84bd', horizonte: '#e9e6dc', suelo: '#8c8677', hemi: 1.1, niebla: .55, expo: 1.05, sat: 1.12, calor: .12, noche: 0 },
-  { sol: '#ff9a78', solI: .55, az: 246, el: 13, cielo: '#16234f', horizonte: '#8a6a7e', suelo: '#262c46', hemi: .62, niebla: 1.15, expo: 1.22, sat: .9, calor: 0, noche: 1 },
+  { sol: '#ff9a78', solI: .55, az: 246, el: 13, cielo: '#111d42', horizonte: '#665766', suelo: '#262c46', hemi: .62, niebla: 1.15, expo: 1.22, sat: .9, calor: 0, noche: 1 },
 ]
 export const NOCHE = AMBIENTES[5]
 export const U = { noche: { value: 0 }, sat: { value: 1 }, calor: { value: 0 }, cielo: { value: new T.Color() }, horizonte: { value: new T.Color() }, tiempo: { value: 0 }, sol: { value: new T.Vector3(0, 1, 0) }, solC: { value: new T.Color() }, /** Al volante: el suelo se ve de cerca. */ pie: { value: 0 }, /** Dónde se dibujan los árboles buenos: x, z, radio y si están. */ arbol: { value: new T.Vector4(0, 0, 0, 0) } }
@@ -19,9 +19,4 @@ export class Luz {
   pon(a: Ambiente) { this.a = a; this.sol.color.set(a.sol); this.sol.intensity = a.solI; const az = a.az * Math.PI / 180, el = a.el * Math.PI / 180; U.sol.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); U.solC.value.set(a.sol).multiplyScalar(a.solI); this.hemi.color.set(a.cielo).lerp(new T.Color('#ffffff'), .35); this.hemi.groundColor.set(a.suelo); this.hemi.intensity = a.hemi; this.niebla.color.set(a.horizonte); U.noche.value = a.noche; U.sat.value = a.sat; U.calor.value = a.calor; U.cielo.value.set(a.cielo); U.horizonte.value.set(a.horizonte); this.expo = a.expo }
   /** Sombra nítida cerca, amplia lejos: el mapa de sombras sigue a la cámara. */
   enfoca(c: T.Vector3, r: number) { const s = this.sol.shadow, cam = s.camera; if (Math.abs(cam.right - r) > r * .16) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 50; cam.far = r * 4 + 3500; cam.updateProjectionMatrix() } this.sol.target.position.copy(c); this.sol.position.copy(c).addScaledVector(U.sol.value, r * 2 + 1500); s.needsUpdate = true }
-}
-export function cupula() {
-  const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { cielo: U.cielo, horizonte: U.horizonte, sol: U.sol, solC: U.solC, noche: U.noche }, vertexShader: 'varying vec3 v;void main(){v=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: 'uniform vec3 cielo,horizonte,sol,solC;uniform float noche;varying vec3 v;void main(){vec3 d=normalize(v);float h=clamp(d.y,0.,1.);vec3 c=mix(horizonte,cielo,pow(smoothstep(0.,.55,h),.62));float s=max(dot(d,sol),0.);c+=solC*.03*pow(s,6.)*(1.-h)+solC*.4*pow(s,900.);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })
-  const q = new T.Mesh(new T.SphereGeometry(1, 32, 16), m); q.frustumCulled = false; q.renderOrder = -10; return q
 }
