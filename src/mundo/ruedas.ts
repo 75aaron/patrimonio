@@ -16,9 +16,9 @@ export class Rodado {
       m.renderOrder = 1; m.visible = false; m.castShadow = false; w.eje.add(m); this.D.push({ eje: w.eje, giro: w.giro, r, w: an, m, u, rt, hecho: 9, lado: Math.sign(w.eje.position.x) || 1 })
     }
   }
-  /** Adelanta el giro. `dir` es el ángulo de la dirección. */
-  paso(dt: number, v: number, dir: number) {
-    const A = this.A; for (const r of A.ruedas) { const w = v / r.r * dt; r.giro.rotation.x = (r.giro.rotation.x + (Math.abs(w) > .24 ? Math.sign(w) * .24 : w)) % (Math.PI * 2); if (r.del && !A.manillar) r.eje.rotation.y = this.dos ? Math.max(-.06, Math.min(.06, dir)) : dir }
+  /** Adelanta el giro. `dir` es el ángulo de la dirección; `bl`, si van bloqueadas (delante, detrás); `pat`, cuánto patinan las que empujan. */
+  paso(dt: number, v: number, dir: number, bl: [boolean, boolean] = [false, false], pat = 0, tr = '4x4') {
+    const A = this.A; for (const r of A.ruedas) { const w = bl[r.del ? 0 : 1] ? 0 : (v / r.r + (pat && (tr === '4x4' || (tr === 'del') === r.del) ? pat * 26 : 0)) * dt; r.giro.rotation.x = (r.giro.rotation.x + (Math.abs(w) > .24 ? Math.sign(w) * .24 : w)) % (Math.PI * 2); if (r.del && !A.manillar) r.eje.rotation.y = this.dos ? Math.max(-.06, Math.min(.06, dir)) : dir }
     if (A.manillar && A.ejeDir) A.manillar.quaternion.setFromAxisAngle(A.ejeDir, Math.max(-.32, Math.min(.32, dir))); this.arco = Math.min(2.2, Math.abs(v) / (A.ruedas[0]?.r ?? .33) * .0165)
   }
   /** Fotografía una rueda por fotograma, de perfil, y la extiende en el arco que recorre mientras miras. */

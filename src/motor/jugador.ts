@@ -13,6 +13,7 @@ import { liquida, mesAhorro } from './ahorro.ts'
 import { mesRelaciones } from './relaciones.ts'
 import { mesTratos } from './eventos-mas.ts'
 import { estrena, guarda } from './llevar.ts'
+import { gastoFamilia } from './familia.ts'
 /** Lo que no es trabajo, una vez al mes. */
 function mesOcio(S: Estado) { mesAhorro(S); mesRelaciones(S); mesTratos(S) }
 export interface Origen { id: string; n: string; nf?: string; txt: string; dif: string; ahorro: number; empleo: { n: string; bruto: number; horas: number }; hab: Jugador['hab']; red: number; credito: number; hogar: string }
@@ -30,7 +31,9 @@ export const equipaje = (S: Estado) => { const m = casaPropia(S)?.m2 ?? HOGARES.
 export const confort = (S: Estado) => (casaPropia(S)?.conf ?? HOGARES.find(h => h.id === S.j.hogar)?.confort ?? 0) + NIVEL_VIDA[S.j.nivel].confort + equipaje(S) + comodidad(S)
 export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) + horasBienes(S) * .8 - 33) * 2 + vigor(S) + confort(S) * 1.5 + (S.j.gim ? 7 : 0) + ((S.j.animo ?? 62) - 62) * .16, 4, 100)
 export function diaJugador(S: Estado) { const j = S.j; if (j.baja > 0) { j.baja--; j.energia = Math.min(100, j.energia + 1.1); return } j.energia += (energiaObjetivo(S) - j.energia) * .021; if (j.energia < 17 && prob(S, .012)) { j.baja = entero(S, 18, 40); nota(S, 'mal', 'Tu cuerpo dice basta', `Agotamiento: ${j.baja} días de baja. Tus empresas siguen sin ti.`); S.aviso.push({ t: 'Agotamiento: estás de baja', d: S.dia }) } }
-export const gastoMensual = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + (j.gim ? 52 : 0)) * M.precios * rebajaGastos(S) + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
+/** Lo que cuesta la casa sola, sin contar a los tuyos. */
+export const gastoHogar = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + (j.gim ? 52 : 0)) * M.precios * rebajaGastos(S) + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
+export const gastoMensual = (S: Estado) => Math.max(0, gastoHogar(S) + gastoFamilia(S))
 export function mesJugador(S: Estado) {
   const j = S.j
   if (j.empleo) { const b = j.empleo.bruto / 12, n = netoMensual(j.empleo.bruto); j.efectivo += n; j.fisc.trabajo += b; j.fisc.ret += b * .935 - n; if (S.dia - j.empleo.desde > 200 && prob(S, S.macro.fase === 'recesion' ? .022 : .0025)) { const ind = j.empleo.bruto / 365 * 20 * Math.min(12, (S.dia - j.empleo.desde) / 365 + 1.5); j.efectivo += ind; j.paro = 9; nota(S, 'mal', 'Te despiden', `${j.empleo.n} recorta plantilla. Cobras ${eur(ind)} y nueve meses de paro.`); S.aviso.push({ t: 'Te despiden de tu empleo', d: S.dia }); j.empleo = null } }

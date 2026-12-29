@@ -1,7 +1,7 @@
 // Página de obra: hoja con todos los cuerpos y fotos del ropero y de las caras. No viaja con el juego.
 import * as T from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
-import { CUERPO, animaPersona, figura } from '../../src/mundo/gente.ts'
+import { CUERPO, animaPersona, figura, pariente } from '../../src/mundo/gente.ts'
 import { CARAS } from '../../src/datos/caras.ts'
 import { ROPA } from '../../src/datos/marcas.ts'
 import { Acabado } from '../../src/mundo/acabado.ts'
@@ -13,5 +13,5 @@ async function listo(g: T.Group, s: T.Scene) { for (let i = 0; i < 200 && !g.use
 const W = window as any
 /** Cuerpo entero. */
 W.cuerpo = async (cuerpo: string, cara = cuerpo, ropa = '', gesto = 'respira', w = 220, h = 440) => { const s = esc(), g = figura(cara, cuerpo, { gesto: gesto as any }, ropa), cam = new T.PerspectiveCamera(18, .5, .1, 30); s.add(g); await listo(g, s); cam.position.set(1.45, 1.27, 5.95); cam.lookAt(0, .935, 0); r.setSize(w * 2, h * 2); ac.render(r, s, cam, { ex: .86, ao: .8, radio: .18, brillo: .04, vi: 0, alfa: true } as any); return mide(w, h) }
-W.cara = async (id: string, n = 288) => { const s = esc(), g = figura(id, id, { gesto: 'quieto' }), cam = new T.PerspectiveCamera(17, 1, .1, 20); s.add(g); await listo(g, s); const h = g.userData.hs?.get('Bip01_Head'), p = new T.Vector3(); h.getWorldPosition(p); cam.position.set(p.x + .36, p.y + .06, p.z + 1.5); cam.lookAt(p.x, p.y + .005, p.z); r.setSize(576, 576); ac.render(r, s, cam, { ex: .84, ao: .7, radio: .12, brillo: .04, vi: 0, alfa: true } as any); return mide(n, n) }
+W.cara = async (id: string, n = 288, edad?: number) => { const s = esc(), g = edad && edad < 13 ? pariente({ cara: id, sexo: /Female/.test(id) ? 1 : 0, edad: 10 }, { gesto: 'quieto' }) : figura(id, id, { gesto: 'quieto', edad }), cam = new T.PerspectiveCamera(17, 1, .1, 20); s.add(g); await listo(g, s); const h = g.userData.hs?.get('Bip01_Head'), p = new T.Vector3(); h.getWorldPosition(p); cam.position.set(p.x + .36, p.y + .06, p.z + 1.5); cam.lookAt(p.x, p.y + .005, p.z); r.setSize(576, 576); ac.render(r, s, cam, { ex: .84, ao: .7, radio: .12, brillo: .04, vi: 0, alfa: true } as any); return mide(n, n) }
 W.CARAS = CARAS; W.ROPA = ROPA; W.CUERPO = CUERPO; W.listo = true

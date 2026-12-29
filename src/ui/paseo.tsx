@@ -13,7 +13,8 @@ import { B, Medidor } from './piezas.tsx'
 import { F } from './forma.ts'
 import { RUTA } from '../ruta.ts'
 import { sitio } from '../datos/sitios.ts'
-import { coches, rotulos, visita, type Destino } from './visita.ts'
+import { coches, enCasa, rotulos, visita, type Destino } from './visita.ts'
+import { EnCasa } from './familia.tsx'
 import { conduce } from './volante.tsx'
 import { loQueLlevas } from '../motor/llevar.ts'
 import { claveDe } from './tras.tsx'
@@ -65,13 +66,14 @@ function Charla({ S }: { S: Estado }) {
   const c = J.charla!, e = empresaDe(S), [r, sr] = useState<Dicho | null>(null), cierra = () => { J.charla = null; pinta() }
   if (c.k === 'juntas') { const n = e?.plantilla.length ?? 0, q = e ? quedaReunion(S, e) : 0; return <div class="charla ch"><div class="fila"><h2>Sala de juntas</h2><button class="cerrar" aria-label="Cerrar" onClick={cierra}><I n="cierra" t={18} /></button></div>{r ? <><p>{r.t}</p><B pri on={cierra}>Seguir</B></> : !e || !n ? <p>Cuando tengas equipo, aquí es donde se deciden las cosas.</p> : q ? <p>Os habéis reunido hace poco. Dentro de {q} {q === 1 ? 'día' : 'días'} tendrá sentido volver a hacerlo.</p> : <><p>Están {n === 1 ? 'esperándote' : `las ${n} personas del equipo`}. ¿Cómo empiezas?</p><div class="col g6">{REUNION.map(o => <button class="op" onClick={() => { sr(reune(S, e, o.id)); guarda(); pinta() }}><b>{o.t}</b><span class="t2">{o.x}</span></button>)}</div></>}</div> }
   const p = e?.plantilla[c.n], q = e && p ? quedaHablar(S, e, p.id) : 0
+  if (c.n >= 200 && J.paseo?.q === 'casa') { const f = enCasa(S)[c.n - 200]; if (f) return <EnCasa S={S} q={f} cierra={cierra} /> }
   if (!e || !p) return <div class="charla ch"><div class="fila"><p>«{e?.modelo === 'local' && c.n >= 50 ? opina(S, e, c.n) : 'Hola. Si necesitas algo, aquí estoy.'}»</p><button class="cerrar" aria-label="Cerrar" onClick={cierra}><I n="cierra" t={18} /></button></div></div>
-  return <div class="charla ch"><div class="fila ini" style={{ gap: '14px' }}><Cara id={p.cara ?? caraNombre(p.n)} n={p.n} t={64} /><span class="cre"><b class="neg" style={{ display: 'block', fontSize: '18px' }}>{p.n}</b><small class="bl">{PUESTOS[p.puesto]?.n ?? p.puesto}, {eur(p.sueldo)} al año</small></span><button class="cerrar" aria-label="Cerrar" onClick={cierra}><I n="cierra" t={18} /></button></div>
+  return <div class="charla ch"><div class="fila ini" style={{ gap: '14px' }}><Cara id={p.cara ?? caraNombre(p.n)} n={p.n} t={64} ed={p.edad} /><span class="cre"><b class="neg" style={{ display: 'block', fontSize: '18px' }}>{p.n}</b><small class="bl">{PUESTOS[p.puesto]?.n ?? p.puesto}, {eur(p.sueldo)} al año</small></span><button class="cerrar" aria-label="Cerrar" onClick={cierra}><I n="cierra" t={18} /></button></div>
     <p>{r ? r.t : `«${saluda(S, e, p)}»`}</p><Medidor t="Ánimo" v={p.animo} mal={p.animo < 35} />{!r && !q && <div class="col g6">{TRATOS.map(o => <button class="op" onClick={() => { sr(trata(S, e, p.id, o.id)); guarda(); pinta() }}><b>{o.t}</b><span class="t2">{o.x}</span></button>)}</div>}{!r && q > 0 && <p class="t2 peq">Hablasteis hace poco. Déjale trabajar.</p>}<B peq={!r} on={() => { cierra(); J.pestana['e' + e.id] = 'equipo'; va({ p: 'empresas', id: e.id }) }}>Ver su ficha</B></div>
 }
 /* ---------- lo que se ve encima ---------- */
 export function Pantalla({ S, m }: { S: Estado; m: Mundo }) {
-  const P = J.paseo!, p = m.pie, [ayuda, sa] = useState(true), panel = J.nav.p !== 'ciudad', ocupado = panel || !!J.charla || !!J.dec || !!J.res || J.subida !== null || !!S.mundo.portada
+  const P = J.paseo!, p = m.pie, [ayuda, sa] = useState(true), panel = J.nav.p !== 'ciudad', ocupado = panel || !!J.charla
   useEffect(() => { m.alPie = pinta; m.alRaton = pinta; m.alUsar = () => { const c = m.pie?.cerca, S = J.S; if (c && S && !J.charla && J.nav.p === 'ciudad') usa(S, c) }; m.alSalir = () => { if (J.charla) { J.charla = null; pinta() } else if (J.nav.p !== 'ciudad') va({ p: 'ciudad' }); else deja() }; const t = setTimeout(() => sa(false), 14000); return () => { clearTimeout(t); m.alUsar = m.alSalir = m.alRaton = () => { } } }, [m])
   useEffect(() => { m.pieQuieto = ocupado }, [ocupado]); useEffect(() => { p?.viste(S.j.aspecto as any, J.probar ?? S.j.ropa, loQueLlevas(S, J.prueba)); const e = empresaDe(S); if (e?.modelo === 'local') p?.cartel(rotulos(e)) })
   if (P.av < 1) return <div class="entrando"><h1>{P.t}</h1><span class="prog"><i style={{ width: lim(P.av * 100, 4, 100) + '%' }} /></span></div>

@@ -16,7 +16,7 @@ import { CONTRATO, mudar, solvente } from './acciones.ts'
 import { gestionado } from './mesa.ts'
 import { colchon, pautaDe, refHoy, tratosDe } from './libros.ts'
 import { cabida, manos, manosPide, tiendas } from './local.ts'
-import { CON_NOMBRE, cuantos, engorda, enGrupos, gente } from './gente.ts'
+import { CON_NOMBRE, cuantos, engorda, enGrupos, gente, porLlegar } from './gente.ts'
 import { faltaIndustria } from './industria.ts'
 /** contrata: busca sola a quien falta · asciende · bonus: nada, normal o generoso · echa: prescinde de quien no llega · oficina: se muda cuando no cabe · ritmo: con cuánta prisa crece */
 export interface Pers { contrata: boolean; asciende: boolean; bonus: 0 | 1 | 2; echa: boolean; oficina: boolean; ritmo: 0 | 1 | 2 }
@@ -50,24 +50,25 @@ export function faltan(S: Estado, e: Empresa): Falta[] {
 /** Todo el dinero que se invierte desde la casa, propio y de otros. */
 export const dineroCasa = (S: Estado, e: Empresa) => Math.max(0, e.caja - colchon(S, e)) * pautaDe(e).parte + gestionado(e) + suma(e.libros ?? [], l => l.de === 'casa' ? l.v : 0)
 /** Entra alguien concreto, con el escalón que se busca. */
-function ficha(S: Estado, e: Empresa, f: Falta): Empleado {
+export function ficha(S: Estado, e: Empresa, f: Falta): Empleado {
   const c = candidatos(S, e, f.puesto).sort((a, b) => b.cv * 1.1 - b.sueldo / 9e4 - a.cv * 1.1 + a.sueldo / 9e4)[0], E = escala(f.puesto); if (f.cat !== undefined && f.cat < E.length) { const a = E[f.cat].anos + 1; c.cat = f.cat; c.sueldo = Math.round(mercado(S, e, f.puesto, a, 'grado', f.cat) * (.86 + .16 * c.cv) / 100) * 100 }
   const p = contratar(S, e, c, gente(e) > 12); if (f.cat !== undefined) p.anos = E[Math.min(f.cat, E.length - 1)].anos + 1 + (p.id % 4); completa(S, e); return p
 }
 /** Cada lunes: si falta alguien y se puede pagar, se contrata. */
 export function semanaPersonas(S: Estado, e: Empresa) {
   if (!opera(e) || e.modelo === 'participada') return; const P = persDe(e); if (P.oficina) buscaSitio(S, e); if (!P.contrata) return
-  const N = gente(e), L = faltan(S, e), quien = quienContrata(e), u6 = e.meses.slice(-6), v6 = suma(u6, m => m.ventas), /* crecer sin ganar nada con ello no lo aprueba ningún jefe */ prisa = N > 25 && v6 > 0 && !['saas', 'fondo'].includes(e.modelo) ? lim(suma(u6, m => m.neto) / v6 / .05, 0, 1) : 1; let k = 0; if (prisa < .1 && prob(S, .8)) return
+  const N = gente(e), L = faltan(S, e).map(f => ({ ...f, n: f.n - porLlegar(e, f.puesto) })).filter(f => f.n > 0), quien = quienContrata(e), u6 = e.meses.slice(-6), v6 = suma(u6, m => m.ventas), /* crecer sin ganar nada con ello no lo aprueba ningún jefe */ prisa = N > 25 && v6 > 0 && !['saas', 'fondo'].includes(e.modelo) ? lim(suma(u6, m => m.neto) / v6 / .05, 0, 1) : 1; let k = 0; if (prisa < .1 && prob(S, .8)) return
   for (const f of L) { if (k >= (N > 60 ? 4 : N > 12 ? 2 : 1)) break; const s = sueldoDe(e, f.puesto) * S.macro.sueldos * vale({ puesto: f.puesto, cat: f.cat }), c = alMes(s, f.puesto), sitio = e.modelo === 'local' ? 1e9 : Math.floor(cap(e) * 1.12) - gente(e) - 1; const planta = e.modelo === 'industria' && IND[e.neg].gente[f.puesto] !== undefined; let m = planta ? Math.min(f.n, 400) : Math.min(f.n, sitio, Math.max(1, Math.ceil(N * (N > 30 ? [.012, .024, .045] : [.03, .06, .11])[P.ritmo] * prisa))); while (m > 0 && !(planta ? e.caja > c * m * 2.5 + gastoFijo(S, e) : puedePagar(S, e, c * m))) m = m > 3 ? Math.floor(m * .6) : m - 1; if (m <= 0) continue; k++
     const uno = e.plantilla.length < CON_NOMBRE || (f.cat ?? 0) > 3, t = PUESTOS[f.puesto].n
     if (planta && m > 3) { if (f.cat) { ficha(S, e, { ...f, n: 1 }); m-- } engorda(e, f.puesto, m, Math.round(sueldoDe(e, f.puesto) * S.macro.sueldos / 100) * 100, lim(normal(S, .98, .05), .8, 1.2)); gasta(S, e, m * 700 * S.macro.precios, 'personal'); apunta(S, e, 'rrhh', quien, `Contrata a ${m} personas`, `${t}. ${f.x}.`) }
     else if (uno) { const l: string[] = []; for (let i = 0; i < Math.min(m, 3); i++) l.push(ficha(S, e, f).n); apunta(S, e, 'rrhh', quien, l.length > 1 ? `Contrata a ${l.length} personas` : `Contrata a ${l[0]}`, `${t}. ${f.x}.`) }
     else { engorda(e, f.puesto, m, Math.round(s / 100) * 100, lim(normal(S, .97, .06), .75, 1.2)); if (m > 1) gasta(S, e, m * 900 * S.macro.precios, 'personal'); apunta(S, e, 'rrhh', quien, `Contrata a ${m} ${m > 1 ? 'personas' : 'persona'}`, `${t}. ${f.x}.`) } }
   // y si sobra gente y se pierde dinero, el equipo grande se reduce
+  if (e.plazas?.length) return
   if (P.echa && N > 10 && ben3(e) < 0 && e.meses.length > 4 && !L.length && e.caja < gastoFijo(S, e) * 5 && prob(S, .3)) recorta(S, e, .06)
   else if (P.echa && N > 2 && N <= 10 && e.meses.length > 4 && e.caja < gastoFijo(S, e) * 3.5 && margenHoy(S, e) < 0 && ben3(e) < 0 && prob(S, .3)) recorta(S, e, .1, 'No entra bastante para pagar a todos.')
 }
-const quienContrata = (e: Empresa) => { const p = e.plantilla.filter(p => p.puesto === 'rrhh').sort((a, b) => catDe(b) - catDe(a))[0] ?? e.plantilla.find(p => p.puesto === 'director'); return p?.n ?? 'El equipo' }
+export const quienContrata = (e: Empresa) => { const p = e.plantilla.filter(p => p.puesto === 'rrhh').sort((a, b) => catDe(b) - catDe(a))[0] ?? e.plantilla.find(p => p.puesto === 'director'); return p?.n ?? 'El equipo' }
 /** De quién no se puede prescindir: quien hace lo que se vende va el último, y de lo que hay repetido se va antes. */
 const HACE: Record<string, string[]> = { fondo: ['analista'], saas: ['programador'], industria: [], producto: ['almacen'], servicios: [], local: [], inmo: [] }
 const vital = (e: Empresa, p: Empleado) => { const x = negocio(e.neg)?.x ?? {}, hace = [...(HACE[e.modelo] ?? []), x.puesto, x.puesto2].includes(p.puesto); return (hace ? 2 : 0) + (cuantos(e, p.puesto) < 2 ? 1 : 0) }
@@ -83,7 +84,7 @@ export const costeOtra = (S: Estado, e: Empresa, l: string) => { const L = LOCAL
 export function otraOficina(S: Estado, e: Empresa, l: string, d = e.distrito): string | true { const c = costeOtra(S, e, l); if (e.caja < c * 1.21) return `Hacen falta ${eur(c * 1.21)} para la obra y la fianza.`; gasta(S, e, c, 'local'); const y = (e.otras ??= []).find(o => o.l === l && o.d === d); if (y) y.n++; else e.otras.push({ l, d, n: 1 }); nota(S, 'tuyo', `${e.n} abre otra oficina`, `${LOCALES.find(x => x.id === l)!.n} en ${distrito(d).n}.`); return true }
 export function dejaOficina(S: Estado, e: Empresa, i: number): string | true { const o = e.otras?.[i]; if (!o) return 'Ya no está.'; if (gente(e) + 1 > cap(e) - LOCALES.find(l => l.id === o.l)!.cap) return 'No cabríais en lo que queda.'; o.n--; if (o.n < 1) e.otras = e.otras!.filter(x => x !== o); return true }
 function buscaSitio(S: Estado, e: Empresa) {
-  if (e.modelo === 'local' || e.mudanza) return; const n = gente(e) + 1, c = cap(e); if (n < c * .94 || n < 2 && !(persDe(e).contrata && faltan(S, e).some(f => puedePagar(S, e, alMes(sueldoDe(e, f.puesto) * S.macro.sueldos, f.puesto) + 400)))) return
+  if (e.modelo === 'local' || e.mudanza) return; const n = gente(e) + 1 + porLlegar(e), c = cap(e); if (n < c * .94 || n < 2 && !(persDe(e).contrata && faltan(S, e).some(f => puedePagar(S, e, alMes(sueldoDe(e, f.puesto) * S.macro.sueldos, f.puesto) + 400)))) return
   const i = LOCALES.findIndex(l => l.id === e.local), k = normaPor(e, 'cupo'); for (const l of LOCALES.slice(i + 1)) { if (l.cap * k < n * 1.2) continue; if (!solvente(S, e, l.id) || !puedePagar(S, e, l.m2 * distrito(e.distrito).oficina * S.macro.alquiler * 1.18)) break; if (mudar(S, e, l.id) === true) { apunta(S, e, 'rrhh', quienContrata(e), `Busca una oficina más grande`, `${l.n}: caben ${l.cap}.`); S.aviso.push({ t: `${e.n} se muda: ${l.n.toLowerCase()}`, d: S.dia }) } return }
   if (n > 200) { const l = [...LOCALES].reverse().find(l => l.cap >= 200 && l.cap <= Math.max(300, n * 1.1)); if (l && e.caja > costeOtra(S, e, l.id) * 1.21 + gastoFijo(S, e) * 3 && otraOficina(S, e, l.id) === true) apunta(S, e, 'rrhh', quienContrata(e), 'Abre otra oficina', `${l.n}: caben ${l.cap} más.`) }
 }
@@ -115,6 +116,13 @@ export function bonusAnual(S: Estado, e: Empresa) {
   for (const { p, w } of W) { let v = tw > 0 ? bolsa * w / tw : 0; const l = (e.libros ?? []).filter(l => l.q === p.id); for (const q of l) { const g = q.gan - (q.gan0 ?? 0); q.gan0 = q.gan; if (g > 0 && q.vl / 100 > refHoy(S) / q.ref) v += Math.min(g * [0, .05, .1][P.bonus], p.sueldo * 4, libre * .2) } v = Math.round(v / 50) * 50; if (v < 100) { p.bon = undefined; if ((p.rev?.[0]?.n ?? 0) > 66 && P.bonus) p.animo = lim(p.animo - 5, 0, 100); continue } p.bon = { d: S.dia, e: v }; p.animo = lim(p.animo + Math.min(16, 3 + v / p.sueldo * 60), 0, 100); tot += v }
   const tg = tw > 0 ? bolsa * G / tw : 0; if (tg > 0) { tot += tg; for (const g of e.grupos!) g.animo = lim(g.animo + 5, 0, 100) }
   if (tot > 0) { gasta(S, e, tot * 1.05, 'personal', 0); const mejor = W.filter(x => x.p.bon).sort((a, b) => b.p.bon!.e - a.p.bon!.e)[0]; apunta(S, e, 'rrhh', quienContrata(e), `Reparte ${eur(tot)} en bonus`, mejor ? `El mayor, ${eur(mejor.p.bon!.e)}, para ${mejor.p.n}.` : 'Entre todo el equipo.', tot); nota(S, 'tuyo', `${e.n} reparte ${eur(tot)} en bonus`, mejor ? `El mayor, para ${mejor.p.n}.` : undefined) }
+}
+/** Cada enero todos cumplen un año más. A los 67, o un poco antes, toca jubilarse. */
+export function cumplenAnos(S: Estado, e: Empresa) {
+  if (!opera(e) || e.modelo === 'participada') return
+  for (const p of [...e.plantilla]) { if (p.edad === undefined) continue; p.edad++; if (p.anos !== undefined) p.anos++; if (p.socio || p.edad < 64 || !(p.edad >= 67 || prob(S, .22))) continue
+    e.plantilla = e.plantilla.filter(x => x !== p); const dir = p.puesto === 'director'; if (dir) e.delega = e.plantilla.some(x => x.puesto === 'director'); const a = Math.max(1, Math.round((S.dia - p.desde) / 365))
+    nota(S, 'tuyo', `${p.n} se jubila`, `${a} ${a === 1 ? 'año' : 'años'} en ${e.n}. ${dir ? 'Hay que buscar quien dirija.' : 'Le habéis hecho una comida de despedida.'}`); if (dir || catDe(p) > 3) S.aviso.push({ t: `${p.n} se jubila`, x: dir ? 'Dirigía la empresa. Toca buscar a alguien.' : `Deja libre su puesto: ${cargo(p).toLowerCase()}.`, d: S.dia, e: e.id }) }
 }
 /** Los equipos grandes también cambian: gente que se va, sueldos que suben y ánimo. */
 export function mesGrupos(S: Estado, e: Empresa, extra: number, fiel: number) {

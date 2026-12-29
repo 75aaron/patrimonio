@@ -19,7 +19,7 @@ export const planta = (o, x, z, id = 'potted_plant_02', e = 1.3, r = 0) => { E.m
 export const maceta = (o, x, z, e = 1.25, m = M.plantPot) => { E.planter(P(o, x, z), M, .24, .42, m); E.mod(o.g, 'potted_plant_01', x, z, x * 3, .12, { esc: e }); o.bulto(x, z, .46, .46) }
 const lista = ['monet', 'turner', 'hammershoi', 'vallotton', 'corot', 'arboles', 'mondrian', 'church']
 export const arteEn = (o, id, x, y, z, ry, w, x2 = {}) => { E.cuadro(P(o, x, z, ry, y), id, w, E.PROP[id], x2) }
-export const sofaEn = (o, x, z, ry, w = 2.36, mat = M.boucle, x2 = {}) => { E.sofa(P(o, x, z, ry), M, { w, mat, scatter: [[M.linenTaupe, -w * .3, .46], [M.linenSage, w * .3, .42, .1]], ...x2 }); o.bulto(x, z, w, .9, ry) }
+export const sofaEn = (o, x, z, ry, w = 2.36, mat = M.boucle, x2 = {}) => { E.sofa(P(o, x, z, ry), M, { w, mat, scatter: [[M.linenTaupe, -w * .3, .46], [M.linenSage, w * .3, .42, .1]], ...x2 }); o.bulto(x, z, w, .9, ry); for (const s of [-1, 1]) o.asientos.push([x + Math.cos(ry) * w * .23 * s + Math.sin(ry) * .1, z - Math.sin(ry) * w * .23 * s + Math.cos(ry) * .1, ry]) }
 export const alfombra = (o, x, z, w, d, m = M.rugBeige, ry = 0) => E.rug(P(o, x, z, ry), m, w, d)
 const cama = (o, x, z, ry, x2 = {}) => { E.bed(P(o, x, z, ry), M, x2); o.bulto(x, z, (x2.w ?? 1.5) + .1, x2.l ?? 2, ry) }
 export const cocinaEn = (o, x, z, ry, w, x2 = {}) => { E.cocina(P(o, x, z, ry), w, x2); const [a, b] = giro(x, z, ry, 0, .3); o.bulto(a, b, w, .62, ry) }

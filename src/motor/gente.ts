@@ -8,6 +8,8 @@ export const CON_NOMBRE = 46
 export const enGrupos = (e: Empresa) => e.grupos?.length ? suma(e.grupos, g => g.n) : 0
 export const gente = (e: Empresa) => e.plantilla.length + enGrupos(e)
 export const cuantos = (e: Empresa, puesto: string) => { let n = 0; for (const p of e.plantilla) if (p.puesto === puesto) n++; if (e.grupos) for (const g of e.grupos) if (g.puesto === puesto) n += g.n; return n }
+/** Plazas pedidas que aún no se han cubierto. */
+export const porLlegar = (e: Empresa, puesto?: string) => { let n = 0; for (const p of e.plazas ?? []) if (!puesto || p.puesto === puesto) n += p.n - p.ok; return n }
 /** Sueldos brutos de un año entero. */
 export const nomina = (e: Empresa) => suma(e.plantilla, p => p.sueldo) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.sueldo) : 0)
 /** Trabajo que sacan los equipos grandes de un oficio. */

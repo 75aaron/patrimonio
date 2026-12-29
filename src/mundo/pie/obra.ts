@@ -28,7 +28,7 @@ const TECHO: Record<string, () => T.Material> = { yeso: tono('y', '#f6f4ef', 3, 
 interface Q { p: number[]; n: number[]; u: number[] }
 export class Obra {
   /** Dónde está el agua de la piscina: x0, z0, x1, z1. */ poza?: [number, number, number, number]
-  g = new T.Group(); suelto = new T.Group(); salas: Sala[] = []; huecos: Hueco[] = []; choques: { x: number; z: number; w: number; d: number; c: number; s: number; y?: number }[] = []; cosas: Cosa[] = []; luces: Lampara[] = []; gente: Puesto[] = []; espejos: { x: number; y: number; z: number; ry: number; w: number; h: number; arco?: boolean }[] = []; entrada: [number, number, number] = [0, 0, 0]; coches: { id: string; n: string; color?: string; pinta?: boolean; x: number; z: number }[] = []; centros: [number, number, number][] = []; dir: [number, number, number] = [0, 0, 0]
+  g = new T.Group(); suelto = new T.Group(); salas: Sala[] = []; huecos: Hueco[] = []; choques: { x: number; z: number; w: number; d: number; c: number; s: number; y?: number }[] = []; cosas: Cosa[] = []; luces: Lampara[] = []; gente: Puesto[] = []; espejos: { x: number; y: number; z: number; ry: number; w: number; h: number; arco?: boolean }[] = []; entrada: [number, number, number] = [0, 0, 0]; /** Sitios donde sentarse en casa: x, z y hacia dónde se mira. */ asientos: [number, number, number][] = []; coches: { id: string; n: string; color?: string; pinta?: boolean; x: number; z: number }[] = []; centros: [number, number, number][] = []; dir: [number, number, number] = [0, 0, 0]
   private t = new Map<T.Material, Q>()
   constructor() { this.g.name = 'fijo'; this.suelto.name = 'suelto' }
   sala(s: Sala) { this.salas.push(s); return this }

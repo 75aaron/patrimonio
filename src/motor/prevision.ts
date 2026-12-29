@@ -10,6 +10,7 @@ import { VALORES, comprar, enEur, idx } from './bolsa.ts'
 import { ley } from '../datos/politica.ts'
 import { demandaPol, pol } from './politica.ts'
 import { acierto, apunta } from './mando.ts'
+import { mesPronos, type Apuesta, type Hecha } from './pronos.ts'
 const DR: Record<string, [number, number]> = { expansion: [.07, .06], desaceleracion: [-.03, .05], recesion: [-.03, .11], recuperacion: [.16, .08] } // primer año · los siguientes
 const SUBE = .052
 const az = (...n: number[]) => { let h = 2166136261; for (const x of n) h = Math.imul(h ^ (x | 0), 16777619), h ^= h >>> 15; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
@@ -59,7 +60,7 @@ export const demandaEsperada = (S: Estado, s: Sector, q: number, sal = 0) => { c
 /* ---------- el departamento de estudios ---------- */
 export interface Rec { id: string; k: 'valor' | 'sector' | 'riesgo' | 'inmueble' | 'negocio' | 'deuda' | 'pais' | 'momento' | 'stock' | 'ley' | 'caja'; t: string; x: string; c: number; dat: any; d: number; fin: number; hecho?: boolean }
 /** l: recomendaciones de este mes · pas: las que se comprobarán más adelante · ok/n: cuántas acertó */
-export interface Estudio { d: number; l: Rec[]; pas: { t: string; p: number; r: number; sube: boolean; fin: number }[]; ok: number; n: number; ult?: { t: string; ok: boolean; x: string }[] }
+export interface Estudio { d: number; l: Rec[]; pas: { t: string; p: number; r: number; sube: boolean; fin: number }[]; ok: number; n: number; ult?: { t: string; ok: boolean; x: string }[]; ap?: Apuesta[]; he?: Hecha[] }
 export const economistas = (e: Empresa) => e.plantilla.filter(p => p.puesto === 'economista')
 /** Con cuánto acierto mira el futuro esta empresa: 0,45 es leer el periódico. */
 export const vista = (e: Empresa) => { const E = economistas(e), a = e.modelo === 'fondo' ? e.plantilla.filter(p => p.puesto === 'analista') : e.plantilla.filter(p => p.puesto === 'financiero' || p.puesto === 'director'); const top = E.length ? Math.max(...E.map(acierto)) : 0, m = a.length ? Math.max(...a.map(acierto)) : 0; return lim(Math.max(.45, top * .95 + Math.min(.25, (E.length - 1) * .06), m * .62), .45, 1.6) }
@@ -68,6 +69,7 @@ export const confianzaDe = (q: number) => q > 1.15 ? 'alta' : q > .8 ? 'media' :
 export function mesEstudios(S: Estado, e: Empresa) {
   const q = vista(e), T: Estudio = (e.estudio ??= { d: -99, l: [], pas: [], ok: 0, n: 0 }), m = enEur(S, idx.IWDA)
   for (const p of T.pas) if (p.fin <= S.dia && idx[p.t] !== undefined) { const r = enEur(S, idx[p.t]) / p.p - m / p.r, ok = p.sube ? r > 0 : r < 0; T.n++; if (ok) T.ok++; (T.ult ??= []).unshift({ t: p.t, ok, x: `${r >= 0 ? '+' : '−'}${Math.abs(Math.round(r * 100))} % frente al mercado` }); if (T.ult.length > 8) T.ult.length = 8 } T.pas = T.pas.filter(p => p.fin > S.dia)
+  mesPronos(S, e)
   if (q <= .46 && !e.plantilla.length) { T.l = []; T.d = S.dia; return }
   const sal = cod(e.id) + (economistas(e)[0]?.id ?? 0), L: Rec[] = [], R = (k: Rec['k'], t: string, x: string, c: number, dat: any = {}, dias = 45) => L.push({ id: 'r' + ++S.cont, k, t, x, c: +lim(c, .2, .95).toFixed(2), dat, d: S.dia, fin: S.dia + dias })
   const pv = Object.fromEntries(previsiones(S, q, 365, sal).map(p => [p.k, p])) as Record<string, Previ>, rk = ranking(S, q, 270, sal), k = lim(q / 1.5, .2, 1)

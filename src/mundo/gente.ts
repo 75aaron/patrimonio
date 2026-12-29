@@ -5,9 +5,9 @@ import * as T from 'three'
 import { CARAS, caraDe } from '../datos/caras.ts'
 import { adorna, type Lleva } from './adorno.ts'
 export { CARAS }
-export interface Aspecto { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string }
+export interface Aspecto { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string; /** Años: a partir de los 40 se notan. */ edad?: number }
 export type Gesto = 'quieto' | 'respira' | 'habla' | 'mesa' | 'silla' | 'piensa' | 'movil' | 'anda' | 'bebe' | 'miramesa' | 'saluda' | 'papeles' | 'rie' | 'mira' | 'relaja' | 'llama' | 'charla'
-const CLIP: Record<Gesto, string> = { quieto: 'idle_neutral_01', respira: 'idle_breathe_01', habla: 'gestic_talk_neutral_01', mesa: 'sit_table_idle_neutral_01', silla: 'sit_chair_idle_neutral_01', piensa: 'sit_table_gestic_thoughtful', movil: 'cell_phone_textmessage', anda: 'walk_neutral', bebe: 'drink_idle', miramesa: 'sit_table_idle_look_around', saluda: 'wave_01', papeles: 'documents_idle', rie: 'gestic_laugh_low', mira: 'idle_look_around_01', relaja: 'sit_chair_idle_relaxed_01', llama: 'cell_phone_talk_01', charla: 'gestic_talk_relaxed_01' }
+export const CLIP: Record<Gesto, string> = { quieto: 'idle_neutral_01', respira: 'idle_breathe_01', habla: 'gestic_talk_neutral_01', mesa: 'sit_table_idle_neutral_01', silla: 'sit_chair_idle_neutral_01', piensa: 'sit_table_gestic_thoughtful', movil: 'cell_phone_textmessage', anda: 'walk_neutral', bebe: 'drink_idle', miramesa: 'sit_table_idle_look_around', saluda: 'wave_01', papeles: 'documents_idle', rie: 'gestic_laugh_low', mira: 'idle_look_around_01', relaja: 'sit_chair_idle_relaxed_01', llama: 'cell_phone_talk_01', charla: 'gestic_talk_relaxed_01' }
 export const CUERPO: Record<string, [string, string]> = {
   medico: ['Medical_Male_01', 'Medical_Female_01'], chef: ['Business_Male_06|t#26282c', 'Chef_Female_01'], basico: ['Male_Adult_16', 'Female_Adult_08'], trabajo: ['Construction_Male_08', 'Construction_Female_01'], startup: ['Male_Adult_04', 'Female_Adult_01'], smart: ['Male_Adult_08', 'Female_Adult_05'], creativo: ['Male_Adult_09', 'Female_Adult_09'],
   blazer: ['Male_Adult_03', 'Female_Adult_14'], traje: ['Business_Male_02', 'Business_Female_01'], medida: ['Business_Male_05', 'Business_Female_04'], discreto: ['Male_Adult_02', 'Female_Adult_07'], gala: ['Business_Male_01', 'Female_Party_02'],
@@ -74,23 +74,60 @@ function junta(m: T.Material, M: Molde, abajo: boolean, tono: T.Color, arriba: T
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; uniform vec3 uTono,uArr,uBaj;').replace('#include <map_fragment>', `#include <map_fragment>
     ${abajo ? 'if(vH>.55) discard; diffuseColor.rgb*=mix(uBaj,uArr,smoothstep(-6.5,-1.,vH));' : 'if(vH<0.) discard;'} diffuseColor.rgb=mix(diffuseColor.rgb,uTono,${abajo ? 'smoothstep(-3.6,0.,vH)*.86' : '(1.-smoothstep(0.,2.6,vH))*.86'});`) }; m.customProgramCacheKey = () => 'junta' + abajo
 }
+/** De los años al aspecto, a saltos: 0 joven, 1 desde los 40, 2 desde los 50, 3 desde los 60 y 4 desde los 70. */
+export const nivelEdad = (a?: number) => a === undefined || a < 40 ? 0 : a < 50 ? 1 : a < 60 ? 2 : a < 70 ? 3 : 4
+const ARRUGA = [0, .34, .62, .86, 1.15], CANA = [0, .16, .46, .76, .95]
+/** Envejece un material: arrugas con relieve, ojeras, manchas, piel que cae y canas mechón a mechón. Todas las cabezas comparten despliegue, así que un solo mapa vale para todas. */
+function envejece(m: T.MeshPhysicalMaterial, niv: number, pelo: boolean, mapa: T.Texture | null, tono: T.Color, propia: boolean) {
+  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey.bind(m), un = { uEda: { value: mapa }, uAr: { value: ARRUGA[niv] }, uCa: { value: CANA[niv] }, uPi: { value: tono } }
+  if (!pelo) { m.roughness += .05 * niv; m.sheen *= .6 }
+  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); Object.assign(s.uniforms, un)
+    /* Encanecen antes unos mechones que otros: manda el dibujo del propio pelo, comparado con su media alrededor. */
+    const canas = `float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float n21(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+    vec3 cano(vec3 c,vec2 u){ vec3 W=vec3(.3,.59,.11); float L=dot(c,W),M=dot(texture2D(map,u,4.).rgb,W)+.003,q=clamp(L/M,.42,2.4),z=n21(u*26.)*.6+n21(u*70.+9.)*.4; float k=clamp(uCa*1.5-.3+(q-1.)*.5*(1.-uCa*.6)+(z-.5)*.9*(1.-uCa*.75),0.,1.); float base=mix(.17,.42,smoothstep(.5,1.,uCa))+sqrt(clamp(M,0.,1.))*.22; return mix(c,vec3(1.,.985,.95)*base*pow(q,.8),k); }`
+    s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\nuniform sampler2D uEda; uniform float uAr,uCa; uniform vec3 uPi; ${canas}`)
+    if (pelo) { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb=cano(diffuseColor.rgb,vMapUv);'); return }
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec2 u=vec2(abs(uv.x-.5),1.-uv.y); float k=${ARRUGA[niv].toFixed(2)}; if(u.y<.66&&u.x<.26){ float pa=exp(-(pow((u.x-.1)/.045,2.)+pow((u.y-.45)/.035,2.))), bo=exp(-(pow((u.x-.068)/.03,2.)+pow((u.y-.306)/.011,2.))), si=exp(-(pow((u.x-.125)/.04,2.)+pow((u.y-.36)/.04,2.))), ce=exp(-(pow((u.x-.085)/.035,2.)+pow((u.y-.256)/.01,2.))), pu=exp(-(pow(u.x/.04,2.)+pow((u.y-.525)/.03,2.)));
+      transformed+=vec3(sign(position.x)*(pa*.34-si*.3),-pa*.16-bo*.1+si*.12-pu*.12,-pa*.42-ce*.2-pu*.45)*k; } }`)
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    vec4 ed=texture2D(uEda,vMapUv); { vec2 u=vec2(abs(vMapUv.x-.5),1.-vMapUv.y); vec3 c=diffuseColor.rgb,W=vec3(.3,.59,.11); float L=dot(c,W),P=dot(uPi,W);
+      float ov=length(vec2(u.x/.185,(u.y-.32)/.2)), fu=smoothstep(.86,1.12,ov)*(1.-smoothstep(mix(.4,.47,smoothstep(.28,.31,u.x)),mix(.5,.55,smoothstep(.28,.31,u.x)),u.y)), osc=1.-smoothstep(.34,.62,L/P), cr=smoothstep(.13,.3,distance(c/(L+.004),uPi/(P+.004)));
+      float ore=exp(-(pow((u.x-.262)/.035,2.)+pow((u.y-.36)/.06,2.))*1.2), pel=clamp(fu*max(max(osc,cr*.9*(1.-smoothstep(.28,.35,u.y))),smoothstep(1.,1.15,ov)*(1.-smoothstep(.24,.3,u.y)))*(1.-ore)+(1.-fu)*osc*step(u.y,.262)*step(.012,u.x)*smoothstep(.0,.02,.262-u.y+.012)*.9,0.,1.)*step(u.y,.6); pel=max(pel,step(.6,u.y)*step(.53,vMapUv.x)*max(step(.78,vMapUv.x)*step(.645,u.y),step(.86-(vMapUv.x-.5)*.55,u.y))*smoothstep(.01,.03,L));
+      float ba=(1.-fu)*smoothstep(.36,.4,u.y)*(1.-smoothstep(.5,.56,u.y))*clamp((1.-smoothstep(.5,.86,L/P))*1.2,0.,1.)*${propia ? '1.' : '0.'};
+      vec3 pi=c; float ga=dot(pi,W); pi=mix(pi,vec3(ga)*vec3(1.06,.985,.93),.13*uAr); pi*=1.-ed.b*vec3(.3,.36,.38)*uAr; pi=mix(pi,pi*vec3(.7,.56,.46),(1.-ed.a)*.42*smoothstep(.55,1.15,uAr)); float oj=exp(-(pow((u.x-.07)/.036,2.)+pow((u.y-.305)/.014,2.))); pi*=1.-oj*vec3(.12,.17,.13)*uAr;
+      vec3 cn=cano(c,vMapUv); diffuseColor.rgb=mix(pi,cn,pel); diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(dot(c,W)*1.5+.05),.6),ba*uCa*.4); }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec2 q=(ed.rg*2.-1.)*uAr*.95; if(dot(q,q)>1e-5&&1.-vMapUv.y<.68) normal=normalize(tbn*normalize(vec3((inverse(tbn)*normal).xy+q,max(.25,(inverse(tbn)*normal).z)))); }')
+  }
+  m.customProgramCacheKey = () => clave() + 'edad' + (pelo ? 'p' : 'c') + niv + propia
+}
+/** Un niño con el pelo y la piel de quien será de mayor. */
+function infantil(m: T.MeshPhysicalMaterial, de: any, a: any, ropa: boolean, chica: boolean) {
+  const lz = (x?: number[]) => lin(x ?? [195, 140, 106]), q = lz(a?.f), p = lz(de?.f), u = { uPi: { value: p }, uRa: { value: new T.Color(Math.min(1.25, q.r / p.r), Math.min(1.25, q.g / p.g), Math.min(1.25, q.b / p.b)) }, uPe: { value: ropa ? new T.Color(['#9c3b2a', '#2c5a86', '#c99a2e', '#3c7a59', '#7d5a94', '#d06a4a'][((a?.f?.[0] ?? 0) + (a?.h?.[1] ?? 0)) % 6]) : lz(a?.h) } }
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 uPi,uRa,uPe;').replace('#include <map_fragment>', `#include <map_fragment>
+    { vec3 c=diffuseColor.rgb,W=vec3(.3,.59,.11); float L=dot(c,W),P=dot(uPi,W); ${ropa ? 'float k=(1.-smoothstep(.14,.34,distance(c/(L+.01),uPi/(P+.01))))*smoothstep(.12,.3,L/P); diffuseColor.rgb=mix(c,min(c*uRa,vec3(1.)),k); float mg=smoothstep(.12,.3,min(c.r,c.b)-c.g); diffuseColor.rgb=mix(diffuseColor.rgb,uPe*clamp(L/.2,.2,1.5),mg);' : `vec2 u=vec2(abs(vMapUv.x-.5),1.-vMapUv.y); float ov=length(vec2(u.x/.185,(u.y-.3)/.2)), fu=smoothstep(.86,1.1,ov)*(1.-smoothstep(.42,.5,u.y)), osc=1.-smoothstep(.34,.66,L/P), cr=smoothstep(.13,.3,distance(c/(L+.004),uPi/(P+.004)));
+      float ore=exp(-(pow((u.x-.262)/.035,2.)+pow((u.y-.36)/.06,2.))*1.2), pel=clamp(fu*max(max(osc,cr*(1.-smoothstep(.28,.35,u.y))),smoothstep(1.,1.15,ov)*(1.-smoothstep(.24,.3,u.y)))*(1.-ore),0.,1.)*step(u.y,.6); pel=max(pel,step(.6,u.y)*step(.53,vMapUv.x)*step(.86-(vMapUv.x-.5)*.55,u.y)*smoothstep(.01,.03,L));
+      ${chica ? 'pel=max((1.-diffuseColor.a)*1.25*step(u.y,.6),step(.6,u.y)*step(.53,vMapUv.x)*step(.86-(vMapUv.x-.5)*.55,u.y)*smoothstep(.01,.03,L)); diffuseColor.a=1.;' : ''} float M=dot(texture2D(map,vMapUv,4.).rgb,W)+.003; float oj=step(u.y,.62)*1.; diffuseColor.rgb=mix(mix(c,min(c*uRa,vec3(1.)),oj),uPe*clamp(L/M,.4,2.2)*1.15,pel);`} }`) }
+  m.customProgramCacheKey = () => 'nino' + ropa + chica
+}
 const mats = new Map<string, Promise<T.Material>>()
-function material(id: string, k: string, cara: string, ropa: string, tinte?: string, une?: string) {
-  const negro = (ropa === 'gala' || ropa === 'terciopelo') && id.includes('Business_Male'), c = k === 'ropa' ? `${id}|${k}|${cara}|${negro}|${tinte ?? ''}` : une ? `${id}|${k}|${une}` : `${id}|${k}`; let p = mats.get(c); if (p) return p
+function material(id: string, k: string, cara: string, ropa: string, tinte?: string, une?: string, niv = 0, nino = '') {
+  const negro = (ropa === 'gala' || ropa === 'terciopelo') && id.includes('Business_Male'), c = (k === 'ropa' ? `${id}|${k}|${cara}|${negro}|${tinte ?? ''}` : une ? `${id}|${k}|${une}` : `${id}|${k}`) + (niv && (k === 'cara' || k === 'pelo' || k === 'puntas') ? '|e' + niv : '') + (nino && '|n' + nino); let p = mats.get(c); if (p) return p
   p = (async () => {
     const con = k !== 'pelo' && k !== 'puntas' && k !== 'gafas', [map, nm, tn] = await Promise.all([tex(`${id}_${k === 'puntas' ? 'pelo' : k === 'escote' ? 'cara' : k}|c`), con ? tex(`${id}_${k === 'escote' ? 'cara' : k}_n`).catch(() => null) : null, tonos('')])
     if (k === 'gafas') return new T.MeshStandardMaterial({ map, alphaTest: .3, side: T.DoubleSide, roughness: .25, metalness: 0, alphaToCoverage: true })
     /* El pelo va en dos capas: el cuerpo, macizo, y las puntas, que se funden con lo que hay detrás. */
-    if (k === 'pelo' || k === 'puntas') { const m = new T.MeshPhysicalMaterial({ map, side: T.DoubleSide, roughness: .74, metalness: 0, specularIntensity: .22, sheen: .35, sheenRoughness: .45, sheenColor: '#4a3a2c' }); if (k === 'pelo') { m.alphaTest = .55; m.alphaToCoverage = true } else { m.alphaTest = .03; m.transparent = true; m.depthWrite = false } return m }
+    if (k === 'pelo' || k === 'puntas') { const m = new T.MeshPhysicalMaterial({ map, side: T.DoubleSide, roughness: .74, metalness: 0, specularIntensity: .22, sheen: .35, sheenRoughness: .45, sheenColor: '#4a3a2c' }); if (k === 'pelo') { m.alphaTest = .55; m.alphaToCoverage = true } else { m.alphaTest = .03; m.transparent = true; m.depthWrite = false } if (niv) envejece(m, niv, true, null, new T.Color(1, 1, 1), true); return m }
     const m = new T.MeshPhysicalMaterial({ map, normalMap: nm ?? undefined, roughness: k === 'cara' || k === 'escote' ? .52 : k === 'casco' || k === 'equipo' ? .4 : .82, metalness: 0 }); m.normalScale.setScalar(k === 'cara' ? .8 : 1); if (k === 'cara' || k === 'escote') { m.specularIntensity = .6; m.sheen = .25; m.sheenRoughness = .5; m.sheenColor.set('#a8543c') } else if (k === 'ropa') { m.specularIntensity = .45; m.sheen = .18; m.sheenRoughness = .7; m.sheenColor.set('#ffffff') }
     if (une) { const M = await molde(id), A = tn[k === 'cara' ? une : id], F = tn[k === 'cara' ? id : une], uno = new T.Color(1, 1, 1), ra = (x?: number[], y?: number[]) => { if (!x || !y) return uno; const p = lin(x), q = lin(y); return new T.Color(q.r / p.r, q.g / p.g, q.b / p.b) }, ma = (t: any) => t?.m && t.m[0] > 90 ? t.m : t?.n, tono = F?.n ?? [195, 140, 106]; junta(m, M, k !== 'cara', lin(tono), ra(A?.n, tono), ra(ma(A), ma(F) ?? tono)) }
     if (k === 'ropa') { const a = tn[id]?.m, b = tn[cara]?.m ?? tn[cara]?.c; if (a && b) piel(m, lin(a), lin(id === cara ? a : b), negro, tinte, tn[id]?.[tinte?.[0] === 'a' ? 'l' : tinte?.[0].toLowerCase() ?? 'o'], tinte ? await limites(id) : undefined) }
+    if (nino) { infantil(m, tn[id], tn[nino], k === 'ropa', id === 'Female_Child_01'); return m }
+    if (k === 'cara' && niv) envejece(m, niv, false, await tex('edad'), lin(tn[id]?.c ?? tn[id]?.n ?? [195, 140, 106]), !/Female/.test(id))
     return m
   })(); p.catch(() => mats.delete(c)); mats.set(c, p); return p
 }
-export interface Opc { gesto?: Gesto; cuerpo?: string; lista?: () => void; /** Reloj y joyas que lleva puestos. */ lleva?: Lleva }
+export interface Opc { gesto?: Gesto; cuerpo?: string; lista?: () => void; /** Reloj y joyas que lleva puestos. */ lleva?: Lleva; edad?: number; /** Cara de adulto a la que se parecerá este niño. */ nino?: string }
 /** Devuelve el grupo al momento y lo rellena cuando llegan los datos (en metros, con los pies en y = 0). */
-export function persona(a: Aspecto, ropa: string, o: Opc = {}): T.Group { return figura(caraDe(a), o.cuerpo ?? CUERPO[ropa]?.[a.sexo === 1 ? 1 : 0] ?? caraDe(a), o, ropa) }
+export function persona(a: Aspecto, ropa: string, o: Opc = {}): T.Group { return figura(caraDe(a), o.cuerpo ?? CUERPO[ropa]?.[a.sexo === 1 ? 1 : 0] ?? caraDe(a), a.edad === undefined ? o : { ...o, edad: a.edad }, ropa) }
 export function figura(cara: string, conjunto = cara, o: Opc = {}, ropa = ''): T.Group {
   const [cuerpo, tinte] = conjunto.split('|')
   const g = new T.Group(), u: any = g.userData; u.gente = true; u.vive = true
@@ -102,13 +139,19 @@ export function figura(cara: string, conjunto = cara, o: Opc = {}, ropa = ''): T
     if (cara !== cuerpo) for (const h of C.j.h) { const p = C.j.h[h.e]?.n; if (p === 'Bip01_Head' || p === 'Bip01_MJaw') { const b = hs.get(h.n)!; b.position.fromArray(h.p); b.quaternion.fromArray(h.q) } }
     const esq = (M: Molde) => new T.Skeleton(M.j.h.map((h: any) => hs.get(h.n)!), M.inv), eB = esq(B), eC = cara === cuerpo ? eB : esq(C)
     const partes: [Molde, string, string, T.Skeleton][] = [[B, 'ropa', cuerpo, eB], [C, 'cara', cara, eC]]; const cue = cara !== cuerpo ? escote(B, C) : null; if (cue) { partes.push([B, 'escote', cuerpo, eB]); if (C.geo.resto?.index!.count) partes.push([C, 'resto', cara, eC]) } if (B.geo.casco) partes.push([B, 'casco', cuerpo, eB]); if (B.geo.equipo) partes.push([B, 'equipo', cuerpo, eB]); if (C.geo.pelo && !B.geo.casco) partes.push([C, 'pelo', cara, eC], [C, 'puntas', cara, eC]); if (C.geo.gafas) partes.push([C, 'gafas', cara, eC])
-    const mt = await Promise.all(partes.map(([, k, id]) => material(id, k === 'resto' ? 'cara' : k, cara, ropa, tinte, cue ? k === 'cara' ? cuerpo : k === 'escote' ? cara : undefined : undefined)))
+    const mt = await Promise.all(partes.map(([, k, id]) => material(id, k === 'resto' ? 'cara' : k, cara, ropa, tinte, cue ? k === 'cara' ? cuerpo : k === 'escote' ? cara : undefined : undefined, nivelEdad(o.edad), o.nino)))
     if (!u.vive) return
     partes.forEach(([M, k, , e], i) => { const m = new T.SkinnedMesh(k === 'escote' ? cue! : M.geo[k === 'puntas' ? 'pelo' : k === 'cara' && cue ? 'piel' : k], mt[i]); m.bind(e, M.bind); m.castShadow = k !== 'puntas' && k !== 'escote'; m.receiveShadow = true; if (k === 'puntas') m.renderOrder = 1; m.frustumCulled = false; dentro.add(m) })
     g.add(dentro); u.mez = new T.AnimationMixer(dentro); u.alto = alto; u.G = G; u.hs = hs; u.par = [hs.get('Bip01_LEyeBlinkTop'), hs.get('Bip01_REyeBlinkTop')].filter(Boolean).map(b => ({ b, y: b!.position.clone(), f: hs.get(b!.name.replace('Top', 'Bottom'))?.position.clone() })); u.boca = hs.get('Bip01_MJaw'); u.boca0 = u.boca?.quaternion.clone(); gesto(g, u.pide ?? o.gesto ?? 'quieto'); if (o.lleva && !B.geo.equipo && (o.lleva.reloj || o.lleva.joyas?.length)) u.adornos = adorna(hs, B, C, pielSola(B), o.lleva, !/Female/.test(cuerpo), /Business_Male/.test(cuerpo)); o.lista?.()
   })().catch(e => console.warn('persona', cara, cuerpo, e))
   return g
 }
+/** Alguien de tu familia con la edad que tenga: de niño a mayor. */
+export function pariente(p: { cara: string; sexo: number; edad: number }, o: Opc = {}): T.Group {
+  if (p.edad >= 13) { const g = figura(p.cara, o.cuerpo ?? p.cara, { ...o, edad: p.edad }); g.scale.setScalar(p.edad < 18 ? .93 + (p.edad - 13) * .014 : 1); return g }
+  const id = p.sexo === 1 ? 'Female_Child_01' : OSCURA.has(p.cara) ? 'Male_Child_02' : 'Male_Child_01', g = figura(id, id, { ...o, nino: p.cara }); g.scale.setScalar((78 + p.edad * 5.9 - (p.edad < 3 ? (3 - p.edad) * 4 : 0)) / 143); return g
+}
+const OSCURA = new Set(['Male_Adult_12', 'Delivery_Male_01', 'Male_Adult_04', 'Male_Adult_17'])
 export function gesto(g: T.Group, k: Gesto) { const u: any = g.userData; u.pide = k; if (!u.mez || u.gesto === k) return; const a = u.mez.clipAction(u.G(CLIP[k] ?? CLIP.respira, u.alto)); if (u.act) { a.reset(); a.crossFadeFrom(u.act, .35, false) } a.play(); u.act = a; u.gesto = k; u.t = undefined }
 const eje = new T.Vector3(0, 0, 1), qq = new T.Quaternion()
 export function animaPersona(g: T.Group, t: number, f = 0) {

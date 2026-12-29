@@ -5,7 +5,7 @@ import { nuevaPartida } from '../motor/motor.ts'
 import { ROPA } from '../datos/marcas.ts'
 import { netoMensual } from '../datos/fiscal.ts'
 import { negocio } from '../datos/negocios.ts'
-import { J, abrePartida, empieza, guarda, pinta } from './juego.ts'
+import { J, abrePartida, empieza, guarda, pinta, avisa } from './juego.ts'
 import { B } from './piezas.tsx'
 import { Aspecto, Ropero } from './vida.tsx'
 import { Modos } from './disfruta.tsx'
@@ -21,7 +21,7 @@ export function Inicio() { const u = J.partidas[0]
     {J.partidas.length > 1 && <details style={{ marginTop: '22px', maxWidth: '560px' }}><summary style={{ cursor: 'pointer' }}>Otras partidas</summary><div class="ch" style={{ marginTop: '10px', padding: '8px 20px', color: 'var(--ink)', maxHeight: '32vh', overflow: 'auto' }}><Lista /></div></details>}</div> }
 function empezar() {
   const N = J.nueva, S = nuevaPartida({ nombre: N.nombre.trim(), origen: N.origen, aspecto: N.aspecto, ropa: N.ropa, modo: N.modo }), n = N.neg ? negocio(N.neg) : null, puede = !!n && tienes(S) >= minimo(n); if (n && !puede) S.meta = n.id
-  empieza(S); J.pestana.emp = 'abrir'; J.nav = puede ? { p: 'empresas', id: 'n:' + n!.id } : { p: 'ciudad' }; J.res = { t: `Lunes, 4 de enero de 2027`, x: `Tienes ${eur(S.j.efectivo)} en el banco${S.j.empleo ? ' y un trabajo que paga las facturas' : ' y una empresa con deudas'}. ${n ? n.cero ? `«${n.n}» se puede empezar hoy mismo, sin dinero o con un socio. ` : puede ? `Ya puedes abrir «${n.n}». ` : `Para abrir «${n.n}» necesitas ${eur(minimo(n))}, o alguien que los ponga contigo: es tu primera meta. ` : ''}El tiempo está parado. Cuando quieras que corra, pulsa ${F.tactil ? 'play, arriba a la derecha' : 'la barra espaciadora'}.` }; guarda(); pinta()
+  empieza(S); J.pestana.emp = 'abrir'; J.nav = puede ? { p: 'empresas', id: 'n:' + n!.id } : { p: 'ciudad' }; avisa({ k: 'info', ic: 'calendario', t: `Lunes, 4 de enero de 2027`, ms: 15000, x: `Tienes ${eur(S.j.efectivo)} en el banco${S.j.empleo ? ' y un trabajo que paga las facturas' : ' y una empresa con deudas'}. ${n ? n.cero ? `«${n.n}» se puede empezar hoy mismo, sin dinero o con un socio. ` : puede ? `Ya puedes abrir «${n.n}». ` : `Para abrir «${n.n}» necesitas ${eur(minimo(n))}, o alguien que los ponga contigo: es tu primera meta. ` : ''}El tiempo está parado. Cuando quieras que corra, pulsa ${F.tactil ? 'play, arriba a la derecha' : 'la barra espaciadora'}.` }); guarda(); pinta()
 }
 export function Nueva() {
   const N = J.nueva, o = ORIGENES.find(x => x.id === N.origen)!, T = ['Quién eres', 'De dónde partes', 'Qué quieres montar'], ok = N.paso === 0 ? !!N.nombre.trim() : true

@@ -20,6 +20,8 @@ import { Compras, Tienda } from './cosas.tsx'
 import { Servicio } from './servicio.tsx'
 import { Caracter, Disfrutar, Fuera, Gente } from './disfruta.tsx'
 import { animo } from '../motor/ocio.ts'
+import { Familia } from './familia.tsx'
+import { edad } from '../motor/familia.ts'
 type Asp = Estado['j']['aspecto']
 export const caraDeA = (a: Asp) => caraDe(a)
 export const Aspecto = ({ a, set }: { a: Asp; set: (o: Partial<Asp>) => void }) => { const x = a.sexo ?? 0, c = caraDeA(a)
@@ -29,7 +31,7 @@ export const Ropero = ({ a, l, on, pie, puesto }: { a: Asp; l: typeof ROPA; on: 
 const ENC = { creativo: 'marcas y publicidad', tecnico: 'tecnología', obra: 'obra', ejecutivo: 'bancos e inversores' } as const
 export function Vida({ S }: { S: Estado }) {
   const t = J.pestana.vida ?? 'tu'
-  return <><Cab t={S.j.n} pre={<Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={54} />} x={`Reputación ${n0(reputacion(S))} de 100`} /><Tabs l={[['tu', 'Tú'], ['ayuda', 'Asistente'], ['ropa', 'Lo que llevas'], ['compras', 'Tus cosas'], ['casa', 'Casa'], ['ocio', 'Disfrutar'], ['gente', 'Gente'], ['empleo', 'Empleo']]} a={t} on={k => pest('vida', k)} /><div class="cuerpo" key={t}>{t === 'tu' ? <Tu S={S} /> : t === 'ocio' ? <Disfrutar S={S} /> : t === 'gente' ? <Gente S={S} /> : t === 'ayuda' ? <Servicio S={S} /> : t === 'ropa' ? <Puesto S={S} /> : t === 'casa' ? <Casa S={S} /> : t === 'compras' ? <Compras S={S} /> : <Empleo S={S} />}</div></>
+  return <><Cab ban={'hogares/' + (S.j.hogar === 'propio' ? 'estudio' : S.j.hogar)} t={S.j.n} pre={<Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={54} ed={edad(S)} />} x={`${edad(S)} años. Reputación ${n0(reputacion(S))} de 100`} /><Tabs l={[['tu', 'Tú'], ['familia', 'Familia'], ['ayuda', 'Asistente'], ['ropa', 'Lo que llevas'], ['compras', 'Tus cosas'], ['casa', 'Casa'], ['ocio', 'Disfrutar'], ['gente', 'Gente'], ['empleo', 'Empleo']]} a={t} on={k => pest('vida', k)} /><div class="cuerpo" key={t}>{t === 'tu' ? <Tu S={S} /> : t === 'familia' ? <Familia S={S} /> : t === 'ocio' ? <Disfrutar S={S} /> : t === 'gente' ? <Gente S={S} /> : t === 'ayuda' ? <Servicio S={S} /> : t === 'ropa' ? <Puesto S={S} /> : t === 'casa' ? <Casa S={S} /> : t === 'compras' ? <Compras S={S} /> : <Empleo S={S} />}</div></>
 }
 function Tu({ S }: { S: Estado }) {
   const j = S.j, os = ostentacion(S, patrimonio(S)), en = energiaObjetivo(S), H: [string, keyof typeof j.hab][] = [['Ventas', 'ventas'], ['Tecnología', 'tecnica'], ['Obra', 'obra'], ['Finanzas', 'finanzas'], ['Gestión', 'gestion']]

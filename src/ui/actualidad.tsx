@@ -45,13 +45,10 @@ export function Historia({ S, id }: { S: Estado; id: string }) {
   </div></>
 }
 /* ---------- última hora ---------- */
-export function Portada({ S }: { S: Estado }) {
-  const p = S.mundo.portada!, h = p.h ? S.mundo.hechos.find(h => h.id === p.h) : undefined, l = h ? efectos(h) : p.c ? EFCRISIS[p.c] ?? [] : [], z = h?.z ?? S.macro.crisis.find(c => c.id === p.c)?.fuerza ?? 1, P = S.carteras.personal ?? {}, ks = Object.keys(P); let v = 0, g = 0; for (const t of ks) { const i = idx[t], w = P[t].n * S.bolsa.p[i]; v += w; g += w * golpeEn(i, l) * z }
-  const f = v ? g / v : 0, mias = h ? S.empresas.filter(e => e.estado === 'activa' && toca(h, e)) : [], cierra = () => { S.mundo.portada = undefined; pinta() }
-  return <div class="velo"><div class="carta ch hora" role="dialog" aria-modal="true"><p class="kic"><i />Última hora</p><h1>{p.t}</h1><p>{p.x}</p>
-    <div class="fila arr w dos">{[['Suelen subir', p.sube, 'ok', '▲'], ['Suelen bajar', p.baja, 'nal', '▼']].map(([t, a, k, s]) => (a as string[]).length > 0 && <div class="cre"><small class="bl">{t}</small>{(a as string[]).map(n => <b class="bl"><span class={k as string}>{s}</span> {n}</b>)}</div>)}</div>
-    {(Math.abs(f) > .008 || mias.length > 0) && <div class={`aviso ${f < -.03 ? 'm' : ''}`} style={{ marginTop: '14px' }}>{Math.abs(f) > .008 && <>Tu cartera podría {f > 0 ? 'subir' : 'bajar'} alrededor de un {pct(Math.abs(f), 0)} en unas semanas. </>}{mias.length > 0 && <>{mias.map(e => e.n).join(' y ')} lo {mias.length > 1 ? 'notarán' : 'notará'} en sus ventas.</>}</div>}
-    <div class="fila ini" style={{ marginTop: '20px' }}><B pri on={() => { cierra(); va({ p: 'noticias', id: p.h ? 'h:' + p.h : 'c:' + p.c }) }}>Ver a quién afecta</B><B on={cierra}>Seguir</B></div></div></div>
+/** Lo que una noticia le hace a tu dinero. */
+export function dePortada(S: Estado, p: NonNullable<Estado['mundo']['portada']>): { f: number; mias: string[] } {
+  const h = p.h ? S.mundo.hechos.find(h => h.id === p.h) : undefined, l = h ? efectos(h) : p.c ? EFCRISIS[p.c] ?? [] : [], z = h?.z ?? S.macro.crisis.find(c => c.id === p.c)?.fuerza ?? 1, P = S.carteras.personal ?? {}, ks = Object.keys(P); let v = 0, g = 0; for (const t of ks) { const i = idx[t], w = P[t].n * S.bolsa.p[i]; v += w; g += w * golpeEn(i, l) * z }
+  const f = v ? g / v : 0; return { f: Math.abs(f) > .008 ? f : 0, mias: h ? S.empresas.filter(e => e.estado === 'activa' && toca(h, e)).map(e => e.n) : [] }
 }
 /* ---------- termómetro del mercado ---------- */
 const Aguja = ({ t }: { t: Termo }) => <div class="aguja" role="img" aria-label={`${t.t}: ${t.v}, ${t.e}`}><span><i style={{ left: lim(t.pos, .015, .985) * 100 + '%' }} /></span><small>{t.de}</small><small>{t.a}</small></div>

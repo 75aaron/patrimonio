@@ -11,6 +11,7 @@ import { COMPRAS, HOGARES, LOCALES } from '../datos/marcas.ts'
 import { CASAS } from '../datos/ocio.ts'
 import { caraNombre, ropaNombre } from '../datos/caras.ts'
 import { oro } from '../motor/ahorro.ts'
+import { anosDe } from '../motor/familia.ts'
 import { auto } from '../datos/autos.ts'
 import { loQueLlevas } from '../motor/llevar.ts'
 export interface Destino { q: 'oficina' | 'casa' | 'fuera' | 'garaje' | 'local' | 'sitio'; id?: string; e?: string }
@@ -50,6 +51,9 @@ const EXPO = [['etron', 'Audi e-tron GT', '#3d444b'], ['turbo', 'Porsche 911 Tur
 export const rotulos = (e: Empresa): [string, string][] => carta(e).map(p => { const v = e.op.precios[p.id] as number; return [p.n, eur(v, v < 100 ? 2 : 0)] })
 /** Dónde cae cada empresa en el mapa. */
 export const lugar = (e: Empresa): [number, number] => { const c = distrito(e.distrito).c; return [c[0] + (H31(e.id + e.n) - .5) * 620, c[1] + (H31(e.n + e.id + 'y') - .5) * 620] }
+/** Quien vive contigo: tu pareja y los hijos que siguen en casa. */
+export const enCasa = (S: Estado) => { const f = S.fam; return !f ? [] : [...(f.pa && f.pa.fase > 0 ? [{ k: 'pareja' as const, id: f.pa.id, cara: f.pa.cara, sexo: f.pa.sexo, edad: anosDe(S, f.pa.nac), nombre: f.pa.n }] : []), ...f.hi.filter(h => anosDe(S, h.nac) < 18 || h.est && !h.tr && h.est !== 'fuera').map(h => ({ k: 'hijo' as const, id: h.id, cara: h.cara, sexo: h.sexo, edad: anosDe(S, h.nac), nombre: h.n }))] }
+const convive = (S: Estado) => enCasa(S).map((q, i) => ({ cara: q.cara, sexo: q.sexo, edad: q.edad, nombre: q.nombre, ropa: ropaNombre(q.nombre, q.edad < 23 ? 'diseno' : 'soporte', Math.floor(S.dia / 7) + i) }))
 const ALTO: Record<string, number> = { coworking: 31, estudio: 34, planta: 48, sede: 74, torre: 112, campus: 30 }
 export function visita(S: Estado, d: Destino): Visita | null {
   const yo = { aspecto: { ...S.j.aspecto }, ropa: S.j.ropa, lleva: loQueLlevas(S) }, noche = false, T = tuyo(S)
@@ -59,8 +63,8 @@ export function visita(S: Estado, d: Destino): Visita | null {
   if (d.q === 'local') { const e = S.empresas.find(x => x.id === d.e), p = LOCAL[d.id ?? '']; if (!e || !p) return null; const [x, y] = lugar(e); return { plano: p, titulo: `Visita: ${LOCALES.find(l => l.id === d.id)!.n.toLowerCase()}`, clave: 'v' + d.id, yo, noche, gente: [], datos: { ...T, nombre: e.n, coches: [], relojes: [], joyas: [], lingotes: 0, fajos: 0 }, vista: { ciudad: [x, y, ALTO[d.id!], 1.4] } } }
   if (d.q === 'sitio') { const q = sitio(d.id), f = q && PIE[q.id]; if (!q || !f) return null; const nada = { relojes: [], joyas: [], lingotes: 0, fajos: 0, arte: [], prendas: 0 }, C = f.neg ? negocio(f.neg).x.carta as { n: string; p: number }[] : []
     return { plano: f.p, titulo: q.n, clave: 's' + q.id, yo, noche, gente: f.pers.map((n, i) => ({ cara: caraNombre(n), ropa: f.ropa[i % f.ropa.length], nombre: n })), datos: { ...T, ...nada, nombre: q.n, neg: f.neg, lleno: f.lleno, plantilla: f.puestos ?? f.pers.length, carta: C.map(p => [p.n, eur(p.p, p.p < 100 ? 2 : 0)]), cartel: q.id === 'coches' ? 'Concesionario' : undefined, coches: q.id === 'coches' ? EXPO.map(([id, n, color]) => ({ id, n, color, pinta: true })) : [] }, vista: f.foto ? { foto: f.foto, giro: f.giro } : f.vista ? CALLE[f.vista] : { ciudad: [q.xy[0], q.xy[1], f.h ?? 24, 1.2] } } }
-  if (d.q === 'garaje') return { plano: 'garaje', titulo: 'Tu garaje', clave: 'garaje', yo, noche, gente: [], datos: T, vista: { foto: 'rolling_hills' } }
+  if (d.q === 'garaje') return { plano: 'garaje', titulo: 'Tu garaje', clave: 'garaje', yo, noche, gente: [], datos: T, danos: Object.fromEntries(S.j.cosas.filter(c => c.dano?.g.length).map(c => [c.id, c.dano!])), vista: { foto: 'rolling_hills' } }
   if (d.q === 'fuera') { const c = CASAS.find(x => x.id === d.id), f = c && FUERA[c.id]; if (!c || !f) return null; const mia = S.casas?.some(x => x.id === c.id); return { plano: f.p, titulo: `${c.n}, ${c.l}`, clave: c.id, yo, noche, gente: [], datos: { ...T, ...(mia ? {} : { relojes: [], joyas: [], lingotes: 0, fajos: 0, prendas: 9 }), paleta: f.pal }, vista: f.foto ? { foto: f.foto, giro: f.giro } : { ciudad: [-160 + H31(c.id) * 500, 260 - H31(c.n) * 500, f.h ?? 27, 2.2] } } }
   const i = S.inmuebles.find(i => i.id === S.j.hogarPropio && S.j.hogar === 'propio'), h = HOGARES.find(h => h.id === (d.id ?? S.j.hogar)), id = d.id && d.id !== 'propio' ? d.id : i ? i.m2 > 200 ? 'pedralbes' : i.m2 > 110 ? 'eixample' : i.m2 > 55 ? 'piso' : 'estudio' : S.j.hogar, [plano, paleta] = HOGAR[id] ?? HOGAR.estudio, c = !d.id && i ? i.sol : distrito(h?.d ?? 'sm').c, mia = !d.id || d.id === S.j.hogar
-  return { plano, titulo: !d.id && i ? i.dir : h?.n ?? 'Tu casa', clave: 'casa' + id, yo, noche, gente: [], datos: { ...T, ...(mia ? {} : { relojes: [], joyas: [], lingotes: 0, fajos: 0, prendas: 9 }), paleta }, vista: { ciudad: [c[0], c[1], plano === 'moderno' ? 72 : plano === 'villa' ? 38 : 30, id === 'pedralbes' ? 2.4 : 1.4] } }
+  return { plano, titulo: !d.id && i ? i.dir : h?.n ?? 'Tu casa', clave: 'casa' + id + (mia ? convive(S).map(f => f.nombre + (f.edad < 13 ? f.edad : '')).join() : ''), yo, noche, gente: [], familia: mia ? convive(S) : [], datos: { ...T, ...(mia ? {} : { relojes: [], joyas: [], lingotes: 0, fajos: 0, prendas: 9 }), paleta }, vista: { ciudad: [c[0], c[1], plano === 'moderno' ? 72 : plano === 'villa' ? 38 : 30, id === 'pedralbes' ? 2.4 : 1.4] } }
 }

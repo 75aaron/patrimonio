@@ -56,6 +56,8 @@ export function patea<M extends T.Material>(m: M): M {
 }
 const copias = new WeakMap<T.Material, T.Material>()
 /** Los muebles comparten material con el resto del juego: aquí se usa una copia preparada. */
+/** Una copia de un material ya preparado no se prepara otra vez. */
+export const hereda = (de: T.Material, a: T.Material) => { if (hechos.has(de)) hechos.add(a) }
 export function prepara(o: T.Object3D) { o.traverse(q => { const m = q as T.Mesh; if (!m.isMesh || (q as any).isReflector) return; const f = (a: T.Material) => { if (hechos.has(a) || !(a as any).isMeshStandardMaterial) return a; let c = copias.get(a); if (!c) { const k0 = Object.hasOwn(a, 'customProgramCacheKey'), v = a.transparent && !a.alphaTest && (a as any).opacity < .5; c = a.clone(); c.onBeforeCompile = a.onBeforeCompile; if (k0) c.customProgramCacheKey = a.customProgramCacheKey; if (v) { c.userData.vidrio = .04; (c as any).opacity = .08; (c as any).roughness = .03 } patea(c); copias.set(a, c) } return c }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material) }) }
 const vol = (n: number[], d: Uint8Array) => { const t = new T.Data3DTexture(d, n[0], n[1], n[2]); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.unpackAlignment = 1; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = t.wrapR = T.ClampToEdgeWrapping; t.needsUpdate = true; return t }
 let cpu: { n: number[]; o: number[]; s: number; a: Uint8Array; l: Uint8Array } | null = null

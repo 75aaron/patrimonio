@@ -5,7 +5,8 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { RUTA } from '../../ruta.ts'
 import { Acabado } from '../acabado.ts'
 import { Poza } from './piscina.ts'
-import { animaPersona, figura, gesto, persona, suelta, type Aspecto, type Gesto } from '../gente.ts'
+import { animaPersona, figura, gesto, pariente, persona, suelta, type Aspecto, type Gesto } from '../gente.ts'
+import { cuna } from './enseres.ts'
 import { CARAS } from '../../datos/caras.ts'
 import { cuerpoDe } from '../interior.ts'
 import { coche } from './coches.ts'
@@ -13,7 +14,7 @@ import { M } from './mats.ts'
 import { LAMPARAS, U, cargaLuz, claridad, prepara } from './luzpie.ts'
 import { PLANOS, SOL, type Datos } from './planos.ts'
 import type { Cosa, Obra, Sala } from './obra.ts'
-export interface Visita { plano: string; titulo: string; clave: string; datos: Datos; yo: { aspecto: Aspecto; ropa: string; lleva?: Lleva }; gente: { cara: string; ropa: string; sexo?: number; nombre?: string }[]; vista: { ciudad: [number, number, number, number] } | { foto: string; giro?: number; cara?: number; noche?: string; caraN?: number }; noche?: boolean }
+export interface Visita { plano: string; titulo: string; clave: string; datos: Datos; yo: { aspecto: Aspecto; ropa: string; lleva?: Lleva; dano?: import('../dano.ts').Dano }; gente: { cara: string; ropa: string; sexo?: number; nombre?: string }[]; /** Quien vive contigo. */ familia?: { cara: string; sexo: number; edad: number; nombre: string; ropa?: string }[]; vista: { ciudad: [number, number, number, number] } | { foto: string; giro?: number; cara?: number; noche?: string; caraN?: number }; noche?: boolean; /** Coches tuyos con golpes. */ danos?: Record<string, import('../dano.ts').Dano> }
 const lim = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v, PI = Math.PI
 const OJO = 1.64, R = .21
 /** Desde dónde se ve mejor cada sitio cuando está detrás de un panel: x, z, giro e inclinación. */
@@ -39,8 +40,9 @@ export class Paseo {
   async entra(v: Visita, av: (k: number) => void = () => { }, clave = '', fondo = false) {
     this.limpia(); if (this.fijo) { this.fijo = null; this.cam.clearViewOffset(); this.cam.updateProjectionMatrix() } const vez = this.vez; this.vis = v; av(.05); await new Promise(r => setTimeout(r, 30)); if (vez !== this.vez) return false
     const D = v.datos, o = this.obra = PLANOS[v.plano === 'loft' ? 'moderno' : v.plano](D).acaba(); prepara(o.g); prepara(o.suelto); this.esc.add(o.g, o.suelto); av(.35); this.nocheM = this.noche = v.noche ? 1 : 0
-    for (const e of o.espejos) this.espejo(e); for (const c of o.coches) { const g = coche(c.id, () => { prepara(g); this.sucio = 60; this.sol.shadow.needsUpdate = true }, c.color); g.position.set(c.x, 0, c.z); o.suelto.add(g) }
+    for (const e of o.espejos) this.espejo(e); for (const c of o.coches) { const g = coche(c.id, () => { prepara(g); this.sucio = 60; this.sol.shadow.needsUpdate = true }, c.color, v.danos?.[c.id]); g.position.set(c.x, 0, c.z); o.suelto.add(g) }
     const max = this.ligero ? 6 : 16, P = o.gente.slice(0, max), usadas = new Set(P.map(p => v.gente[p.k]?.cara)), otra = (l: string[], k: number) => { for (let j = 0; j < l.length; j++) { const c = l[(k + j) % l.length]; if (!usadas.has(c)) { usadas.add(c); return c } } return l[k % l.length] }; P.forEach((p, i) => { const q = v.gente[p.k], l = CARAS[(p.k * 7 + i) % 2], w = q ?? { cara: otra(l, p.k * 5 + 3), ropa: ['smart', 'startup', 'creativo', 'basico', 'cazadora', 'henley', 'vaquera', 'camisa', 'rombos', 'capucha', 'chinos', 'verano'][(p.k * 5) % 12] }; const g = figura(w.cara, cuerpoDe(w as any), { gesto: p.g as Gesto, lista: () => { prepara(g); this.sucio = 60; this.sol.shadow.needsUpdate = true } }, w.ropa); g.position.set(p.x, p.y ?? 0, p.z); g.rotation.y = p.ry; this.esc.add(g); this.gente.push({ g, x: p.x, z: p.z, k: p.k, n: (q as any)?.nombre }) })
+    if (v.familia?.length) this.casa(o, v.familia)
     this.yo = persona(v.yo.aspecto, v.yo.ropa, { gesto: 'quieto', lleva: v.yo.lleva, lista: () => { if (this.yo) prepara(this.yo) } }); this.yo.visible = false; this.esc.add(this.yo)
     const s = SOL[v.plano === 'loft' ? 'moderno' : v.plano], dir = new T.Vector3(...s).normalize(), B = new T.Box3(); if (o.poza) this.poza = new Poza(o.poza, dir, this.ligero); for (const q of o.salas) B.union(new T.Box3(new T.Vector3(q.r[0], 0, q.r[1]), new T.Vector3(q.r[2], q.h, q.r[3]))); const c = B.getCenter(new T.Vector3()), rad = B.getSize(new T.Vector3()).length() / 2; this.sol.position.copy(c).addScaledVector(dir, rad + 12); this.sol.target.position.copy(c); const k = this.sol.shadow.camera; k.left = k.bottom = -rad; k.right = k.top = rad; k.near = .5; k.far = rad * 2 + 24; k.updateProjectionMatrix(); this.sol.target.updateMatrixWorld(); this.sol.shadow.needsUpdate = true
     this.pos.set(o.entrada[0], 0, o.entrada[1]); this.yaw = o.entrada[2]; this.pitch = -.04; this.vel.set(0, 0, 0); this.ojo = 1
@@ -81,6 +83,18 @@ export class Paseo {
     for (const c of this.obra.cosas) if (c.r > .05) ve(c); for (const g of this.gente) ve({ que: 'persona', n: g.k, texto: g.n, x: g.x, y: 1.25, z: g.z, r: .4 }); const c = mejor as Cosa | null, a = this.cerca; if (c?.que !== a?.que || c?.n !== a?.n || c?.x !== a?.x) { this.cerca = c; this.alCambiar() }
   }
   /** Cambia tu ropa o tu cara sin salir de la sala: se ve en el espejo. */
+  /** Reparte a la familia por la casa: los mayores en el sofá o de pie, los pequeños por el salón y el bebé en su cuna. */
+  private casa(o: Obra, F: NonNullable<Visita['familia']>) {
+    const libre = (x: number, z: number, r: number) => o.choques.every(c => { const dx = x - c.x, dz = z - c.z, a = Math.abs(dx * c.c - dz * c.s), b = Math.abs(dx * c.s + dz * c.c); return Math.max(a - c.w, b - c.d) > r }) && o.huecos.every(h => h.t === 'ventana' || h.t === 'muro' || (h.eje === 'x' ? Math.hypot(Math.max(0, h.a - x, x - h.b), z - h.c) : Math.hypot(Math.max(0, h.a - z, z - h.b), x - h.c)) > .75) && Math.hypot(x - o.entrada[0], z - o.entrada[1]) > 1.5 && this.gente.every(p => Math.hypot(p.x - x, p.z - z) > .95)
+    const S = o.salas.filter(s => !s.fuera && !/bano|baño|aseo|vestidor|garaje|bodega|recib|entrada|pasillo/i.test(s.id + s.n)), vivos = S.filter(s => /salon|estar|cocina|comedor|cuarto|estudio|loft/i.test(s.id + s.n)), Z = (vivos.length ? vivos : S), as = [...o.asientos]
+    const hueco = (r: number, k: number, L = Z): [number, number, number] | null => { const c: [number, number, number, number][] = []; for (const s of L) { const [x0, z0, x1, z1] = s.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (let x = x0 + .4; x < x1 - .4; x += .33) for (let z = z0 + .4; z < z1 - .4; z += .33) if (libre(x, z, r)) c.push([x, z, Math.atan2(cx - x, cz - z), Math.abs(((x * 7.3 + z * 3.1 + k * 5.7) % 1 + 1) % 1) + L.indexOf(s) * .25]) } c.sort((a, b) => a[3] - b[3]); return c.length ? [c[0][0], c[0][1], c[0][2]] : null }
+    F.slice(0, this.ligero ? 4 : 7).forEach((q, k) => {
+      const lista = () => { this.sucio = 60; this.sol.shadow.needsUpdate = true }
+      if (q.edad < 2) { const p = hueco(.62, k, S.filter(s => /dorm|habit/i.test(s.id + s.n)).concat(Z)); if (!p) return; const g = cuna(); g.position.set(p[0], 0, p[1]); g.rotation.y = p[2]; prepara(g); o.suelto.add(g); o.bulto(p[0], p[1], 1.2, .62, p[2]); this.gente.push({ g: g as any, x: p[0], z: p[1], k: 200 + k, n: q.nombre }); return }
+      const s = q.edad > 12 && (k + q.nombre.length) % 3 ? as.splice((k * 7) % Math.max(1, as.length), 1)[0] : undefined, p = s ?? hueco(.42, k); if (!p) return
+      const g = pariente(q, { gesto: s ? (k % 2 ? 'silla' : 'relaja') : q.edad < 13 ? (['rie', 'saluda', 'respira', 'mira'] as Gesto[])[k % 4] : (['movil', 'bebe', 'respira'] as Gesto[])[k % 3], lista: () => { prepara(g); lista() }, cuerpo: q.edad > 12 && q.ropa ? cuerpoDe({ cara: q.cara, ropa: q.ropa, sexo: q.sexo } as any) : undefined }); g.position.set(p[0], 0, p[1]); g.rotation.y = p[2]; this.esc.add(g); this.gente.push({ g, x: p[0], z: p[1], k: 200 + k, n: q.nombre })
+    })
+  }
   viste(aspecto: Aspecto, ropa: string, lleva?: Lleva) { if (!this.vis) return; const k = JSON.stringify([aspecto, ropa, lleva]); if (k === JSON.stringify([this.vis.yo.aspecto, this.vis.yo.ropa, this.vis.yo.lleva])) return; this.vis.yo = { aspecto: { ...aspecto }, ropa, lleva }; if (this.yo) { this.esc.remove(this.yo); suelta(this.yo) } const y = this.yo = persona(aspecto, ropa, { gesto: 'quieto', lleva, lista: () => { prepara(y); this.sucio = 60 } }); y.visible = false; this.esc.add(y); this.sucio = 60 }
   /** Un fotograma. Devuelve si algo se ha movido. */
   pinta(dt: number) {

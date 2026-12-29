@@ -1,5 +1,5 @@
+import { Esquina } from './avisos.tsx'
 import { gobierna, pol } from '../motor/politica.ts'
-import { Portada } from './actualidad.tsx'
 import { useEffect, useRef } from 'preact/hooks'
 import type { Empresa, Estado } from '../motor/tipos.ts'
 import { eur, fecha, fechaTxt, lim, viva } from '../motor/base.ts'
@@ -24,6 +24,8 @@ import { Banco, Inmuebles, Patrimonio } from './dinero.tsx'
 import { Inversiones } from './bolsa.tsx'
 import { Vida, caraDeA } from './vida.tsx'
 import { Choque, Llega, Menu, Noticias, PonCodigo } from './noticias.tsx'
+import { Adios } from './familia.tsx'
+import { edad } from '../motor/familia.ts'
 import { arrancaNube } from './nube.ts'
 import { actualiza, conecta, sigue } from './web.ts'
 import { Inicio, Nueva } from './inicio.tsx'
@@ -85,16 +87,18 @@ function Pines({ S, m }: { S: Estado; m: Mundo }) {
 /* ---------- barra, navegación, meta ---------- */
 /** En el móvil no caben once botones: los cuatro de cada día a la vista y el resto en «Más». */
 const corto = () => !!F.f && !F.ancha || F.f === 'bajo'
-const HoyB = ({ S, t = 23 }: { S: Estado; t?: number }) => { const n = pendientes(S), on = J.nav.p === 'hoy' && !J.mas; return <button class={S.decisiones.length ? 'al' : `hoy ${on ? 'on' : ''}`} aria-current={on} onClick={() => va({ p: on ? 'ciudad' : 'hoy' })}><I n="agenda" t={t} />Hoy{n > 0 && <em>{n}</em>}</button> }
+const HoyB = ({ S, t = 21 }: { S: Estado; t?: number }) => { const n = pendientes(S), on = J.nav.p === 'hoy' && !J.mas; return <button class={S.decisiones.length ? 'al' : `hoy ${on ? 'on' : ''}`} aria-current={on} onClick={() => va({ p: on ? 'ciudad' : 'hoy' })}><I n="agenda" t={t} /><span>Hoy</span>{n > 0 && <em>{n}</em>}</button> }
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const IC = [<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" /></svg>, <svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M1 2l7 6-7 6zM8 2l7 6-7 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.5 3l5 5-5 5zM11 3l5 5-5 5z" /></svg>]
 const CICLO = { expansion: ['Crece', 'sube'], desaceleracion: ['Se enfría', 'baja'], recesion: ['Recesión', 'baja'], recuperacion: ['Se recupera', 'sube'] } as const
 /** La economía de un vistazo: el ciclo, los tipos y quién manda. */
 function Pulso({ S }: { S: Estado }) { const c = CICLO[S.macro.fase], ir = (k: string) => () => { J.pestana.not = k; va({ p: 'noticias' }) }, q = pol(S).tram.length; return <div class="ch pulso"><button class="dato" onClick={ir('eco')}><small>Economía</small><b>{c[0]}</b></button><button class="dato" onClick={ir('fut')}><small>Euríbor</small><b>{n1(S.macro.euribor)} %</b></button><button class="dato" onClick={ir('pol')}><small>{q ? `${q} ${q === 1 ? 'ley' : 'leyes'} en trámite` : 'Gobierno'}</small><b>{gobierna(S, 'es').n}</b></button></div> }
+/** Cuánto ha cambiado tu patrimonio en unas cuatro semanas. */
+function Va({ S, p }: { S: Estado; p: number }) { const a = S.hist[S.hist.length - 5]?.v, k = a && a > 500 ? p / a - 1 : 0; return Math.abs(k) < .0005 ? null : <em class={k > 0 ? 'ok' : 'nal'} title="En las últimas cuatro semanas">{k > 0 ? '▲' : '▼'} {n1(Math.min(9.99, Math.abs(k)) * 100)} %</em> }
 function Barra({ S }: { S: Estado }) {
   const p = patrimonio(S), sig = ETAPAS[S.etapa + 1], k = avance(S), vida = () => { J.pestana.vida = 'tu'; va({ p: 'vida' }) }
-  return <div class="sup sombra"><button class="ch yo" onClick={vida}><Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={F.f ? 40 : 46} /><span class="nom"><b>{S.j.n}</b><small>{ETAPAS[S.etapa].n}</small></span></button>
-    <div class="ch cuentas"><button class="dato" title={sig ? `${sig.n} a los ${eur(sig.desde)}` : 'Última etapa'} onClick={() => va({ p: J.nav.p === 'patrimonio' ? 'ciudad' : 'patrimonio' })}><small>Patrimonio</small><b>{eur(p)}</b><span class="prog"><i style={{ width: k * 100 + '%' }} /></span></button><i class="raya" /><button class="dato" onClick={() => va({ p: 'banco' })}><small>En tu cuenta</small><b class={S.j.efectivo < 0 ? 'nal' : ''}>{eur(S.j.efectivo)}</b></button></div>
+  return <div class="sup sombra"><button class="ch yo" onClick={vida}><Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={F.f ? 40 : 46} ed={edad(S)} /><span class="nom"><b>{S.j.n}</b><small>{ETAPAS[S.etapa].n}</small></span></button>
+    <div class="ch cuentas"><button class="dato" title={sig ? `${sig.n} a los ${eur(sig.desde)}` : 'Última etapa'} onClick={() => va({ p: J.nav.p === 'patrimonio' ? 'ciudad' : 'patrimonio' })}><small>Patrimonio<Va S={S} p={p} /></small><b>{eur(p)}</b><span class="prog"><i style={{ width: k * 100 + '%' }} /></span></button><i class="raya" /><button class="dato" onClick={() => va({ p: 'banco' })}><small>En tu cuenta</small><b class={S.j.efectivo < 0 ? 'nal' : ''}>{eur(S.j.efectivo)}</b></button></div>
     <button class="ch opc" onClick={vida}><Aro v={S.j.energia} t={S.j.baja ? 'De baja' : 'Energía'} mal={S.j.energia < 30} /><Aro v={reputacion(S)} t="Reputación" /></button><Pulso S={S} /><div class="hueco" />
     <div class="ch tiempo"><span class="fecha">{fechaTxt(S.dia, !!F.f)}{F.f && ' ' + fecha(S.dia).getUTCFullYear()}<small>{DIAS[fecha(S.dia).getUTCDay()]}{!J.vel && (F.f ? ', pausa' : ', en pausa')}</small></span>{corto() && <HoyB S={S} t={19} />}<span class="vel">{IC.map((s, i) => <button class={J.vel === i ? 'on' : ''} aria-label={['Pausa', 'Velocidad normal', 'Rápido', 'Muy rápido'][i]} aria-pressed={J.vel === i} onClick={() => velocidad(i)}>{s}</button>)}</span></div></div>
 }
@@ -102,15 +106,15 @@ const PIE: Panel[] = ['ciudad', 'empresas', 'inversiones', 'noticias']
 const NAV: [Panel, string][] = [['ciudad', 'Ciudad'], ['sitios', 'Sitios'], ['empresas', 'Empresas'], ['inversiones', 'Inversiones'], ['inmuebles', 'Inmuebles'], ['banco', 'Banco'], ['vida', 'Vida'], ['noticias', 'Noticias'], ['menu', 'Partida']]
 function Navega({ S }: { S: Estado }) {
   const n: Partial<Record<Panel, number>> = { empresas: S.empresas.filter(viva).length, inmuebles: S.ops.filter(o => o.dat.sol).length, inversiones: S.ops.filter(o => ['startup', 'empresa', 'momento'].includes(o.tipo)).length }
-  const c = corto(), uno = ([k, t]: [Panel, string]) => <button class={!J.mas && J.nav.p === k ? 'on' : ''} aria-current={J.nav.p === k} onClick={() => va({ p: F.f && J.nav.p === k && !J.nav.id ? 'ciudad' : k })}><I n={k === 'menu' ? 'partida' : k === 'patrimonio' ? 'cuentas' : k} t={23} />{t}{n[k] ? <em>{n[k]}</em> : null}</button>
+  const c = corto(), uno = ([k, t]: [Panel, string]) => <button class={!J.mas && J.nav.p === k ? 'on' : ''} aria-current={J.nav.p === k} onClick={() => va({ p: F.f && J.nav.p === k && !J.nav.id ? 'ciudad' : k })}><I n={k === 'menu' ? 'partida' : k === 'patrimonio' ? 'cuentas' : k} t={21} /><span>{t}</span>{n[k] ? <em>{n[k]}</em> : null}</button>
   if (!c) return <div class="nav sombra"><nav class="ch"><HoyB S={S} />{NAV.map(uno)}</nav></div>
   const pie = NAV.filter(([k]) => PIE.includes(k)), mas: [Panel, string][] = [...NAV.filter(([k]) => !PIE.includes(k) && k !== 'menu'), ['patrimonio', 'Patrimonio'], ['menu', 'Partida']], en = mas.some(([k]) => k === J.nav.p)
-  return <>{J.mas && <div class="tapa" onClick={() => { J.mas = false; pinta() }} />}<div class="nav sombra">{J.mas && <div class="mas sombra"><div class="ch">{mas.map(uno)}</div></div>}<nav class="ch">{pie.map(uno)}<button class={J.mas || en ? 'on' : ''} aria-expanded={J.mas} onClick={() => { J.mas = !J.mas; pinta() }}><I n="menu" t={23} />Más{!J.mas && n.inmuebles ? <em>{n.inmuebles}</em> : null}</button></nav></div></>
+  return <>{J.mas && <div class="tapa" onClick={() => { J.mas = false; pinta() }} />}<div class="nav sombra">{J.mas && <div class="mas sombra"><div class="ch">{mas.map(uno)}</div></div>}<nav class="ch">{pie.map(uno)}<button class={J.mas || en ? 'on' : ''} aria-expanded={J.mas} onClick={() => { J.mas = !J.mas; pinta() }}><I n="menu" t={21} /><span>Más</span>{!J.mas && n.inmuebles ? <em>{n.inmuebles}</em> : null}</button></nav></div></>
 }
 function Meta({ S }: { S: Estado }) {
-  if (!S.meta) return S.empresas.some(viva) ? null : <div class="meta sombra"><button class="ch" onClick={() => { J.pestana.emp = 'abrir'; va({ p: 'empresas' }) }}><I n="chispa" t={26} /><span class="cre"><b>Empieza tu primer negocio</b><p>Hay más de veinte que se montan con 0 €.</p></span></button></div>
+  if (!S.meta) return S.empresas.some(viva) ? null : <div class="meta"><button class="ch" onClick={() => { J.pestana.emp = 'abrir'; va({ p: 'empresas' }) }}><I n="chispa" t={26} /><span class="cre"><b>Empieza tu primer negocio</b><p>Hay más de veinte que se montan con 0 €.</p></span></button></div>
   const n = negocio(S.meta), c = minimo(n), h = Math.max(0, tienes(S)), a = ahorroMes(S), f = c - h
-  return <div class="meta sombra"><button class="ch" onClick={() => va({ p: 'empresas', id: 'n:' + n.id })}><I n="diana" t={26} /><span class="cre"><b>{f > 0 ? `Meta: ${n.n.toLowerCase()}` : `Ya puedes abrir: ${n.n.toLowerCase()}`}</b><span class="prog"><i style={{ width: (c ? Math.min(100, h / c * 100) : 100) + '%' }} /></span><p>{f > 0 ? <>{eur(h)} de {eur(c)}. {a > 50 ? `Ahorrando ${eur(a)} al mes, ${f / a > 60 ? 'más de cinco años' : `${Math.ceil(f / a)} ${Math.ceil(f / a) === 1 ? 'mes' : 'meses'}`}.` : 'Con esta vida no ahorras nada cada mes.'}</> : 'Pulsa para ponerle nombre.'}</p></span></button></div> }
+  return <div class="meta"><button class="ch" onClick={() => va({ p: 'empresas', id: 'n:' + n.id })}><I n="diana" t={26} /><span class="cre"><b>{f > 0 ? `Meta: ${n.n.toLowerCase()}` : `Ya puedes abrir: ${n.n.toLowerCase()}`}</b><span class="prog"><i style={{ width: (c ? Math.min(100, h / c * 100) : 100) + '%' }} /></span><p>{f > 0 ? <>{eur(h)} de {eur(c)}. {a > 50 ? `Ahorrando ${eur(a)} al mes, ${f / a > 60 ? 'más de cinco años' : `${Math.ceil(f / a)} ${Math.ceil(f / a) === 1 ? 'mes' : 'meses'}`}.` : 'Con esta vida no ahorras nada cada mes.'}</> : 'Pulsa para ponerle nombre.'}</p></span></button></div> }
 /* ---------- panel: a la derecha, o una hoja que sube desde abajo en el móvil ---------- */
 /** En el panel ampliado, dos columnas sin huecos: cada pieza ocupa las filas de 2 px que mide. */
 function encaja2(M: HTMLElement) {
@@ -134,14 +138,6 @@ function Hoja({ children }: { children: any }) {
   }
   return <div class={`marco sombra ${gran ? 'ancho' : ''}`} ref={r} data-h={J.hoja} onPointerDown={coge}>{F.f === 'alto' && <button class="asa" aria-label={J.hoja === 'entera' ? 'Encoger el panel' : 'Agrandar el panel'} onClick={e => { if (!e.detail) { J.hoja = J.hoja === 'entera' ? 'media' : 'entera'; pinta() } }}><i /></button>}{children}</div>
 }
-/* ---------- tarjetas ---------- */
-function Decide({ S }: { S: Estado }) {
-  const d = S.decisiones.find(d => d.id === J.dec); if (!d) { J.dec = null; return null } const E = EVENTOS[d.ev], x = d.dat, q = d.vence - S.dia
-  const r = resuelve(S, d), m = !r && !E.grave && !x?.e ? mano(S) : undefined, quien = r?.p.n ?? m?.n, delega = () => { const i = mejorOpcion(S, d, r ? acierto(r.p) : .4 + m!.k * .8), t = E.tit(S, x), o = E.op[i].t, z = decide(S, d, i); if (r) apunta(S, r.e, r.dep.id, r.p.n, t, `${o}. ${z}`); else cuenta(S, t, `${o}. ${z}`); J.dec = null; J.res = { t: `${quien!.split(' ')[0]} elige: ${o[0].toLowerCase()}${o.slice(1)}`, x: z || 'Hecho.' }; guarda(); pinta() }
-  return <div class="velo"><div class="carta ch" role="dialog" aria-modal="true"><h1>{E.tit(S, x)}</h1><p>{E.txt(S, x)}</p><div class="col">{E.op.map((o, i) => { const no = o.no?.(S, x), t = o.d?.(S, x); return <button class="op" disabled={!!no} onClick={() => { const tit = o.t, r = decide(S, d, i); J.dec = null; J.res = r ? { t: tit, x: r } : null; guarda(); pinta() }}><b>{o.t}</b>{(no || t) && <span class="t2">{no || t}</span>}</button> })}</div><div class="fila" style={{ marginTop: '16px' }}><span class="t2 peq">Tienes {q} {q === 1 ? 'día' : 'días'}. Si no respondes: {E.op[E.calla].t[0].toLowerCase() + E.op[E.calla].t.slice(1)}.</span><span class="fila g6">{quien && <B peq on={delega}>Que decida {quien.split(' ')[0]}</B>}<B peq on={() => { J.dec = null; pinta() }}>Pensarlo</B></span></div></div></div>
-}
-const LUJO = ['', 'Cal blanca, persianas verdes y tu primer colchón de verdad.', 'Cristal, naves reformadas y gente que te devuelve las llamadas.', 'Travertino, latón y una mesa siempre a tu nombre.', 'Mármol, silencio y muy poca gente a este lado de la verja.']
-const Sube = ({ S }: { S: Estado }) => <div class="velo"><div class="carta ch etnueva" role="dialog"><p style={{ margin: '0 auto 4px' }}>Nueva etapa</p><h1>{ETAPAS[J.subida!].n}</h1><p>{LUJO[J.subida!]} Lo has aguantado mes tras mes, no un día de suerte.</p><B pri on={() => { J.subida = null; pinta() }}>Seguir</B></div></div>
 /* ---------- todo junto ---------- */
 const PAN: Partial<Record<Panel, any>> = { sitios: Sitios, empresas: Empresas, inmuebles: Inmuebles, inversiones: Inversiones, banco: Banco, vida: Vida, noticias: Noticias, patrimonio: Patrimonio, menu: Menu, hoy: Hoy }
 mideForma()
@@ -156,9 +152,8 @@ export function App() {
     {J.fase === 'inicio' && <Inicio />}{J.fase === 'nueva' && <Nueva />}
     {S && m && J.fase === 'juego' && J.paseo && <><Pantalla S={S} m={m} />{P && J.paseo.av >= 1 && <div class="cap con-panel"><Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja></div>}</>}
     {S && m && J.fase === 'juego' && J.coche && <AlVolante S={S} m={m} />}
-    {S && m && J.fase === 'juego' && !J.paseo && !J.coche && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''} ${J.ancho ? 'con-ancho' : ''}`}><Barra S={S} /><Navega S={S} /><Meta S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
+    {S && m && J.fase === 'juego' && !J.paseo && !J.coche && <><Pines S={S} m={m} /><div class={`cap ${P ? 'con-panel' : ''} ${J.ancho ? 'con-ancho' : ''}`}><Barra S={S} /><Navega S={S} />{not && !P && <div class="tira sombra" style={S.meta || !S.empresas.some(viva) || J.avisos.length || S.decisiones.some(d => !J.luego.has(d.id)) ? undefined : { left: '118px' }}><button class="ch" onClick={() => va({ p: 'noticias' })}><I n="noticias" t={18} /><span><b class="neg">{not.t}</b>{not.x && <em>. {not.x}</em>}</span></button></div>}{P && <Hoja key={J.nav.p}><aside class="panel ch"><P S={S} key={J.nav.id ?? ''} /></aside></Hoja>}</div></>}
     {(J.fase === 'inicio' || J.fase === 'juego' && !J.paseo && !J.coche && !(S && (detras(S) || teVes() || J.nav.p === 'vida' && (J.pestana.vida ?? 'tu') === 'tu')) && !(P && F.f === 'alto' && J.hoja === 'entera')) && <div class={`cap ${P ? 'con-panel' : ''} ${J.fase}`} style={{ pointerEvents: 'none' }}><span class="cred">© Colaboradores de OpenStreetMap</span></div>}
-    {J.tostadas.length > 0 && <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 30 }}><div class="tostadas" role="status">{J.tostadas.map(t => <div key={t.id} class="tostada ch"><span class={t.k === 'mal' ? 'nal' : ''}>{t.t}</span></div>)}</div></div>}
-    {J.version && <button class="nueva ch" onClick={actualiza}><I n="orden" t={18} /><span>Hay una versión nueva</span><b>Actualizar</b></button>}{J.llega ? <Llega /> : J.choque ? <Choque /> : J.codigo && <PonCodigo />}
-    {S && J.fase === 'juego' && !J.llega && !J.choque && !J.codigo && (J.subida !== null ? <Sube S={S} /> : J.res ? <div class="velo"><div class="carta ch" role="dialog"><h1>{J.res.t}</h1><p>{J.res.x}</p><B pri on={() => { J.res = null; pinta() }}>Seguir</B></div></div> : S.mundo.portada ? <Portada S={S} /> : J.dec ? <Decide S={S} /> : null)}</>
+    {S && J.fase === 'juego' ? (J.paseo || J.coche ? (J.paseo ?? J.coche)!.av >= 1 && <div class="cap" style={{ zIndex: 12 }}><Esquina S={S} dentro /></div> : <div class={`cap ${P ? 'con-panel' : ''}`} style={{ zIndex: 12 }}><Esquina S={S}>{!P || !F.f ? <Meta S={S} /> : null}</Esquina></div>) : J.avisos.length > 0 && <div class="cap" style={{ zIndex: 30 }}><div class="esq" role="status">{J.avisos.map(a => <div key={a.id} class="av ch suelto"><span class={a.k === 'mal' ? 'nal' : ''}>{a.t}</span></div>)}</div></div>}
+    {J.version && <button class="nueva ch" onClick={actualiza}><I n="orden" t={18} /><span>Hay una versión nueva</span><b>Actualizar</b></button>}{J.llega ? <Llega /> : J.choque ? <Choque /> : J.codigo ? <PonCodigo /> : J.fase === 'juego' && J.S?.fam?.fin && !J.paseo && !J.coche && <Adios S={J.S} key={J.S.fam.nac} />}</>
 }

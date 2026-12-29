@@ -8,6 +8,7 @@ import { J, haz, pest, tostada, va } from './juego.ts'
 import { B, Cifra, Seg, n0, n1 } from './piezas.tsx'
 import { Cara, I, Placa } from './iconos.tsx'
 import { Kpi } from './resumen.tsx'
+import { Previsiones } from './pronos.tsx'
 const sg = (v: number, d = 0) => `${v >= 0 ? '+' : '−'}${n1(Math.abs(v), d)}`
 /** Un indicador: qué se espera, entre qué valores y por qué. */
 function Fila({ p }: { p: Previ }) {
@@ -27,5 +28,5 @@ export function Estudios({ S, e }: { S: Estado; e: Empresa }) {
     {T && T.l.length > 0 && <section><h2>Lo que recomiendan</h2><div class="lista">{T.l.map(r => { const [t, ir] = IR[r.k] ?? ['', () => { }], hace = ['valor', 'sector', 'momento'].includes(r.k); return <div class="fila arr"><span class="fila ini arr cre"><span class="icp"><I n={IC[r.k]} /></span><span class="cre"><b>{r.t}</b> <Conf v={r.c} /><small class="bl">{r.x}</small></span></span>{r.hecho ? <span class="et v">Hecho</span> : hace ? <B peq on={() => haz(S => { const x = sigue(S, e, r.id); if (x.mal) return x.t; tostada(x.t) })}>Hacerlo</B> : t ? <B peq on={() => ir(e, r)}>{t}</B> : null}</div> })}</div><p class="t2 peq" style={{ marginTop: '9px' }}>«Hacerlo» usa un 10 % de la caja, {eur(Math.max(0, e.caja) * .1)}. Las rayas dicen cuánto se fían de lo que recomiendan.</p></section>}
     {solo ? <section class="col g10"><h2>Montar un departamento de estudios</h2><p>Hoy solo sabéis lo que sale en el periódico. Un economista mira más lejos, recomienda en qué invertir cada mes y se equivoca menos.</p><B solo pri on={() => { J.pestana['d' + e.id] = 'estudios'; pest('e' + e.id, 'dep') }}>Contratar a un economista</B></section> : E.length > 0 ? <section><h2>El departamento</h2><div class="lista">{E.map(p => <div class="fila ini"><Cara id={p.cara} n={p.n} t={42} /><span><b>{p.n}</b><small class="bl">{p.rev?.[0] ? `${p.rev[0].n} de 100 en su última revisión` : 'Todavía sin revisión'}</small></span></div>)}</div></section> : null}
     {!!T?.ult?.length && <section><h2>Cómo les fue</h2><div class="lista">{T.ult.slice(0, 6).map(u => <div class="fila"><span class="fila ini cre"><Placa t={u.t} k={34} /><b>{VALORES[idx[u.t]]?.n ?? u.t}</b></span><span class={`peq nw ${u.ok ? 'ok' : 'nal'}`}>{u.ok ? 'Acertaron' : 'Fallaron'}: {u.x}</span></div>)}</div></section>}
-    <Futuro S={S} q={q} sal={sal} quien={solo ? 'la prensa' : 'vuestro equipo'} /></>
+    {!solo && e.modelo !== 'fondo' && <Previsiones S={S} e={e} />}<Futuro S={S} q={q} sal={sal} quien={solo ? 'la prensa' : 'vuestro equipo'} /></>
 }

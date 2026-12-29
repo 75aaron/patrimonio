@@ -23,7 +23,7 @@ const cuando = (S: Estado, q: Sitio) => { const v = viaje(S, q.xy); return `${v.
 export function Sitios({ S }: { S: Estado }) {
   const q = sitio(J.nav.id); if (q) return <Uno S={S} q={q} />
   const con = SITIOS.filter(s => sitioPie(s.id)), sin = SITIOS.filter(s => !sitioPie(s.id))
-  return <><Cab ic="sitios" t="Sitios" x="Ve en persona: hay cosas que no se resuelven desde casa." /><div class="cuerpo"><div class="rej">{con.map(s => <button class="tj ficha" onClick={() => va({ p: 'sitios', id: s.id })}><span class="im"><img src={`${RUTA}foto/sitios/${s.id}.webp`} alt="" loading="lazy" draggable={false} /></span><span class="tx"><b class="fila ini g6"><I n={s.ic} t={17} />{s.n}</b><small>{s.que}</small><small>{cuando(S, s)}</small></span></button>)}</div>
+  return <><Cab ic="sitios" ban="cab/sitios" t="Sitios" x="Ve en persona: hay cosas que no se resuelven desde casa." /><div class="cuerpo"><div class="rej">{con.map(s => <button class="tj ficha" onClick={() => va({ p: 'sitios', id: s.id })}><span class="im"><img src={`${RUTA}foto/sitios/${s.id}.webp`} alt="" loading="lazy" draggable={false} /></span><span class="tx"><b class="fila ini g6"><I n={s.ic} t={17} />{s.n}</b><small>{s.que}</small><small>{cuando(S, s)}</small></span></button>)}</div>
     <section><h2>En el puerto</h2><div class="lista">{sin.map(s => <button class="fila" onClick={() => va({ p: 'sitios', id: s.id })}><span class="fila ini"><span class="icp"><I n={s.ic} /></span><span><b>{s.n}</b><small class="bl">{s.que}, {s.dir}</small></span></span><span class="t2 peq nw">{cuando(S, s)}</span></button>)}</div></section></div></>
 }
 function Uno({ S, q }: { S: Estado; q: Sitio }) {

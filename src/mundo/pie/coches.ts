@@ -1,4 +1,5 @@
 // Los coches de tu garaje: todos son modelos de verdad con licencia CC BY 4.0, adaptados. Sus autores están en datos/autores.ts.
+import type { Dano } from '../dano.ts'
 import * as T from 'three'
 import { RUTA } from '../../ruta.ts'
 import { liso, vidrio } from './mats.ts'
@@ -32,7 +33,8 @@ export async function traeCoche(id: string, color?: string): Promise<Coche> {
   const g = new T.Group(); g.name = 'coche'; for (const { mat, geo } of await carga(r[0])) { const cl = mat === 'glass' || mat === 'lens', m = new T.Mesh(geo, mat === 'paint' ? pintura(color ?? r[1]) : piel(r[0], mat)); m.castShadow = m.receiveShadow = !cl; m.userData.mat = mat; if (cl) m.renderOrder = mat === 'lens' ? 4 : 3; g.add(m) }
   const b = new T.Box3().setFromObject(g).getSize(new T.Vector3()); return { g, ruedas: ruedasDe(g), med: [b.x, b.y, b.z] }
 }
-export function coche(id: string, lista?: () => void, color?: string): T.Group { const g = new T.Group(); g.name = 'coche'; traeCoche(id, color).then(c => { g.add(c.g); lista?.() }).catch(e => { console.warn('coche', id, e); lista?.() }); return g }
+/** `dano`: los golpes que lleva encima, si los lleva. */
+export function coche(id: string, lista?: () => void, color?: string, dano?: Dano): T.Group { const g = new T.Group(); g.name = 'coche'; traeCoche(id, color).then(async c => { if (dano?.g.length) { const { Chapa } = await import('../dano.ts'); new Chapa(c).pon(dano) } g.add(c.g); lista?.() }).catch(e => { console.warn('coche', id, e); lista?.() }); return g }
 /** Copia de una malla solo con los triángulos (y los puntos) que hacen falta. */
 function trozo(g: T.BufferGeometry, ix: number[]) { const re = new Map<number, number>(), o = new T.BufferGeometry(), I = ix.map(i => { let v = re.get(i); if (v === undefined) re.set(i, v = re.size); return v }); for (const k in g.attributes) { const a = g.attributes[k] as T.BufferAttribute, n = a.itemSize, A = new Float32Array(re.size * n); for (const [i, v] of re) for (let q = 0; q < n; q++) A[v * n + q] = a.getComponent(i, q); o.setAttribute(k, new T.BufferAttribute(A, n)) } o.setIndex(I); return o }
 /** En los dos primeros modelos las cuatro ruedas vienen juntas, y las del Audi, además, ya giradas: se separan y se enderezan para que rueden sobre su eje. */

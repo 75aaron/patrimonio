@@ -6,7 +6,7 @@ import { eur, pct } from '../motor/base.ts'
 import { COMPRAS, type CatCompra, type Compra } from '../datos/marcas.ts'
 import { DONDE, JOYAS, RELOJES } from '../datos/joyas.ts'
 import { auto } from '../datos/autos.ts'
-import { compra, enUso, llevaPuesto, ponte, repara } from '../motor/llevar.ts'
+import { compra, enUso, llevaPuesto, ponte, repara, averiado } from '../motor/llevar.ts'
 import { comprarCosa, confort, venderCosa } from '../motor/jugador.ts'
 import { RUTA } from '../ruta.ts'
 import { F } from './forma.ts'
@@ -33,7 +33,7 @@ function Mia({ S, c, i }: { S: Estado; c: Compra; i: number }) {
   const usar = pone ? <B peq pri={!usa} on={() => { if (haz(S => ponte(S, c.id)) && encima(c)) mira(usa ? null : c.id) }}>{usa ? 'Quitártelo' : 'Ponértelo'}</B> : null
   if (!f) return <div class="fila"><span class="fila ini cre"><Pieza c={c} /><span class="cre"><b>{c.n}</b><small class="bl">{datos}</small></span></span><span class="fila g6">{usar}{vende}</span></div>
   return <div class={`tj ficha cosa ${J.prueba === c.id ? 'mirada' : ''}`}>{ver ? <button class="im" aria-label={`Ver de cerca: ${c.n}`} onClick={() => mira(J.prueba === c.id ? null : c.id)}><img src={f} alt="" loading="lazy" draggable={false} />{usa && <span class="et b0">Lo llevas</span>}</button> : <span class="im"><img src={f} alt="" loading="lazy" draggable={false} />{usa && <span class="et b0">{co ? 'El que usas' : 'Lo llevas'}</span>}</span>}
-    <span class="tx"><b>{c.n}</b>{datos}{golpe > 1 && <small class="nal">Tiene un golpe</small>}<span class="acc">{co ? <B peq pri no={S.j.baja > 0} on={() => conduce(c.id)}><I n="volante" t={16} />Conducir</B> : usar}{golpe > 1 && <B peq on={() => haz(S => repara(S, c.id), 'Como nuevo.')}>Arreglarlo por {eur(golpe)}</B>}{co && !usa && <B peq on={() => haz(S => ponte(S, c.id), 'Desde hoy vas con este.')}>Usarlo a diario</B>}{vende}</span></span></div>
+    <span class="tx"><b>{c.n}</b>{datos}{golpe > 1 && <small class="nal">{x.roto ? (averiado(S, c.id) ? 'No arranca: ' : 'Lleva ') + x.roto : 'Tiene un golpe'}</small>}<span class="acc">{co ? <B peq pri no={S.j.baja > 0 || averiado(S, c.id)} on={() => conduce(c.id)}><I n="volante" t={16} />Conducir</B> : usar}{golpe > 1 && <B peq on={() => haz(S => repara(S, c.id), 'Como nuevo.')}>Arreglarlo por {eur(golpe)}</B>}{co && !usa && <B peq on={() => haz(S => ponte(S, c.id), 'Desde hoy vas con este.')}>Usarlo a diario</B>}{vende}</span></span></div>
 }
 /* ---------- lo que está en venta ---------- */
 function EnVenta({ S, c }: { S: Estado; c: Compra }) {
