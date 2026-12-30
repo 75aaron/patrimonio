@@ -13,6 +13,7 @@ import type { Libro, Pauta } from './libros.ts'
 import type { Criterios } from './criterios.ts'
 import type { Plaza } from './plazas.ts'
 import type { Auto } from './reglas.ts'
+import type { Huella } from './deshacer.ts'
 import type { Familia } from './familia.ts'
 import type { Estudio } from './prevision.ts'
 import type { Politica } from './politica.ts'
@@ -52,6 +53,8 @@ export interface Empresa {
   /** Normas de cada departamento · empujones que duran unas semanas · última vez que se hizo cada cosa · objetivo del trimestre · empresa que la compró */
   pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string
   /** Hasta dónde decide cada responsable · a quién has puesto al frente · lo que te proponen · lo que han decidido */
+  /** Los responsables te preguntan en vez de decidir · lo que la dirección no puede cambiar hasta ese día, porque se lo has corregido */
+  pide?: boolean; quieto?: Record<string, number>
   mando?: Record<string, Mando>; frente?: Record<string, number>; prop?: Propuesta[]; parte?: Parte[]
   /** Equipos grandes sin nombre · carteras de quienes invierten · lo que se les permite · informe del departamento de estudios */
   grupos?: Grupo[]; plazas?: Plaza[]; libros?: Libro[]; pauta?: Pauta; estudio?: Estudio
@@ -131,7 +134,7 @@ export interface Estado {
   car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]; bienes?: Bien[]
   /** Quién gobierna, qué leyes se votan y cuáles están en vigor */
   pol?: Politica
-  etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number; x?: string; e?: string; k?: string }[]; auto?: Auto
+  etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number; x?: string; e?: string; k?: string; h?: number; c?: number; n?: string }[]; auto?: Auto; /** Lo que se ha decidido, con lo que hace falta para volver atrás. */ huellas?: Huella[]
   /** Tu edad, tu pareja, tus hijos, tu salud y quien estuvo antes que tú */
   fam?: Familia
 }

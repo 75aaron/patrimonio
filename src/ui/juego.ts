@@ -75,7 +75,11 @@ export const cierraAviso = (id: number) => { J.avisos = J.avisos.filter(x => x.i
 export function avisa(a: Omit<Av, 'id'>) { const id = ++nt, L = J.avisos.filter(x => x.t !== a.t || x.x !== a.x), sobra = L.filter(x => x.k !== 'hora' && x.k !== 'etapa'); if (sobra.length > 3) L.splice(L.indexOf(sobra[0]), 1); J.avisos = [...L, { ...a, id }]; if (a.ms) setTimeout(() => cierraAviso(id), a.ms); pinta() }
 export function tostada(t: string, k?: string) { avisa({ k: k === 'mal' ? 'mal' : 'ok', t, ms: k === 'mal' ? 6000 : 4200 }) }
 /** Pasa a la esquina lo que el motor ha dejado apuntado. */
-function saca(S: Estado) { for (const a of S.aviso) if (a.t === 'etapa') avisa({ k: 'etapa', t: 'etapa', dat: S.etapa, ms: 16000 }); else avisa({ k: (a.k as Av['k']) ?? 'info', t: a.t, x: a.x, e: a.e, ms: a.k === 'auto' ? 6000 : a.k === 'fam' ? 12000 : 5200 }); S.aviso = []; if (S.mundo.portada) { avisa({ k: 'hora', t: S.mundo.portada.t, dat: S.mundo.portada, ms: 18000 }); S.mundo.portada = undefined } }
+function saca(S: Estado) {
+  /* lo que ha decidido tu gente va junto en un solo aviso, aunque pase en días seguidos */
+  const L = S.aviso.filter(a => a.k === 'auto'); if (L.length) { S.aviso = S.aviso.filter(a => a.k !== 'auto'); const v = J.avisos.find(a => a.k === 'auto'), T = [...(v?.dat ?? []), ...L]; if (v) J.avisos = J.avisos.filter(a => a !== v); avisa({ k: 'auto', t: T.length > 1 ? `Tu gente ha decidido ${T.length} cosas` : L[0].t, x: T.length > 1 ? T.slice(-3).map(a => a.t).join(' · ') : L[0].x, e: T.length > 1 ? undefined : L[0].e, dat: T, ms: 9000 }) }
+  for (const a of S.aviso) if (a.t === 'etapa') avisa({ k: 'etapa', t: 'etapa', dat: S.etapa, ms: 16000 }); else avisa({ k: (a.k as Av['k']) ?? 'info', t: a.t, x: a.x, e: a.e, ms: a.k === 'fam' ? 12000 : 5200 }); S.aviso = []; if (S.mundo.portada) { avisa({ k: 'hora', t: S.mundo.portada.t, dat: S.mundo.portada, ms: 18000 }); S.mundo.portada = undefined }
+}
 /** Si el reloj se había parado solo a esperar tu respuesta, sigue. */
 export function sigueReloj() { if (J.freno && !J.vel) { J.vel = J.freno; J.freno = 0 } }
 /** Ejecuta una acción del jugador. Si devuelve un texto es el motivo por el que no se puede. */

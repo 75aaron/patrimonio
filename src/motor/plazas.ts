@@ -6,6 +6,7 @@ import { PUESTOS } from '../datos/negocios.ts'
 import { escala, rinde, vale } from '../datos/carrera.ts'
 import { cap, gasta, gastoFijo, sueldoDe } from './empresa.ts'
 import { apunta } from './mando.ts'
+import { huella } from './deshacer.ts'
 import { ficha, quienContrata } from './personas.ts'
 import { CON_NOMBRE, cuantos, engorda, gente, porLlegar } from './gente.ts'
 /** n: cuántas se pidieron · ok: cuántas se han cubierto · s: cuánto se paga (0 justo, 1 normal, 2 por encima) · no: qué lo tiene parado */
@@ -42,9 +43,10 @@ export function semanaPlazas(S: Estado, e: Empresa) {
     if (sitio < 1) { p.no = 'sitio'; continue } const paga = Math.floor(libre / (m1 * 2 + c1)); if (paga < 1) { p.no = 'dinero'; continue } p.no = undefined
     const k = Math.min(queda, sitio, paga, poisson(S, ritmoPlaza(e, p))); if (k < 1) continue
     const E = escala(p.puesto), jefes = !!E[p.cat ?? 0]?.manda, uno = p.puesto === 'director' || jefes || e.plantilla.length < CON_NOMBRE, nom = uno ? Math.min(k, 12) : 0, t = PUESTOS[p.puesto].n, l: string[] = []
+    huella(S, { k: 'equipo', key: 'g' + p.puesto }, e, () => {
     for (let i = 0; i < nom; i++) { const q = ficha(S, e, { puesto: p.puesto, n: 1, x: '', ...(p.cat !== undefined ? { cat: p.cat } : {}) }); q.sueldo = Math.round(q.sueldo * PAGAS[p.s].k / 100) * 100; q.animo = lim(q.animo + (p.s - 1) * 8, 0, 100); if (p.s === 2) q.prod = lim(q.prod * 1.05, .3, 1.8); l.push(q.n) }
     const r = k - nom; if (r > 0) engorda(e, p.puesto, r, sueldoPlaza(S, e, p.puesto, p.cat, p.s), lim(normal(S, .97 + (p.s - 1) * .05, .05), .75, 1.25) * rinde({ puesto: p.puesto, cat: p.cat }), 70 + (p.s - 1) * 6)
     gasta(S, e, k * c1, 'personal'); p.ok += k; const fin = p.ok >= p.n; if (fin) e.plazas = e.plazas!.filter(q => q !== p)
-    apunta(S, e, 'rrhh', quien, k > 1 ? `Entran ${k} personas` : l.length ? `Entra ${l[0]}` : 'Entra una persona', `${t}. ${fin ? 'Ya están todas las plazas que pediste.' : `Van ${p.ok} de ${p.n}.`}`); if (fin) S.aviso.push({ t: p.n > 1 ? `Cubiertas las ${p.n} plazas de ${t.toLowerCase()}` : `Cubierta la plaza de ${t.toLowerCase()}`, x: e.n, d: S.dia, e: e.id })
+    apunta(S, e, 'rrhh', quien, k > 1 ? `Entran ${k} personas` : l.length ? `Entra ${l[0]}` : 'Entra una persona', `${t}. ${fin ? 'Ya están todas las plazas que pediste.' : `Van ${p.ok} de ${p.n}.`}`) }); if (p.ok >= p.n) S.aviso.push({ t: p.n > 1 ? `Cubiertas las ${p.n} plazas de ${t.toLowerCase()}` : `Cubierta la plaza de ${t.toLowerCase()}`, x: e.n, d: S.dia, e: e.id })
   }
 }

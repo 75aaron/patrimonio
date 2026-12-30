@@ -326,8 +326,12 @@ button.ficha:hover::before{background:color-mix(in srgb,var(--tj) 82%,var(--p2))
 [data-f=alto] .esq{left:8px;right:8px;width:auto;top:calc(var(--cima) + 6px);bottom:auto;max-height:none;justify-content:flex-start}[data-f=alto] .con-panel .esq{width:auto}[data-f=alto] .av.abierta{max-height:calc(100dvh - var(--cima) - var(--pie) - 20px)}[data-f=alto] .esq.dentro{top:calc(66px + var(--sa))}
 [data-f=alto] .esq .meta{position:fixed;left:8px;right:8px;width:auto;bottom:calc(var(--pie) + 8px)}
 [data-f=bajo] .esq{left:calc(74px + var(--si));bottom:8px;width:310px;max-height:calc(100dvh - 66px)}[data-f=bajo] .con-panel .esq{width:min(310px,calc(100% - var(--ancho) - 96px))}[data-f=bajo] .av.abierta{max-height:calc(100dvh - 70px)}[data-f=bajo] .esq.dentro{left:calc(14px + var(--si));top:60px;bottom:auto}
-[data-f] .regla{flex-wrap:wrap}[data-f] .regla .campo{width:100%}[data-f=alto] .campo.corto{min-width:150px}
+[data-f] .fila.regla{flex-wrap:wrap;gap:7px}[data-f] .fila.regla .cre{flex:1 0 100%}[data-f] .fila.regla .campo{width:100%;max-width:none}[data-f=alto] .campo.corto{min-width:150px}
 @media(max-width:1240px){.con-panel .esq{width:min(380px,calc(100% - 574px - 146px))}}
+
+.av.suelto .pies{gap:16px;margin:-4px 0 0 47px}.av.suelto .pies .enl{margin:0}
+.hu{padding:0!important}.hu>.fila{width:100%;padding:11px 0;text-align:left}.hu>.fila:hover{background:color-mix(in srgb,var(--p2) 55%,transparent);box-shadow:-10px 0 0 color-mix(in srgb,var(--p2) 55%,transparent),10px 0 0 color-mix(in srgb,var(--p2) 55%,transparent)}.hu>.fila small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hu1{padding:2px 0 16px}.hu1 p{margin:0;font-size:15px;line-height:1.42}.hu .tacha{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--ink2)}.vta{margin-top:5px}.vta1{margin-top:6px;align-items:flex-start}
+.hu1 .op{padding:10px 14px}.hu1 .regla{border-top:1px solid var(--lin);padding-top:12px}
 
 /* criterios y previsiones */
 .crit h3{margin:0}.crit .med,.med{font-weight:600}.chips button.fuera{background:color-mix(in srgb,var(--mal) 16%,var(--tj));color:var(--mal);text-decoration:line-through}.chips button svg{width:13px;height:13px;margin-left:6px;vertical-align:-1px}.aviso2{padding:10px 12px;background:color-mix(in srgb,var(--acc) 16%,var(--tj));border-left:3px solid var(--acc);font-size:14.5px}

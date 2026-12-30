@@ -5,7 +5,8 @@ import { depsDe, type Dep } from '../datos/departamentos.ts'
 import { MANDOS, aprueba, criterio, mandoDe, ponAlFrente, ponMando, rechaza, type Parte, type Propuesta } from '../motor/mando.ts'
 import { gentes, jefe } from '../motor/departamentos.ts'
 import { caraNombre } from '../datos/caras.ts'
-import { haz, tostada } from './juego.ts'
+import { J, haz, tostada } from './juego.ts'
+import { Vuelta } from './decidido.tsx'
 import { B, Barra } from './piezas.tsx'
 import { Cara, I } from './iconos.tsx'
 const IC_K: Record<string, string> = { tarea: 'chispa', proyecto: 'cohete', sube: 'sube', forma: 'birrete', echa: 'aviso', norma: 'papel' }
@@ -18,7 +19,7 @@ export function Propuestas({ l }: { l: { e: Empresa; o: Propuesta }[] }) {
       <div class="fila"><small class="cre">{o.n}, {depN(e, o.dep).toLowerCase()} de {e.n}</small><span class="fila g6"><B peq on={() => haz(S => { rechaza(S, e, o.id) }, p ? `${p.n.split(' ')[0]} lo entiende.` : undefined)}>Ahora no</B><B peq pri on={() => haz(S => { const r = aprueba(S, e, o.id); if (r.mal) return r.t; tostada(`Adelante. ${r.t}`) })}>Adelante</B></span></div></div> })}</div>
 }
 /** Lo que se ha decidido sin ti. */
-export const Decidido = ({ l }: { l: (Parte & { e?: Empresa })[] }) => <div class="lista">{l.map(p => <div class="fila arr"><span class="cre"><b class={p.mal ? 'nal' : ''}>{p.t}</b><small class="bl">{p.n}{p.e ? `, ${p.e.n}` : ''}. {p.x}</small></span><span class="der nw t2 peq">{p.c ? <b class="bl">{eur(p.c)}</b> : null}{fechaTxt(p.d, true)}</span></div>)}</div>
+export const Decidido = ({ l }: { l: (Parte & { e?: Empresa })[] }) => <div class="lista">{l.map(p => <div class="fila arr"><span class="cre"><b class={p.mal ? 'nal' : ''}>{p.t}</b><small class="bl">{p.n}{p.e ? `, ${p.e.n}` : ''}. {p.x}</small><Vuelta S={J.S!} id={p.h} /></span><span class="der nw t2 peq">{p.c ? <b class="bl">{eur(p.c)}</b> : null}{fechaTxt(p.d, true)}</span></div>)}</div>
 /** Quién manda en el departamento y hasta dónde puede decidir. */
 export function Quien({ S, e, d }: { S: Estado; e: Empresa; d: Dep }) {
   const g = gentes(e, d).filter(p => !p.beca), j = jefe(e, d), m = mandoDe(e, d.id), puesto = e.frente?.[d.id] !== undefined; if (!g.length) return null

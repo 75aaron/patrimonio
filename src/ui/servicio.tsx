@@ -1,4 +1,5 @@
 // Quien trabaja para ti: tu asistente, la casa, quien te cuida y quien cuida tu dinero.
+import { Vuelta } from './decidido.tsx'
 import { useState } from 'preact/hooks'
 import type { Estado } from '../motor/tipos.ts'
 import { activas, eur, fechaTxt } from '../motor/base.ts'
@@ -54,6 +55,6 @@ export function Servicio({ S }: { S: Estado }) {
     <Seg lleno l={[['pide', 'Pedir'], ['solo', 'A diario'], ['hizo', 'Hecho'], ['mas', 'Más gente']]} a={t} on={k => pest('srv', k)} />
     {t === 'pide' ? <section><p class="t2 peq">{C!.rec.length ? `Ahora lleva ${C!.rec.length} de ${cabeRecados(S)}.` : cabeRecados(S) === 1 ? 'Un recado cada vez.' : `Puede llevar ${cabeRecados(S)} a la vez.`}</p><div class="lista">{RECADOS.map(r => <Pide key={r.id} S={S} r={r} />)}</div></section>
       : t === 'solo' ? <section><p class="t2 peq">{cab > 50 ? 'Puede con todo lo que le des.' : `Da para ${cab}. Ahora lleva ${act}.`}</p><div class="lista">{FIJOS.map(f => <Siempre key={f.id} S={S} f={f} />)}</div></section>
-      : t === 'hizo' ? <section>{hechos.length ? <div class="lista">{hechos.slice(0, 20).map(h => <div class="fila arr"><span class="cre"><b class={h.mal ? 'nal' : ''}>{h.t}</b>{h.x && <small class="bl">{h.x}</small>}</span><span class="t2 peq nw">{fechaTxt(h.d, true)}</span></div>)}</div> : <p class="t2">Acaba de empezar. Aquí verás todo lo que haga por ti.</p>}</section>
+      : t === 'hizo' ? <section>{hechos.length ? <div class="lista">{hechos.slice(0, 20).map(h => <div class="fila arr"><span class="cre"><b class={h.mal ? 'nal' : ''}>{h.t}</b>{h.x && <small class="bl">{h.x}</small>}<Vuelta S={S} id={h.h} /></span><span class="t2 peq nw">{fechaTxt(h.d, true)}</span></div>)}</div> : <p class="t2">Acaba de empezar. Aquí verás todo lo que haga por ti.</p>}</section>
       : <><section class="col g10"><Medidor t="Comodidad en casa" v={Math.min(100, confort(S) / 22 * 100)} /><p class="t2 peq">Toda tu gente cuesta {eur(costeServicio(S))} al mes.</p></section>{casa}<section class="col g10"><h2>Cambiar de asistente</h2>{cambia}<Confirma si={`Sí, prescindir de ${uno(m)}`} on={() => haz(S => prescinde(S, m.id))}>Seguir sin nadie</Confirma></section></>}</>
 }

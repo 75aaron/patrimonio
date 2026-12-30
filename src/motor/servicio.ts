@@ -7,8 +7,10 @@ import { caraNombre } from '../datos/caras.ts'
 import { EMPRESARIOS, empresario } from '../datos/empresarios.ts'
 import { patrimonio, valorPiso } from './valor.ts'
 import { conoce, conocidos, suma_a } from './relaciones.ts'
-import { EVENTOS, decide } from './eventos.ts'
-import { apunta, aprueba, mejorOpcion } from './mando.ts'
+import { EVENTOS } from './eventos.ts'
+import { aprueba } from './mando.ts'
+import { engancha, huella } from './deshacer.ts'
+import { eligen, importante, responde } from './reglas.ts'
 import { cuesta, falta as faltaPlan, haz as hazPlan } from './ocio.ts'
 import { OCIO } from '../datos/ocio.ts'
 import { pon, saca } from './ahorro.ts'
@@ -25,7 +27,7 @@ type Res = string | true
 /** k: cómo de bien trabaja (0,5 a 1,5) · fijo: lo que hace cada semana, con su límite */
 export interface Sirve { id: number; r: Papel; n: string; cara: string; sueldo: number; mes: number; k: number; animo: number; d: number; x: string }
 export interface Encargo { id: number; r: string; d: number; fin: number; dat?: any }
-export interface Hecho2 { d: number; t: string; x?: string; mal?: boolean }
+export interface Hecho2 { d: number; t: string; x?: string; mal?: boolean; h?: number }
 const RASGO = ['No se le escapa una fecha.', 'Viene de un hotel de cinco estrellas.', 'Habla cuatro idiomas y calla en todos.', 'Ocho años con la misma familia.', 'Empezó hace poco y aprende rápido.', 'Pregunta dos veces y hace las cosas una.', 'Trabajó para un futbolista.', 'Muy puntual. Algo seca.', 'Resuelve antes de contarte el problema.', 'La recomienda tu gestoría.']
 export const gente = (S: Estado): Sirve[] => S.j.casa?.g ?? []
 export const tiene = (S: Estado, r: Papel) => gente(S).find(g => g.r === r)
@@ -72,7 +74,7 @@ export function cuadra(S: Estado, sobra: boolean) {
   if (sobra && dif > Math.max(50, M * .03)) { const v = Math.floor(dif / 10) * 10; if (pon(S, 'cuenta', v) === true && v > ruido) cuenta(S, `Pone ${eur(v)} a dar intereses`, `Te deja ${eur(S.j.efectivo)} a mano.`) }
   else if (dif < -1 && h && h.v > 1) { const v = Math.min(h.v, -dif); if (saca(S, h.id, v) === true && v > ruido) cuenta(S, `Trae ${eur(v)} a tu cuenta`, S.j.efectivo >= M - 2 ? `Vuelves a tener ${eur(S.j.efectivo)} a mano.` : 'Es todo lo que quedaba dando intereses.') }
 }
-export function cuenta(S: Estado, t: string, x?: string, mal?: boolean) { const C = S.j.casa!; C.parte.unshift({ d: S.dia, t, ...(x ? { x } : {}), ...(mal ? { mal } : {}) }); if (C.parte.length > 40) C.parte.length = 40 }
+export function cuenta(S: Estado, t: string, x?: string, mal?: boolean) { const C = S.j.casa!, p: Hecho2 = { d: S.dia, t, ...(x ? { x } : {}), ...(mal ? { mal } : {}) }; C.parte.unshift(p); engancha(p); if (C.parte.length > 40) C.parte.length = 40 }
 /* ---------- recados ---------- */
 export const cabeRecados = (S: Estado) => { const m = mano(S); return m ? oficio(m.r).sueltos ?? 0 : 0 }
 export function faltaRecado(S: Estado, r: Recado): string | null { if (!mano(S)) return 'Necesitas a alguien que te ayude'; if (S.j.casa!.rec.some(x => x.r === r.id)) return 'Está en ello'; if (S.j.casa!.rec.length >= cabeRecados(S)) return 'Ahora está con otra cosa'; const w = r.cada - (S.dia - (S.vistos['rc' + r.id] ?? -999)); if (w > 0) return `Otra vez en ${w} días`; if (r.con === 'cosa' && !S.j.cosas.length) return 'No tienes nada que vender'; if (r.con === 'persona' && !conocidos(S).length) return 'Todavía no conoces a nadie'; if (r.con === 'empresa' && !activas(S).some(e => !e.delega)) return 'No hay ninguna sin dirección'; if (r.id === 'cena' && ['padres', 'habitacion'].includes(S.j.hogar)) return 'En tu casa no cabe nadie más'; const c = (r.e ?? 0) * S.macro.precios; return S.j.efectivo < c ? `Cuesta ${eur(c)}` : null }
@@ -98,10 +100,10 @@ export function diaServicio(S: Estado) {
   const C = S.j.casa; if (!C) return; const m = mano(S)
   if (C.rec.length) { const l = C.rec.filter(q => q.fin <= S.dia); if (l.length) { C.rec = C.rec.filter(q => q.fin > S.dia); for (const q of l) acaba(S, q) } }
   if (!m) return; const k = m.k, F = C.fijo, n1 = m.n.split(' ')[0]
-  if (F.agenda?.on || F.plazo?.on) for (const d of [...S.decisiones]) { const v = EVENTOS[d.ev], q = d.vence - S.dia; if (F.plazo?.on && q === 5 && !d.dat?.pro && !v.grave) { d.vence += 14; d.dat = { ...d.dat, pro: 1 }; cuenta(S, 'Ha conseguido dos semanas más', v.tit(S, d.dat)) } else if (F.agenda?.on && d.vence - S.dia === 3 && !v.grave) { const t = v.tit(S, d.dat), i = mejorOpcion(S, d, .4 + k * .8), x = decide(S, d, i); cuenta(S, t, `Ha contestado por ti: ${v.op[i].t[0].toLowerCase()}${v.op[i].t.slice(1)}. ${x}`) } }
+  if (F.agenda?.on || F.plazo?.on) for (const d of [...S.decisiones]) { const v = EVENTOS[d.ev], q = d.vence - S.dia; if (F.plazo?.on && q === 5 && !d.dat?.pro && !v.grave) { d.vence += 14; d.dat = { ...d.dat, pro: 1 }; cuenta(S, 'Ha conseguido dos semanas más', v.tit(S, d.dat)) } else if (F.agenda?.on && d.vence - S.dia === 3 && !v.grave && !importante(S, d) && S.auto?.r[d.ev]?.o !== 'pregunta') { const i = eligen(S, d); if (i >= 0) responde(S, d, i, m.n) } }
   cuadra(S, S.dia % 7 === 2); if (S.dia % 7 !== 2) return
   /* una vez por semana */
-  if (F.ocio?.on && !S.j.fuera && !S.j.baja && (S.j.animo ?? 62) < 74) { const lleva = S.vistos.srvOcioM === Math.floor(S.dia / 30) ? S.vistos.srvOcio ?? 0 : 0, tope = (F.ocio.tope ?? 300) * S.macro.precios - lleva, l = OCIO.filter(p => p.dias < 4 && !faltaPlan(S, p) && cuesta(S, p) <= Math.min(tope, S.j.efectivo * .3)).sort((a, b) => b.animo / (1 + (S.vistos['on' + b.id] ?? 0) * .25) - a.animo / (1 + (S.vistos['on' + a.id] ?? 0) * .25)); const p = l[0]; if (p) { const c = cuesta(S, p); if (hazPlan(S, p.id) === true) { S.vistos.srvOcioM = Math.floor(S.dia / 30); S.vistos.srvOcio = lleva + c; cuenta(S, `Te ha reservado: ${p.n[0].toLowerCase()}${p.n.slice(1)}`, c ? `${eur(c)}. ${p.x}` : p.x) } } }
+  if (F.ocio?.on && !S.j.fuera && !S.j.baja && (S.j.animo ?? 62) < 74) { const lleva = S.vistos.srvOcioM === Math.floor(S.dia / 30) ? S.vistos.srvOcio ?? 0 : 0, tope = (F.ocio.tope ?? 300) * S.macro.precios - lleva, l = OCIO.filter(p => p.dias < 4 && !faltaPlan(S, p) && cuesta(S, p) <= Math.min(tope, S.j.efectivo * .3)).sort((a, b) => b.animo / (1 + (S.vistos['on' + b.id] ?? 0) * .25) - a.animo / (1 + (S.vistos['on' + a.id] ?? 0) * .25)); const p = l[0]; if (p) { const c = cuesta(S, p); if (!(S.dia - (S.vistos['nov' + p.id] ?? -999) < 200)) huella(S, { k: 'casa', key: 'v' + p.id, n: m.n }, null, () => { if (hazPlan(S, p.id) === true) { S.vistos.srvOcioM = Math.floor(S.dia / 30); S.vistos.srvOcio = lleva + c; cuenta(S, `Te ha reservado: ${p.n[0].toLowerCase()}${p.n.slice(1)}`, c ? `${eur(c)}. ${p.x}` : p.x) } }) } }
   if (F.suyos?.on && (S.j.cercanos ?? 60) < 82 && S.dia % 14 < 7) { const c = Math.min((F.suyos.tope ?? 60) / 2, S.j.efectivo * .05); if (c > 8) { S.j.efectivo -= c; S.j.cercanos = lim((S.j.cercanos ?? 60) + 2.2 + Math.log10(c) * k, 0, 100); if (prob(S, .3)) cuenta(S, elige(S, ['Flores para tu madre', 'Ha reservado mesa para el domingo con los tuyos', 'Se ha acordado de un cumpleaños que tú no', 'Un regalo para tu sobrina']), `${eur(c)}.`) } }
   if (F.gente?.on) { const l = conocidos(S).filter(x => S.dia - S.rel![x.id].ult > 45 && S.rel![x.id].a > 0); for (const x of l.slice(0, 2)) suma_a(S, x.id, 1.6 + k * 1.6) }
   if (F.cobros?.on) for (const e of activas(S)) for (const c of e.porCobrar) if (c.q !== 'Ayuda pública' && c.v > S.dia + 3) c.v -= prob(S, k * .7) ? 3 : 1
@@ -116,4 +118,4 @@ export function mesServicio(S: Estado) {
 /** Comodidad, energía e imagen que da toda la gente que trabaja para ti. */
 export const comodidad = (S: Estado) => Math.min(7, suma(gente(S), g => (oficio(g.r).conf ?? 0) * (.55 + g.k * .45))), vigor = (S: Estado) => Math.min(16, suma(gente(S), g => (oficio(g.r).en ?? 0) * (.55 + g.k * .45)) + (hace(S, 'descanso') ? 5 : 0)), porte = (S: Estado) => suma(gente(S), g => (oficio(g.r).img ?? 0) * g.k)
 export const rebajaGastos = (S: Estado) => (S.dia - (S.vistos.recibos ?? -999) < 365 ? .92 : 1) * (hace(S, 'papeles') ? .97 : 1)
-void OFICIOS; void apunta
+void OFICIOS

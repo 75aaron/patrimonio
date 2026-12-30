@@ -12,3 +12,5 @@ const L: Record<Grupo, Record<string, string>> = {
 }
 export const AVISO: Record<string, { n: string; g: Grupo }> = {}
 for (const g of Object.keys(L) as Grupo[]) for (const k in L[g]) AVISO[k] = { n: L[g][k], g }
+/** Lo que no se puede dejar sin respuesta: se cambia por otra, pero el problema no desaparece. */
+export const OBLIGA = new Set('sinCaja personalRojo fichaje viral defecto proveedor pleito accidente brecha gigante inspeccion energiaCara barcoParado ataque sisa juicio datos casero relevo mesaRonda salida otracasa portadaMala choque sueldos quemado toxico hacienda convenio rumbo errorJefe huelga plagio oficinaRota retraso derrama robo leQuieren asistentaLio nacimiento cole notas estudios primerEmpleo crisisPareja medico'.split(' '))

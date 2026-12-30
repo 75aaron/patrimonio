@@ -9,6 +9,7 @@ import { crecimiento, valorEmpresa } from './valor.ts'
 import { mods } from './plan.ts'
 import { tiendas, manosPide } from './local.ts'
 import { apunta } from './mando.ts'
+import { huella } from './deshacer.ts'
 import { engorda, gente } from './gente.ts'
 import { ind, opi, valorUnidad } from './industria.ts'
 import { reputacion } from './imagen.ts'
@@ -106,8 +107,8 @@ export function mesGrupo(S: Estado, e: Empresa) { mesPaises(S, e); mesAyuda(S, e
 /** Lo que hace la dirección para crecer cuando hay dinero de sobra: otro país, o quedarse con un competidor que va mal. */
 export function creceSola(S: Estado, e: Empresa, c: number) {
   if (e.forma !== 'sl' || !opera(e) || e.meses.length < 14 || ['inmo', 'participada'].includes(e.modelo)) return; const u = e.meses.slice(-6), ben = suma(u, m => m.neto) / 6, sale = suma(u, m => m.ventas - m.neto) / 6; if (ben <= 0) return
-  if (prob(S, .014 * c)) { const p = PAISES.filter(p => !e.paises?.some(q => q.p === p.id)).map(p => ({ p, c: costePais(S, e, p.id) })).filter(x => e.caja > x.c * 1.21 + sale * 4).sort((a, b) => a.p.riesgo * 10 + a.p.dias / 90 - b.p.riesgo * 10 - b.p.dias / 90)[0]; if (p && abrePais(S, e, p.p.id) === true) apunta(S, e, 'direccion', e.plantilla.find(p => p.puesto === 'director')?.n ?? 'La dirección', `Abre ${p.p.n}`, p.p.x, p.c) }
-  else if (prob(S, .012 * c)) { const m = S.mercados[e.neg], r = m?.rivales.filter(r => r.activo && !r.real).map(r => ({ r, v: valorRival(S, e.neg, r) })).filter(x => e.caja > x.v * 1.03 + sale * 5).sort((a, b) => b.v - a.v)[0]; if (r && compraRival(S, e, r.r.n, 'caja') === true) apunta(S, e, 'direccion', e.plantilla.find(p => p.puesto === 'director')?.n ?? 'La dirección', `Compra ${r.r.n}`, 'Un competidor menos y sus clientes con vosotros.', r.v) }
+  if (prob(S, .014 * c)) { const p = PAISES.filter(p => !e.paises?.some(q => q.p === p.id)).map(p => ({ p, c: costePais(S, e, p.id) })).filter(x => e.caja > x.c * 1.21 + sale * 4).sort((a, b) => a.p.riesgo * 10 + a.p.dias / 90 - b.p.riesgo * 10 - b.p.dias / 90)[0]; if (p && !(S.dia - (e.usos?.['nopais' + p.p.id] ?? -999) < 700)) huella(S, { k: 'dir', key: 'pais' + p.p.id }, e, () => { if (abrePais(S, e, p.p.id) === true) apunta(S, e, 'direccion', e.plantilla.find(p => p.puesto === 'director')?.n ?? 'La dirección', `Abre ${p.p.n}`, p.p.x, p.c) }) }
+  else if (prob(S, .012 * c)) { const m = S.mercados[e.neg], r = m?.rivales.filter(r => r.activo && !r.real).map(r => ({ r, v: valorRival(S, e.neg, r) })).filter(x => e.caja > x.v * 1.03 + sale * 5).sort((a, b) => b.v - a.v)[0]; if (r) huella(S, { k: 'dir', no: 'Una empresa comprada no se devuelve. Si no la quieres, puedes venderla.' }, e, () => { if (compraRival(S, e, r.r.n, 'caja') === true) apunta(S, e, 'direccion', e.plantilla.find(p => p.puesto === 'director')?.n ?? 'La dirección', `Compra ${r.r.n}`, 'Un competidor menos y sus clientes con vosotros.', r.v) }) }
 }
 /* ---------- inversores para cualquier empresa grande ---------- */
 /** Cuánto pondrían y a qué valor, si alguien quiere entrar. */
