@@ -14,7 +14,7 @@ export const huellaDe = (S: Estado, id?: number) => id === undefined ? undefined
 /** Abre la lista de decisiones por una en concreto. */
 export const abre = (id?: number) => { J.pestana.hoy = 'dec'; J.pestana.dec = 'todo'; if (id) J.pestana.hu = String(id); va({ p: 'hoy' }) }
 /** Vuelve atrás y cuenta en la esquina qué ha pasado. */
-export const vuelve = (id: number) => haz(S => { const h = huellaDe(S, id); if (!h) return 'Ya no se puede deshacer.'; const c = cuentaVuelta(S, h), r = deshaz(S, id); if (r !== true) return r; avisa({ k: 'res', t: `Deshecho: ${min(h.t)}`, x: c.length ? `${frase(c)}.` : 'Todo vuelve a como estaba.', e: h.e, ms: 6000 }); return true })
+export const vuelve = (id: number) => haz(S => { const h = huellaDe(S, id); if (!h) return 'Ya no se puede deshacer.'; const c = cuentaVuelta(S, h), r = deshaz(S, id); if (r !== true) return r; avisa({ k: 'res', t: `Deshecho: ${h.t}`, x: c.length ? `${frase(c)}.` : 'Todo vuelve a como estaba.', e: h.e, ms: 6000 }); return true })
 /** Qué se contesta la próxima vez que pase algo así. */
 export function Fija({ S, k }: { S: Estado; k: string }) {
   const A = autoDe(S), R = A.r[k], E = EVENTOS[k], pide = A.modo === 0 || A.modo === 1 && esSerio(k)
