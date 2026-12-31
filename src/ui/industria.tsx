@@ -7,6 +7,8 @@ import { altaUnidad, alquilerUnidad, compraUnidades, costeFase, creditoUnidades,
 import { haz } from './juego.ts'
 import { B, Barra, Cifra, Confirma, Interruptor, Medidor, Seg, mas, n0 } from './piezas.tsx'
 import { Canales } from './plan.tsx'
+import { mio } from '../motor/cifras.ts'
+import { Recomienda } from './recomienda.tsx'
 import { Kpi } from './resumen.tsx'
 import { Ronda } from './crecer.tsx'
 type Q = { S: Estado; e: Empresa }
@@ -16,7 +18,7 @@ export function Industria({ S, e }: Q) {
   return <>{!f && <Kpi><Cifra t={May(x.u[1])} v={n0(U)} x={o.l && o.u ? `${n0(o.l)} de alquiler` : pd ? `${n0(pd)} en camino` : o.l ? 'de alquiler' : 'vuestros'.replace('os', fem ? 'as' : 'os')} /><Cifra t={x.med} v={pct(o.occ, 0)} k={U && o.occ < x.occ * .7 ? 'nal' : undefined} x={`lo normal es ${pct(x.occ, 0)}`} /><Cifra t={`Cada ${x.u[0]} deja`} v={U ? mas(r) : '—'} k={r >= 0 ? 'ok' : 'nal'} x="al mes" /><Cifra t="Gente que hace falta" v={pct(cu, 0)} k={cu < .85 ? 'nal' : undefined} x={cu < .85 ? 'no podéis usarlo todo' : 'cubierta'} /></Kpi>}
     {o.para > 0 && <div class="aviso m">Estáis parados {Math.round(o.para)} días más.</div>}
     {x.fases && <Pruebas S={S} e={e} />}
-    {!f && <><section class="col g10"><h2>Vender</h2><Barra t={x.precio} v={Math.round(o.precio * 100)} min={50} max={260} paso={1} f={v => v === 100 ? 'el de siempre' : `un ${n0(Math.abs(v - 100))} % ${v > 100 ? 'más caro' : 'más barato'}`} set={v => haz(() => { o.precio = v / 100 })} x={`Con todo como está hoy, ${x.med.toLowerCase()} iría hacia el ${pct(objetivo(S, e), 0)}.${Math.abs(mods(e).ref - 1) > .04 ? ` Quien vende a tu público cobra un ${n0(Math.abs(mods(e).ref - 1) * 100)} % ${mods(e).ref > 1 ? 'más' : 'menos'} que la media.` : ''}`} /><Canales S={S} e={e} max={Math.max(400, e.caja / 200)} /><Medidor t="Clientes contentos" v={e.satis} mal={e.satis < 45} /><Medidor t="Marca" v={e.marca} /></section><Unidades S={S} e={e} /></>}
+    {!f && <><section class="col g10"><h2>Vender</h2><Barra t={x.precio} v={Math.round(o.precio * 100)} min={50} max={260} paso={1} f={v => v === 100 ? 'el de siempre' : `un ${n0(Math.abs(v - 100))} % ${v > 100 ? 'más caro' : 'más barato'}`} set={v => haz(() => { o.precio = v / 100; mio(e, 'precio') })} x={`Con todo como está hoy, ${x.med.toLowerCase()} iría hacia el ${pct(objetivo(S, e), 0)}.${Math.abs(mods(e).ref - 1) > .04 ? ` Quien vende a tu público cobra un ${n0(Math.abs(mods(e).ref - 1) * 100)} % ${mods(e).ref > 1 ? 'más' : 'menos'} que la media.` : ''}`} /><Recomienda S={S} e={e} k="precio" /><Canales S={S} e={e} max={Math.max(400, e.caja / 200)} /><Medidor t="Clientes contentos" v={e.satis} mal={e.satis < 45} /><Medidor t="Marca" v={e.marca} /></section><Unidades S={S} e={e} /></>}
     {!!o.ult?.length && <section><h2>Lo que ha pasado</h2><div class="lista">{o.ult.slice(0, 8).map(u => <div class="fila arr"><span class="cre"><b class={u.bien === false ? 'nal' : u.bien ? 'ok' : ''}>{u.t}</b><small class="bl">{u.x}</small></span><span class="t2 peq nw">{fechaTxt(u.d, true)}</span></div>)}</div></section>}
     <Ronda S={S} e={e} /></>
 }

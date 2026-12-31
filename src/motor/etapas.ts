@@ -6,7 +6,7 @@ import { ETAPAS, desglose, patrimonio } from './valor.ts'
 import { ingresoPersonal } from './banco.ts'
 import { gastoMensual } from './jugador.ts'
 export interface Req { t: string; v: string; k: number }
-const anual = (S: Estado) => suma(activas(S), e => suma(e.meses.slice(-12), m => m.ventas)), gente = (S: Estado) => suma(activas(S), e => gentes(e))
+const anual = (S: Estado) => suma(activas(S).filter(e => !e.hold), e => suma(e.meses.slice(-12), m => m.ventas)), gente = (S: Estado) => suma(activas(S), e => gentes(e))
 const invertido = (S: Estado) => { const d = desglose(S); return Math.max(0, d.bolsa + d.inmuebles + d.startups + d.deudas) }
 const N = (v: number) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' as any })
 /** Meses seguidos que hay que cumplirlo todo. */

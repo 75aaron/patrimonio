@@ -14,7 +14,7 @@ export const VUELVE = 180, CAMBIA = 'Esto no se puede borrar: algo había que co
 /* ---------- la foto de antes ---------- */
 const RAIZ = ['j', 'prestamos', 'inmuebles', 'promos', 'startups', 'momentos', 'carteras', 'inv', 'rel', 'ahorro', 'proy2', 'casas', 'bienes', 'fam', 'car', 'sigue', 'meta', 'logros', 'planes'] as const
 /** Lo que no se toca al volver atrás: apuntes, historia y esperas para repetir algo. */
-const FUERA = new Set(['parte', 'prop', 'meses', 'clima', 'usos', 'plazas', 'rojo', 'estudio', 'quieto', 'casa.parte'])
+const FUERA = new Set(['parte', 'prop', 'meses', 'clima', 'usos', 'plazas', 'rojo', 'estudio', 'quieto', 'ideas', 'casa.parte'])
 type Foto = { r: Map<string, string>; e: Map<string, Map<string, string>>; m: Map<string, string> }
 const txt = (v: any) => JSON.stringify(v) ?? ''
 function foto(S: Estado, L: Empresa[]): Foto {

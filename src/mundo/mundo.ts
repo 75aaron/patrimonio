@@ -57,7 +57,7 @@ export class Mundo {
   }
   alPie: () => void = () => { }
   /** Sales a la calle con uno de tus coches. */
-  async conduce(id: string, desde: [number, number], meta: Meta3 | null, yo: Visita['yo'] | null, av: (k: number) => void) {
+  async conduce(id: string, desde: [number, number], meta: Meta3 | null, yo: (Visita['yo'] & { cuando?: { mes: number; t: 'sol' | 'nubes' | 'lluvia' } }) | null, av: (k: number) => void) {
     this.quita(); const { Volante } = await import('./conduce.ts'); this.coche ??= new Volante(this.r, this.esc, this.cam, this.luz, this.c, this.ligero, this.fuera); this.coche.despega(); if (this.modo === 'coche') this.coche.sale(); await this.coche.entra(id, desde[0], desde[1], meta, yo, av); this.modo = 'coche'; this.alPintar([]); this.r.setRenderTarget(null)
   }
   deja() { const c = this.coche; if (!c || this.modo !== 'coche') return; c.sale(); Object.assign(this.v, { x: c.x, z: c.z, d: 320, az: c.rumbo + Math.PI, pol: 1.1 }); Object.assign(this.m, { x: c.x, z: c.z, d: 1700, az: c.rumbo + Math.PI, pol: .95 }); this.cam.up.set(0, 1, 0); this.modo = 'ciudad'; this.talla(); this.sucio = true; this.sombra.x = 1e9; this.cv.style.cursor = '' }

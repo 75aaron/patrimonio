@@ -9,7 +9,7 @@ import { CUERPO, animaPersona, persona, suelta, type Aspecto } from './gente.ts'
 import { Acabado } from './acabado.ts'
 import { ENFOCA, type Lleva } from './adorno.ts'
 export interface Vecino { cara: string; ropa: string }
-export interface EscenaInterior { aspecto: Aspecto; ropa: string; etapa?: number; lleva?: Lleva; /** Qué mirar de cerca. */ mira?: keyof typeof ENFOCA }
+export interface EscenaInterior { aspecto: Aspecto; ropa: string; etapa?: number; lleva?: Lleva; /** Qué mirar de cerca. */ mira?: keyof typeof ENFOCA; /** Con quién hablas y dónde. */ con?: { aspecto: Aspecto; ropa: string; foto?: string } }
 const lim = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 export class Interior {
   r: T.WebGLRenderer; esc = new T.Scene(); cam = new T.PerspectiveCamera(28, 1, .3, 90); az = .3; pol = 1.45; d = 4.9; dM = 4.9; azM = .3; polM = 1.45; foco = V(0, 1, 0); focoM = V(0, 1, 0); t = 0; raiz = new T.Group(); clave = ''; W = 1; H = 1
@@ -31,11 +31,17 @@ export class Interior {
   pon(e: EscenaInterior) { this.enfoca(e.mira); const { mira: _, ...q } = e, k = JSON.stringify(q); if (k === this.clave) return; const nueva = !this.clave; this.clave = k; this.eta = e.etapa ?? 0; this.limpia(); this.sucio = 90; this.retrato(e, nueva) }
   private mira?: keyof typeof ENFOCA; private bl = new T.Vector3()
   /** Se acerca a la muñeca, al cuello o a la mano, y vuelve a alejarse al terminar. */
-  private enfoca(m?: keyof typeof ENFOCA) { if (m === this.mira) return; this.mira = m; this.sucio = 90; if (m) { const f = ENFOCA[m]; this.dM = f.d * 2.1; this.azM = f.az; this.polM = m === 'cuello' || m === 'solapa' || m === 'oreja' ? 1.42 : 1.22 } else { this.dM = 4.9; this.azM = .3; this.polM = 1.45; this.focoM.set(0, .93, 0) } }
+  private enfoca(m?: keyof typeof ENFOCA) { if (m === this.mira) return; this.mira = m; this.sucio = 90; if (m) { const f = ENFOCA[m]; this.dM = f.d * 2.1; this.azM = f.az; this.polM = m === 'cara' || m === 'cuello' || m === 'solapa' || m === 'oreja' ? 1.42 : 1.22 } else { this.dM = 4.9; this.azM = .3; this.polM = 1.45; this.focoM.set(0, .93, 0) } }
   private sigueMira() { if (!this.mira) return; const f = ENFOCA[this.mira], h = this.gente[0]?.userData.hs?.get(f.h) as T.Bone | undefined; if (h) { h.getWorldPosition(this.bl); this.focoM.set(this.bl.x, this.bl.y + (f.y ?? 0), this.bl.z) } }
+  /** La foto del sitio, desenfocada, como la vería un objetivo abierto. */
+  private lugar(f?: string) {
+    if (!f) return; const im = new Image(); im.crossOrigin = 'anonymous'; const g = this.raiz, k = this.clave; im.onload = () => { if (k !== this.clave) return; const c = document.createElement('canvas'); c.width = 640; c.height = 400; const x = c.getContext('2d')!; x.filter = 'blur(5px) saturate(1.12)'; x.drawImage(im, -14, -9, 668, 418); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
+      const m = new T.Mesh(new T.CylinderGeometry(8, 8, 9.4, 48, 1, true, Math.PI - .95, 1.9), new T.MeshBasicMaterial({ map: t, side: T.BackSide, toneMapped: false })); t.wrapS = T.RepeatWrapping; t.repeat.x = -1; m.position.set(0, 2.55, 2); g.add(m); this.sucio = 90 }; im.src = f
+  }
   private retrato(e: EscenaInterior, cambia: boolean) {
     const n = e.etapa ?? 0, g = this.raiz, col = ['#b9b4aa', '#bcc4b7', '#aab8c4', '#c9b79c', '#b9c8cc'][n], R = 7, pts: T.Vector2[] = [new T.Vector2(.001, 0), new T.Vector2(R, 0)]; for (let i = 1; i <= 14; i++) { const a = i / 14 * Math.PI / 2; pts.push(new T.Vector2(R + Math.sin(a) * 3, 3 - Math.cos(a) * 3)) } pts.push(new T.Vector2(R + 3, 12))
-    const c = met(new T.LatheGeometry(pts, 96), mat(col, n > 3 ? .7 : .96, 0, { side: T.DoubleSide })); c.castShadow = false; g.add(c); g.add(cil(.56, .57, .06, n > 2 ? superficie('marble_01', 1.6, { rug: .5 }) : superficie('white_plaster_02', 1.8, { luz: 1.5 }), 0, .03, 0, 72))
+    const c = met(new T.LatheGeometry(pts, 96), mat(col, n > 3 ? .7 : .96, 0, { side: T.DoubleSide })); c.castShadow = false; if (!e.con) g.add(c); else { const s = met(new T.CircleGeometry(9, 48), mat('#6f655a', .55)); s.rotation.x = -Math.PI / 2; s.castShadow = false; g.add(s) } if (!e.con) g.add(cil(.56, .57, .06, n > 2 ? superficie('marble_01', 1.6, { rug: .5 }) : superficie('white_plaster_02', 1.8, { luz: 1.5 }), 0, .03, 0, 72))
+    if (e.con) { this.lugar(e.con.foto); this.entra(persona(e.aspecto, e.ropa, { gesto: 'habla', lleva: e.lleva }), -.44, 0, .1, .95); this.entra(persona(e.con.aspecto, e.con.ropa, { gesto: 'charla' }), .44, 0, .1, -.95); this.focoM.set(0, 1.2, 0); this.dM = 4.5; this.azM = .12; this.polM = 1.5; if (cambia) { this.d = 4.5; this.az = .12; this.pol = 1.5; this.foco.copy(this.focoM) } return }
     this.entra(persona(e.aspecto, e.ropa, { gesto: 'respira', lleva: e.lleva }), 0, .06, 0); if (!this.mira) this.focoM.set(0, .93, 0); if (cambia && !this.mira) { this.dM = this.d = 4.9; this.azM = this.az = .3; this.polM = this.pol = 1.45; this.foco.copy(this.focoM) }
   }
   pinta(dt: number, margen: number, menu = 0, alza = 0, libre = this.H) {

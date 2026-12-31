@@ -143,4 +143,4 @@ export function adorna(hs: Map<string, T.Bone>, B: Cuerpo, C: Cuerpo, piel: numb
   return o
 }
 /** Dónde mirar para ver bien cada cosa: hueso, distancia y desde qué lado. */
-export const ENFOCA: Record<Sitio3 | 'reloj', { h: string; d: number; az: number; y?: number }> = { reloj: { h: 'Bip01_L_Hand', d: .34, az: 1.25 }, muneca: { h: 'Bip01_R_Hand', d: .34, az: -1.25 }, mano: { h: 'Bip01_L_Finger3', d: .3, az: 1.1 }, cuello: { h: 'Bip01_Neck', d: .5, az: .22, y: -.02 }, oreja: { h: 'Bip01_Head', d: .42, az: 1.05, y: .05 }, solapa: { h: 'Bip01_Neck', d: .55, az: .35, y: -.1 }, punos: { h: 'Bip01_L_Hand', d: .36, az: 1.5 } }
+export const ENFOCA: Record<Sitio3 | 'reloj' | 'cara', { h: string; d: number; az: number; y?: number }> = { cara: { h: 'Bip01_Head', d: .62, az: .34, y: .05 }, reloj: { h: 'Bip01_L_Hand', d: .34, az: 1.25 }, muneca: { h: 'Bip01_R_Hand', d: .34, az: -1.25 }, mano: { h: 'Bip01_L_Finger3', d: .3, az: 1.1 }, cuello: { h: 'Bip01_Neck', d: .5, az: .22, y: -.02 }, oreja: { h: 'Bip01_Head', d: .42, az: 1.05, y: .05 }, solapa: { h: 'Bip01_Neck', d: .55, az: .35, y: -.1 }, punos: { h: 'Bip01_L_Hand', d: .36, az: 1.5 } }

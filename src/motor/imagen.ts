@@ -1,3 +1,4 @@
+import { presencia } from './fisico.ts'
 import type { Empresa, Estado } from './tipos.ts'
 import { COMPRAS, HOGARES, MUEBLES, NIVEL_VIDA, ROPA, LOCALES, HUECOS, type Hueco, type Perfil } from '../datos/marcas.ts'
 import { negocio } from '../datos/negocios.ts'
@@ -13,7 +14,7 @@ export const ropa = (S: Estado) => ROPA.find(x => x.id === (S.j.diario ?? S.j.ro
 /** Imagen personal de 0 a 100: cómo te ven antes de que abras la boca. */
 export const imagenPersonal = (S: Estado) => {
   const h = HOGARES.find(x => x.id === S.j.hogar), extra = Math.max(mejor(S, 'barco'), mejor(S, 'aire'), mejor(S, 'arte'), mejor(S, 'diseno') * .7)
-  return lim(ropa(S).img * .42 + (enUso(S, 'coche')?.img ?? 0) * .17 + (enUso(S, 'reloj')?.img ?? 0) * .11 + Math.max(0, ...puestas(S).map(c => c.img)) * .035 + (enUso(S, 'bolso')?.img ?? 0) * .035 + (casaPropia(S)?.img ?? h?.img ?? 40) * .14 + NIVEL_VIDA[S.j.nivel].img * .1 + extra * .06 + 6 + porte(S) * (1 - ropa(S).img / 160), 0, 100)
+  return lim(ropa(S).img * .42 + (enUso(S, 'coche')?.img ?? 0) * .17 + (enUso(S, 'reloj')?.img ?? 0) * .11 + Math.max(0, ...puestas(S).map(c => c.img)) * .035 + (enUso(S, 'bolso')?.img ?? 0) * .035 + (casaPropia(S)?.img ?? h?.img ?? 40) * .14 + NIVEL_VIDA[S.j.nivel].img * .1 + extra * .06 + 6 + presencia(S) + porte(S) * (1 - ropa(S).img / 160), 0, 100)
 }
 export const encaje = (S: Estado, p: Perfil) => ropa(S).va[p] ?? .4
 export const imagenOficina = (e: Empresa) => {

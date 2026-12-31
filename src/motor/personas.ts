@@ -26,7 +26,7 @@ export const persDe = (e: Empresa): Pers => ({ contrata: true, asciende: true, b
 export const ponPers = (e: Empresa, p: Partial<Pers>) => { e.pers = { ...persDe(e), ...p } }
 export const RITMOS = [{ n: 'Con calma', x: 'Solo con mucho dinero guardado' }, { n: 'Normal', x: 'Cuando el negocio lo paga' }, { n: 'Deprisa', x: 'Contrata antes de necesitarlo' }]
 export const BONUS = [{ n: 'Sin bonus', x: 'Solo el sueldo' }, { n: 'Normal', x: 'Un 8 % del beneficio, según resultados' }, { n: 'Generoso', x: 'Un 16 % del beneficio. Los buenos se quedan' }]
-const ben3 = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.neto) / u.length : 0 }
+const ben3 = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.neto - (m.ln ?? 0)) / u.length : 0 }
 const alMes = (s: number, pu: string) => s / 12 * (1 + SS_EMPRESA[PUESTOS[pu]?.ss ?? 'oficina'])
 /** Lo que quedaría cada mes con la gente y el local de hoy. Donde se cobra a golpes (fondos, despachos, pisos) un mes bueno no cuenta como costumbre. */
 export function margenHoy(S: Estado, e: Empresa) { const n = ['fondo', 'servicios', 'inmo'].includes(e.modelo) ? 12 : 3, u = e.meses.slice(-n); return u.length ? suma(u, m => m.ventas - m.directos - m.marketing) / Math.max(n * .7, u.length) - gastoFijo(S, e) : 0 }

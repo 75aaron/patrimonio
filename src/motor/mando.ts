@@ -1,4 +1,5 @@
 // Quien dirige un departamento también decide: contrata, encarga trabajos, lanza proyectos, asciende y resuelve problemas. Tú pones hasta dónde.
+import { cargaCampana, paraCampanas } from './cifras.ts'
 import { cuantos, gente, nomina } from './gente.ts'
 import { persDe } from './personas.ts'
 import type { Decision, Empleado, Empresa, Estado } from './tipos.ts'
@@ -24,7 +25,7 @@ export interface Propuesta { id: string; dep: string; k: QueProp; t: string; x: 
 /** h: su huella, para poder deshacerlo */
 export interface Parte { d: number; dep: string; n: string; t: string; x?: string; c?: number; mal?: boolean; h?: number }
 export const MANDOS = [{ t: 'Me pregunta', x: 'Te propone cada cosa y decides tú.' }, { t: 'Decide lo pequeño', x: 'Hasta el gasto que le marques. Lo demás te lo pregunta.' }, { t: 'Decide todo', x: 'Contrata, gasta y cambia normas. Te lo cuenta después.' }]
-const ventasMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.ventas) / u.length : 0 }, benMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.neto) / u.length : 0 }
+const ventasMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.ventas - (m.lv ?? 0)) / u.length : 0 }, benMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.neto - (m.ln ?? 0)) / u.length : 0 }
 export const topeNormal = (e: Empresa) => Math.max(300, redondo(ventasMes(e) * .08))
 export const mandoDe = (e: Empresa, dep: string): Mando => e.mando?.[dep] ?? { n: !e.pide ? 2 : e.delega ? 1 : 0, tope: topeNormal(e) }
 export function ponMando(e: Empresa, dep: string, m: Partial<Mando>): void { const a = mandoDe(e, dep), d = depsDe(e).find(d => d.id === dep), p = d && jefe(e, d); if (p && m.n !== undefined && m.n > a.n) p.animo = lim(p.animo + 5 * (m.n - a.n), 0, 100); if (p && m.n !== undefined && m.n < a.n) p.animo = lim(p.animo - 6 * (a.n - m.n), 0, 100); (e.mando ??= {})[dep] = { ...a, ...m } }
@@ -83,7 +84,7 @@ function ejecuta(S: Estado, e: Empresa, o: Idea): { mal?: boolean; t: string } {
 }
 export function apunta(S: Estado, e: Empresa, dep: string, n: string, t: string, x?: string, c?: number, mal?: boolean) { const p: Parte = { d: S.dia, dep, n, t, ...(x ? { x } : {}), ...(c ? { c: Math.round(c) } : {}), ...(mal ? { mal } : {}) }; (e.parte ??= []).unshift(p); engancha(p); if (e.parte.length > 40) e.parte.length = 40 }
 /** Lo hace quien lo ha pensado, y queda apuntado cómo volver atrás. */
-const hace = (S: Estado, e: Empresa, o: Idea, p: Empleado) => huella(S, { k: 'equipo', key: o.key }, e, () => { const r = ejecuta(S, e, o); if (!(r.mal && o.k !== 'tarea')) apunta(S, e, o.dep, p.n, o.t, r.t, o.c, r.mal); p.animo = lim(p.animo + .8, 0, 100) })
+const hace = (S: Estado, e: Empresa, o: Idea, p: Empleado) => huella(S, { k: 'equipo', key: o.key }, e, () => { const r = ejecuta(S, e, o); if (!r.mal && o.dep === 'marketing') cargaCampana(S, e, o.c / 1.21); if (!(r.mal && o.k !== 'tarea')) apunta(S, e, o.dep, p.n, o.t, r.t, o.c, r.mal); p.animo = lim(p.animo + .8, 0, 100) })
 const manda = (e: Empresa, dep: string) => { const d = depsDe(e).find(d => d.id === dep); return d && jefe(e, d) }
 /** Le dices que sí a una propuesta. */
 export function aprueba(S: Estado, e: Empresa, id: string): { mal?: boolean; t: string } {
@@ -96,16 +97,17 @@ const propone = (S: Estado, e: Empresa, o: Idea, p: Empleado) => { (e.prop ??= [
 export function semanaMando(S: Estado, e: Empresa) {
   if (!opera(e) || e.modelo === 'participada' || !e.plantilla.length) return
   if (e.prop?.length) { const pasan = e.prop.filter(o => o.fin <= S.dia || !e.plantilla.some(p => p.id === o.q) || ['sube', 'echa', 'forma'].includes(o.k) && !e.plantilla.some(p => p.id === o.dat)); for (const o of pasan) { const p = e.plantilla.find(p => p.id === o.q); if (p && o.fin <= S.dia) p.animo = lim(p.animo - 1.5, 0, 100) } if (pasan.length) e.prop = e.prop.filter(o => !pasan.includes(o))
-    /* si ya no hace falta preguntarte, lo que esperaba se hace */ if (!e.pide) for (const o of [...e.prop]) { if (mandoDe(e, o.dep).n < 2) continue; e.prop = e.prop.filter(q => q !== o); const p = e.plantilla.find(p => p.id === o.q); if (p && e.caja > o.c * 1.5 + (o.mes ?? 0) * 3) hace(S, e, o, p) } }
+    /* si ya no hace falta preguntarte, lo que esperaba se hace */ if (!e.pide) for (const o of [...e.prop]) { if (mandoDe(e, o.dep).n < 2) continue; e.prop = e.prop.filter(q => q !== o); if (o.dep === 'marketing' && o.c / 1.21 > paraCampanas(S, e)) continue; const p = e.plantilla.find(p => p.id === o.q); if (p && e.caja > o.c * 1.5 + (o.mes ?? 0) * 3) hace(S, e, o, p) } }
   const D = depsDe(e); let hay = false
   for (const d of D) { const p = jefe(e, d); if (!p) continue; hay = true; const ac = acierto(p), m = mandoDe(e, d.id); if (d.id === 'direccion' && e.delega && !e.mando?.direccion || !prob(S, .16 + ac * .16)) continue; if (m.n === 0 && (e.prop?.length ?? 0) > 3) continue
     const o = piensa(S, e, d, p); if (!o) continue; const gordo = o.k === 'echa' || o.k === 'norma'
+    /* una campaña cabe en la publicidad que has puesto o te la proponen */ const cara = o.dep === 'marketing' && (o.k === 'tarea' || o.k === 'proyecto') && o.c / 1.21 > paraCampanas(S, e); if (cara) { if ((e.prop?.length ?? 0) < 4) propone(S, e, o, p); continue }
     if (m.n === 2 || m.n === 1 && !gordo && o.c <= m.tope && (o.mes ?? 0) <= m.tope) hace(S, e, o, p); else propone(S, e, o, p) }
   /* sin nadie al mando, quien tiene ganas también propone */
   if (!hay && e.plantilla.length > 1 && !(e.prop?.length) && prob(S, .07)) { const p = elige(S, e.plantilla.filter(p => !p.beca)) ?? null, d = p && D.find(d => d.pu.includes(p.puesto)); if (p && d) { const o = piensa(S, e, d, p); if (o && o.k !== 'echa') { if (e.pide) propone(S, e, o, p); else if (o.c <= e.caja * .08 && (o.mes ?? 0) * 8 <= e.caja) hace(S, e, o, p) } } }
 }
 /* ---------- resolver problemas ---------- */
-export const DE: Record<string, string> = { fichaje: 'rrhh', defecto: 'operaciones', granTienda: 'negocio', influencer: 'marketing', proveedor: 'operaciones', granEncargo: 'negocio', pleito: 'legal', accidente: 'rrhh', brecha: 'legal', feria: 'negocio', inspeccion: 'legal', sisa: 'finanzas', sinfactura: 'finanzas', exclusiva: 'negocio', juicio: 'legal', viral: 'marketing', cartel: 'negocio', teletrabajo: 'rrhh', datos: 'legal', casero: 'finanzas', choque: 'rrhh', sueldos: 'rrhh', quemado: 'rrhh', ideaDentro: 'direccion', toxico: 'clientes', hacienda: 'finanzas', convenio: 'rrhh', olaModa: 'marketing', olaAuge: 'negocio', energiaCara: 'finanzas', barcoParado: 'operaciones', encargoPublico: 'negocio', subvencion: 'finanzas', huelga: 'rrhh', robo: 'operaciones', resena: 'marketing', clienteGrande: 'negocio', oficinaRota: 'operaciones', plagio: 'legal', patrocinio: 'marketing', becarios: 'rrhh', software: 'finanzas', retraso: 'operaciones' }
+export const DE: Record<string, string> = { pruebaFloja: 'negocio', lineaPierde: 'negocio', fichaje: 'rrhh', defecto: 'operaciones', granTienda: 'negocio', influencer: 'marketing', proveedor: 'operaciones', granEncargo: 'negocio', pleito: 'legal', accidente: 'rrhh', brecha: 'legal', feria: 'negocio', inspeccion: 'legal', sisa: 'finanzas', sinfactura: 'finanzas', exclusiva: 'negocio', juicio: 'legal', viral: 'marketing', cartel: 'negocio', teletrabajo: 'rrhh', datos: 'legal', casero: 'finanzas', choque: 'rrhh', sueldos: 'rrhh', quemado: 'rrhh', ideaDentro: 'direccion', toxico: 'clientes', hacienda: 'finanzas', convenio: 'rrhh', olaModa: 'marketing', olaAuge: 'negocio', energiaCara: 'finanzas', barcoParado: 'operaciones', encargoPublico: 'negocio', subvencion: 'finanzas', huelga: 'rrhh', robo: 'operaciones', resena: 'marketing', clienteGrande: 'negocio', oficinaRota: 'operaciones', plagio: 'legal', patrocinio: 'marketing', becarios: 'rrhh', software: 'finanzas', retraso: 'operaciones' }
 /** Quién podría resolver esa decisión sin ti. */
 export function resuelve(S: Estado, d: Decision): { e: Empresa; p: Empleado; dep: Dep; n: number } | null {
   const e = d.dat?.e && empresaDe(S, d.dat.e); if (!e || !DE[d.ev]) return null; const D = depsDe(e); for (const id of [DE[d.ev], 'direccion']) { const q = D.find(x => x.id === id), p = q && jefe(e, q); if (p) return { e, p, dep: q!, n: mandoDe(e, q!.id).n } } return null

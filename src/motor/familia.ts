@@ -1,4 +1,5 @@
 // Tu vida entera: cumplir años, encontrar a alguien, tener hijos, verlos crecer y, un día, dejarles lo que has hecho.
+import { gancho, saludFisico } from './fisico.ts'
 import type { Empleado, Estado, Jugador } from './tipos.ts'
 import { elige, empresaDe, entero, entre, eur, lim, normal, nota, opera, prob, suma } from './base.ts'
 import { caracter } from './relaciones.ts'
@@ -22,7 +23,7 @@ export interface Hijo { id: number; n: string; sexo: 0 | 1; nac: number; cara: s
 /** Alguien de tu familia que ya no está, o que te dejó el sitio. */
 export interface Antes { n: string; sexo: 0 | 1; cara: string; nac: number; fin: number; vive?: boolean; pat: number; emp: number; gente: number; hijos: number; causa: string }
 export interface Fin { d: number; causa: string; relevo?: boolean }
-export interface Familia { nac: number; gusta: 'todos' | 'm' | 'h'; abre: boolean; pa?: Pareja; hi: Hijo[]; citas: Posible[]; emb?: { fin: number; ado?: boolean; dos?: boolean }; quiere?: 'emb' | 'trat' | 'ado'; salud: number; mal: number; gen: number; arbol: Antes[]; test?: number; fin?: Fin; hermanos?: string[]; cheq?: number; cumple?: number }
+export interface Familia { nac: number; gusta: 'todos' | 'm' | 'h'; /** De qué edades; si no se dice, de la tuya. */ eda?: [number, number]; abre: boolean; pa?: Pareja; hi: Hijo[]; citas: Posible[]; emb?: { fin: number; ado?: boolean; dos?: boolean }; quiere?: 'emb' | 'trat' | 'ado'; salud: number; mal: number; gen: number; arbol: Antes[]; test?: number; fin?: Fin; hermanos?: string[]; cheq?: number; cumple?: number }
 const DA = 365.25
 /** La edad también se nota en tu cara. */
 export const notaEdad = (S: Estado) => { S.j.aspecto.edad = Math.floor((S.dia - S.fam!.nac) / DA) }
@@ -41,8 +42,8 @@ const ocupadas = (S: Estado) => { const f = fam(S); return [S.j.aspecto.cara ?? 
 const nombra = (S: Estado, sexo: 0 | 1, ap: string) => { const f = fam(S), ya = [S.j.n, f.pa?.n ?? '', ...f.hi.map(h => h.n), ...f.arbol.map(a => a.n)].map(nombre1), l = NOM[sexo].filter(n => !ya.includes(n)); return `${elige(S, l.length ? l : NOM[sexo])} ${ap}` }
 /* ---------- conocer a alguien ---------- */
 /** De −1 a 1: lo que encajáis de entrada. */
-export function chispa(S: Estado, p: Pick<Posible, 'c' | 'nac' | 'gu'>) { const c = caracter(S), d = Math.abs(c.riesgo - p.c.riesgo) + Math.abs(c.trato - p.c.trato) + Math.abs(c.palabra - p.c.palabra) * 1.2 + Math.abs(c.fama - p.c.fama), g = Math.abs(p.nac - fam(S).nac) / DA; return lim(.95 - d / 190 - Math.max(0, g - 6) * .045, -1, 1) }
-function alguien(S: Estado, donde?: string): Posible { const f = fam(S), sexo: 0 | 1 = f.gusta === 'm' ? 1 : f.gusta === 'h' ? 0 : prob(S, .5) ? 1 : 0, ed = Math.max(21, Math.round(edad(S) + normal(S, -.5, 4.2))), k = Object.values(CARACTERES), b = elige(S, k).c; return { id: ++S.cont, n: nombra(S, sexo, elige(S, APE)), sexo, nac: S.dia - Math.round(ed * DA) - entero(S, 0, 300), cara: cara(S, sexo, ed, undefined, ocupadas(S)), of: entero(S, 0, OFICIO.length - 1), gu: elige(S, GUSTOS), c: { riesgo: b.riesgo + entre(S, -15, 15), trato: b.trato + entre(S, -15, 15), palabra: b.palabra + entre(S, -15, 15), fama: b.fama + entre(S, -15, 15) }, a: Math.round(entre(S, 6, 16)), d: S.dia, ult: S.dia, donde: donde ?? elige(S, DONDE) } }
+export function chispa(S: Estado, p: Pick<Posible, 'c' | 'nac' | 'gu'>) { const c = caracter(S), d = Math.abs(c.riesgo - p.c.riesgo) + Math.abs(c.trato - p.c.trato) + Math.abs(c.palabra - p.c.palabra) * 1.2 + Math.abs(c.fama - p.c.fama), g = Math.abs(p.nac - fam(S).nac) / DA; return lim(.95 - d / 190 - Math.max(0, g - 6) * (fam(S).eda ? .008 : .045) + gancho(S), -1, 1) }
+function alguien(S: Estado, donde?: string): Posible { const f = fam(S), sexo: 0 | 1 = f.gusta === 'm' ? 1 : f.gusta === 'h' ? 0 : prob(S, .5) ? 1 : 0, ed = f.eda ? entero(S, Math.max(21, f.eda[0]), Math.max(21, f.eda[1])) : Math.max(21, Math.round(edad(S) + normal(S, -.5, 4.2))), k = Object.values(CARACTERES), b = elige(S, k).c; return { id: ++S.cont, n: nombra(S, sexo, elige(S, APE)), sexo, nac: S.dia - Math.round(ed * DA) - entero(S, 0, 300), cara: cara(S, sexo, ed, undefined, ocupadas(S)), of: entero(S, 0, OFICIO.length - 1), gu: elige(S, GUSTOS), c: { riesgo: b.riesgo + entre(S, -15, 15), trato: b.trato + entre(S, -15, 15), palabra: b.palabra + entre(S, -15, 15), fama: b.fama + entre(S, -15, 15) }, a: Math.round(entre(S, 6, 16)), d: S.dia, ult: S.dia, donde: donde ?? elige(S, DONDE) } }
 export function presenta(S: Estado, donde?: string) { const f = fam(S), p = alguien(S, donde); f.citas.push(p); if (f.citas.length > 4) f.citas.sort((a, b) => a.a - b.a).shift(); S.aviso.push({ t: `Conoces a ${nombre1(p.n)}`, x: `${p.donde[0].toUpperCase() + p.donde.slice(1)}. ${OFICIO[p.of].n}, ${anosDe(S, p.nac)} años.`, d: S.dia, k: 'fam' }); return p }
 export const esperaCita = (S: Estado, p: PlanCita) => p.cada - (S.dia - (S.vistos['ct' + p.id] ?? -999))
 export const preciaCita = (S: Estado, p: PlanCita) => p.e * S.macro.precios * (p.id === 'regalo' ? 1 + S.etapa * 1.6 : p.id === 'viaje' || p.id === 'finde' || p.id === 'cena' ? 1 + S.etapa * .55 : 1)
@@ -112,7 +113,7 @@ export function colocaHijo(S: Estado, id: number, eid: string): Res {
   e.plantilla.push(p); completa(S, e); h.tr = { k: 'casa', e: e.id, p: p.id, d: S.dia }; for (const q of e.plantilla) if (q !== p) q.animo = lim(q.animo - 2, 0, 100); nota(S, 'bien', `${h.n} entra en ${e.n}`, 'Empieza desde abajo, como todo el mundo. Todos saben quién es.'); return true
 }
 /* ---------- la salud ---------- */
-export const saludObjetivo = (S: Estado) => { const a = edad(S), j = S.j; return lim(97 - Math.max(0, a - 30) * .72 - Math.max(0, a - 65) * .5 - (j.energia < 30 ? 16 : j.energia < 55 ? 6 : 0) - Math.max(0, horasTotal(S) - 48) * .45 + (j.gim ? 7 : 0) + ((j.casa?.g ?? []).some(g => g.r === 'cocina') ? 3 : 0) + ((j.casa?.g ?? []).some(g => g.r === 'entreno') ? 5 : 0) + ((j.animo ?? 62) - 60) * .12 - fam(S).mal * 9, 3, 100) }
+export const saludObjetivo = (S: Estado) => { const a = edad(S), j = S.j; return lim(97 - Math.max(0, a - 30) * .72 - Math.max(0, a - 65) * .5 - (j.energia < 30 ? 16 : j.energia < 55 ? 6 : 0) - Math.max(0, horasTotal(S) - 48) * .45 + saludFisico(S) + ((j.casa?.g ?? []).some(g => g.r === 'cocina') ? 3 : 0) + ((j.casa?.g ?? []).some(g => g.r === 'entreno') ? 5 : 0) + ((j.animo ?? 62) - 60) * .12 - fam(S).mal * 9, 3, 100) }
 /** Probabilidad de morir en un año. Antes de los 55 casi nadie se va sin avisar. */
 export const riesgoMuerte = (S: Estado) => { const f = fam(S), a = edad(S); return Math.min(.7, 2.1e-5 * Math.exp(.1 * a) * lim(2.5 - f.salud / 48, .45, 2.6) * (1 + f.mal * .9) * (a < 55 && f.mal < 2 ? .05 : 1) * (S.dia - (f.cheq ?? -999) < 400 ? .78 : 1)) }
 /** Los años que, tal y como vas, cabe esperar que vivas. */

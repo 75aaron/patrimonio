@@ -18,10 +18,10 @@ export const J = {
   cand: {} as Record<string, { d: number; l: Candidato[] }>, dentro: null as string | null, ancho: (() => { try { return !!localStorage.getItem('ancho') } catch { return false } })(), hoja: 'media' as 'baja' | 'media' | 'entera', mas: false, viaje: null as string | null, partidas: [] as Guardada[], error: '', llega: null as null | { S: Estado; ya: Guardada }, choque: null as null | { id: string; aqui: Guardada; alli: Guardada; txt: string; rev: number }, codigo: false, espera: false, version: false, nueva: null as any,
   /** Lo que te estás probando sin haberlo comprado. */ probar: null as null | string, /** El reloj o la joya que miras de cerca, tuya o no. */ prueba: null as null | string,
   /** Paseo en primera persona: dónde estás, cuánto falta por cargar y a qué panel vuelves. */ paseo: null as null | { q: string; id?: string; t: string; av: number; antes: Nav }, charla: null as null | { k: 'persona' | 'juntas'; n: number },
-  /** Al volante: con qué, a dónde, cuánto falta por cargar y a qué panel vuelves. */ coche: null as null | { id: string; av: number; r: { k: 'sitio' | 'casa' | 'empresa' | 'piso'; id: string } | null; antes: Nav; vuelta: number }, sonido: true, /** Calidad de la imagen elegida en este aparato: 0 automática. */ calidad: (() => { try { return +(localStorage.getItem('calidad') ?? 0) as 0 | 1 | 2 | 3 } catch { return 0 } })(),
+  /** Al volante: con qué, a dónde, cuánto falta por cargar y a qué panel vuelves. */ coche: null as null | { id: string; av: number; r: { k: 'sitio' | 'casa' | 'empresa' | 'piso'; id: string } | null; antes: Nav; vuelta: number }, sonido: true, /** Segundos que dura un día cuando va despacio. */ lento: (() => { try { return Math.max(4, +(localStorage.getItem('lento') ?? 0) || 12) } catch { return 12 } })(), /** Calidad de la imagen elegida en este aparato: 0 automática. */ calidad: (() => { try { return +(localStorage.getItem('calidad') ?? 0) as 0 | 1 | 2 | 3 } catch { return 0 } })(),
 }
 /** Un aviso de la esquina. ms: cuánto dura en pantalla (0, hasta que lo cierras). */
-export interface Av { id: number; k: 'info' | 'ok' | 'mal' | 'auto' | 'res' | 'hora' | 'etapa' | 'fam'; t: string; x?: string; e?: string; ic?: string; on?: () => void; ms: number; dat?: any }
+export interface Av { id: number; k: 'info' | 'ok' | 'mal' | 'auto' | 'res' | 'hora' | 'etapa' | 'fam' | 'cifra' | 'idea'; t: string; x?: string; e?: string; ic?: string; on?: () => void; ms: number; dat?: any }
 let pintar = () => { }, pend = false
 export const pinta = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; pintar() }); setTimeout(() => { if (pend) { pend = false; pintar() } }, 60) }
 export function usaJuego() { const [, f] = useState(0); useEffect(() => { pintar = () => f(n => n + 1); return () => { pintar = () => { } } }, []); return J }
@@ -78,7 +78,7 @@ export function tostada(t: string, k?: string) { avisa({ k: k === 'mal' ? 'mal' 
 function saca(S: Estado) {
   /* lo que ha decidido tu gente va junto en un solo aviso, aunque pase en días seguidos */
   const L = S.aviso.filter(a => a.k === 'auto'); if (L.length) { S.aviso = S.aviso.filter(a => a.k !== 'auto'); const v = J.avisos.find(a => a.k === 'auto'), T = [...(v?.dat ?? []), ...L]; if (v) J.avisos = J.avisos.filter(a => a !== v); avisa({ k: 'auto', t: T.length > 1 ? `Tu gente ha decidido ${T.length} cosas` : L[0].t, x: T.length > 1 ? T.slice(-3).map(a => a.t).join(' · ') : L[0].x, e: T.length > 1 ? undefined : L[0].e, dat: T, ms: 9000 }) }
-  for (const a of S.aviso) if (a.t === 'etapa') avisa({ k: 'etapa', t: 'etapa', dat: S.etapa, ms: 16000 }); else avisa({ k: (a.k as Av['k']) ?? 'info', t: a.t, x: a.x, e: a.e, ms: a.k === 'fam' ? 12000 : 5200 }); S.aviso = []; if (S.mundo.portada) { avisa({ k: 'hora', t: S.mundo.portada.t, dat: S.mundo.portada, ms: 18000 }); S.mundo.portada = undefined }
+  for (const a of S.aviso) if (a.t === 'etapa') avisa({ k: 'etapa', t: 'etapa', dat: S.etapa, ms: 16000 }); else avisa({ k: (a.k as Av['k']) ?? 'info', t: a.t, x: a.x, e: a.e, ...(a.k === 'cifra' ? { dat: a.n } : {}), ms: a.k === 'fam' ? 12000 : a.k === 'cifra' || a.k === 'idea' ? 14000 : 5200 }); S.aviso = []; if (S.mundo.portada) { avisa({ k: 'hora', t: S.mundo.portada.t, dat: S.mundo.portada, ms: 18000 }); S.mundo.portada = undefined }
 }
 /** Si el reloj se había parado solo a esperar tu respuesta, sigue. */
 export function sigueReloj() { if (J.freno && !J.vel) { J.vel = J.freno; J.freno = 0 } }
@@ -90,7 +90,12 @@ export function ir(id: string) { const S = J.S; if (!S || J.viaje) return; llega
 export const pest = (k: string, v: string) => { J.pestana[k] = v; J.probar = J.prueba = null; pinta() }
 export const velocidad = (v: number) => { if (v) J.ant = v; J.vel = v; J.freno = 0; if (!v) guardaPronto(); pinta() }
 /* ---------- reloj ---------- */
-const MS = [0, 1900, 650, 170]
+/** 1 normal, 2 rápido, 3 muy rápido, 4 despacio. */
+const MS = (v: number) => v === 4 ? J.lento * 1000 : [0, 1900, 650, 170][v]
+/** Qué parte del día ha pasado ya. */
+let parte = 0
+/** La hora de hoy, para cuando el día va despacio. */
+export const horaHoy = () => { const m = Math.floor(parte * 288) * 5; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }
 export const parado = () => !!(J.choque || J.llega || J.codigo || J.espera || J.charla || J.paseo && J.paseo.av < 1 || J.coche || J.S?.fam?.fin)
 function dia() {
   // Se avanza sobre una copia: si algo falla a medias, el día no cuenta y la partida se queda como estaba.
@@ -107,8 +112,8 @@ function dia() {
   pinta()
 }
 export function reloj() {
-  const paso = () => { const v = J.fase === 'juego' && !document.hidden && !parado() ? J.vel : 0; if (v) dia(); if (J.m) J.m.corre = v > 0 || J.fase !== 'juego'; setTimeout(paso, v ? MS[v] : 160) }; paso()
+  let t = performance.now(), hora = ''; const paso = () => { const v = J.fase === 'juego' && !document.hidden && !parado() ? J.vel : 0, a = performance.now(); if (v) { parte += Math.min(a - t, 400) / MS(v); if (parte >= 1) { parte = 0; dia() } if (v === 4) { const h = horaHoy(); if (h !== hora) { hora = h; const n = document.getElementById('hora'); if (n) n.textContent = h } } } if (J.m) J.m.corre = v > 0 || J.fase !== 'juego'; t = performance.now(); setTimeout(paso, v ? Math.min(100, MS(v) / 4) : 160) }; paso()
   addEventListener('keydown', e => { if (J.fase !== 'juego' || (e.target as HTMLElement)?.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey || J.coche) return
-    if (e.code === 'Space') { e.preventDefault(); if (!parado()) velocidad(J.vel ? 0 : J.ant) } else if (/^[123]$/.test(e.key)) velocidad(+e.key); else if (e.key === 'Escape' && !J.paseo && !J.coche && !parado()) va(J.dentro ? { p: 'sitios' } : { p: 'ciudad' }) })
+    if (e.code === 'Space') { e.preventDefault(); if (!parado()) velocidad(J.vel ? 0 : J.ant) } else if (/^[1234]$/.test(e.key)) velocidad([4, 1, 2, 3][+e.key - 1]); else if (e.key === 'Escape' && !J.paseo && !J.coche && !parado()) va(J.dentro ? { p: 'sitios' } : { p: 'ciudad' }) })
   document.addEventListener('visibilitychange', () => { if (document.hidden) guarda() }); addEventListener('pagehide', guarda); (window as any).guardaYa = guarda; Object.assign(window, { va, ir, pest, pinta, avisa, tostada })
 }

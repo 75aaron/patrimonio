@@ -32,6 +32,8 @@ export const EMPRESARIOS: Empresario[] = [
   { id: 'montcada', n: 'Lluc Montcada', cara: 'Business_Male_02', ropa: 'discreto', edad: 38, emp: 'Family office Montcada', que: 'Cuarta generación de una fortuna textil', sector: 'finanzas', d: 'lc', nivel: 3, c: C(-5, 15, 20, -60), frase: 'En casa no hablamos de dinero. Hablamos de generaciones.', gusta: ['mar', 'arte'], aporta: 'dinero' },
   { id: 'albinana', n: 'Mercè Albiñana', cara: 'Female_Adult_14', ropa: 'medida', edad: 64, emp: 'Grup Albiñana', que: 'Hoteles, bodegas y un sillón en el Cercle d’Economia', sector: 'hosteleria', d: 'sg', nivel: 3, c: C(-15, 20, 50, 15), frase: 'La ciudad es pequeña. Pórtate bien.', gusta: ['cultura', 'arte'], aporta: 'consejo' },
 ]
-export const empresario = (id: string) => EMPRESARIOS.find(e => e.id === id)!
+/** Quienes has conocido tú saliendo: viven en la partida y se dan de alta al abrirla. */
+export const EXTRA = new Map<string, Empresario>()
+export const empresario = (id: string) => (EMPRESARIOS.find(e => e.id === id) ?? EXTRA.get(id))!
 /** Reputación que hace falta para que te cojan el teléfono. */
 export const PUERTA = [0, 24, 42, 62]

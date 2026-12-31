@@ -96,7 +96,7 @@ export function faltaIndustria(S: Estado, e: Empresa): Falta[] {
 export function rentaUnidad(S: Estado, e: Empresa, alq = false) { const x = ind(e), o = opi(e), P = S.macro.precios, k = mods(e), pre = unidades(e) ? o.precio : k.ref, occ = unidades(e) ? Math.max(.1, o.occ) : x.occ * .85, v = x.v * occ * pre * P * mercado(S, e); let g = 0; for (const p in x.gente) g += x.gente[p] * sueldoDe(e, p) * S.macro.sueldos / 12 * 1.32; return v - x.v * occ * x.va * P * k.coste * k.ref ** .9 - x.fijo * P * k.coste * (1 - x.crudo + x.crudo * energia(S)) - g - (alq ? alquilerUnidad(S, e) : x.e * gastado(x) / (x.vida * 12) * P) }
 /** Lo que decide la dirección cada semana cuando se le delega. */
 export function pilotaIndustria(S: Estado, e: Empresa, c: number) {
-  const o = opi(e), x = ind(e), u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto) / u.length : 0, sale = u.length ? suma(u, m => m.ventas - m.neto) / u.length : 0
+  const o = opi(e), x = ind(e), u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto - (m.ln ?? 0)) / u.length : 0, sale = u.length ? suma(u, m => m.ventas - m.neto - (m.lv ?? 0) + (m.ln ?? 0)) / u.length : 0
   const busca = () => { if (!o.ronda && e.forma === 'sl' && !e.cot && S.dia - (e.ultRonda?.d ?? -999) > 200 && prob(S, .2 * c)) o.ronda = { meses: 4 } }
   if (faseDe(e)) { if (!o.f) { if (e.caja > costeFase(S, e) * (o.fallos ? .5 : .75) + sale * 3) empiezaFase(S, e); else busca() } o.ads = 0; return }
   o.precio = +lim(mods(e).ref * (1 + ((o.occ - x.occ) * .4 * c + (e.marca - 30) / 480) * (1 - x.va)), .5, 2.6).toFixed(3); o.ads = Math.round(lim(Math.max(o.vend * .03, x.v * (e.marca < 35 ? .07 : .02)) / 30, 0, Math.max(0, e.caja) / 200)); if (!o.auto || o.ped.length > 3) return

@@ -75,7 +75,7 @@ function Mio({ S, i }: { S: Estado; i: Inmueble }) {
   </div></>
 }
 /* ---------- comprar empresas y entrar en startups ---------- */
-const suya = (e: any) => e.forma === 'sl' && e.modelo !== 'participada'
+const suya = (e: any) => e.forma === 'sl' && (e.modelo !== 'participada' || !!e.hold)
 export function Startup({ S, o }: { S: Estado; o: Oportunidad }) { const [q, sq] = useState(o.dat.min), c = cuenta(S, suya, 'suya'), hay = Math.max(0, saldo(S, c)), k = lim(q, o.dat.min, Math.max(o.dat.min, Math.min(hay, o.dat.val * .25)))
   return <><Cab t={o.t} x={o.txt} atras={() => va({ p: 'inversiones' })} /><div class="cuerpo"><div class="cifras"><Cifra t="La valoran en" v={eur(o.dat.val)} /><Cifra t="Fase" v={['Empezando', 'Creciendo', 'Escalando'][o.dat.fase]} /><Cifra t="Entrada mínima" v={eur(o.dat.min)} /></div><Cuentas S={S} solo={suya} q="suya" t="Invertir desde" />{hay >= o.dat.min ? <Barra t="Inviertes" v={k} min={o.dat.min} max={Math.floor(Math.min(hay, o.dat.val * .25))} set={sq} x={`Tendrías el ${pct(k / (o.dat.val + k), 2)}. No podrás vender hasta que alguien la compre.`} /> : <p>Te faltan {eur(o.dat.min - hay)} para la entrada mínima.</p>}<Pruebas t="Antes de entrar" l={valoraStartup(S, o.dat as any, k)} /></div><div class="pie"><B pri no={hay < o.dat.min} on={() => haz(S => { const r = invertirStartup(S, o, k, c); if (r) J.nav = { p: 'inversiones' }; return r }, 'Ya tienes parte de la empresa.')}>Invertir {eur(k)}</B><span class="t2 peq">Cierran la ronda en {plazo(S, o.vence)}.</span></div></> }
 export function Entera({ S, o }: { S: Estado; o: Oportunidad }) {

@@ -1,4 +1,6 @@
 // Con quién te llevas y por qué. Tu forma de ser se construye con lo que decides, y cada empresario la valora a su manera.
+import { sincroniza } from './salir.ts'
+import { gancho } from './fisico.ts'
 import type { Estado } from './tipos.ts'
 import { activas, elige, entre, entero, eur, lim, nota, prob, suma } from './base.ts'
 import { EJES, EMPRESARIOS, MODOS, PUERTA, empresario, type Caracter, type Eje, type Empresario } from '../datos/empresarios.ts'
@@ -11,7 +13,7 @@ type Res = string | true
 export interface Relacion { a: number; ult: number; fav: number; deb?: number; desde: number; socio?: { n: string; q: number; v: number; d: number } }
 export const caracter = (S: Estado): Caracter => (S.car ??= { riesgo: 0, trato: 0, palabra: 10, fama: 0 })
 /** Lo que decides te define: mueve un poco cada eje. */
-export function define(S: Estado, c: Partial<Caracter>) { const k = caracter(S); for (const e in c) k[e as Eje] = lim(k[e as Eje] + c[e as Eje]! * (1 - Math.abs(k[e as Eje]) / 160), -100, 100); for (const id in S.rel ?? {}) { const x = empresario(id).c, r = S.rel![id]; for (const e in c) r.a = lim(r.a + Math.sign(c[e as Eje]!) * x[e as Eje] / 100 * Math.abs(c[e as Eje]!) * .22, -100, 100) } }
+export function define(S: Estado, c: Partial<Caracter>) { const k = caracter(S); for (const e in c) k[e as Eje] = lim(k[e as Eje] + c[e as Eje]! * (1 - Math.abs(k[e as Eje]) / 160), -100, 100); for (const id in S.rel ?? {}) { const x = empresario(id)?.c, r = S.rel![id]; if (x) for (const e in c) r.a = lim(r.a + Math.sign(c[e as Eje]!) * x[e as Eje] / 100 * Math.abs(c[e as Eje]!) * .22, -100, 100) } }
 export const elegido = (S: Estado, id: string) => { S.car = { ...MODOS.find(m => m.id === id)!.c }; S.modo = id }
 /** De -1 a 1: lo que encajáis de entrada. */
 export function quimica(S: Estado, x: Empresario) { const c = caracter(S), E = Object.keys(EJES) as Eje[]; return lim(1 - suma(E, e => Math.abs(c[e] - x.c[e]) * (e === 'palabra' ? 1.5 : 1)) / 4.5 / 52, -1, 1) }
@@ -19,7 +21,7 @@ export const conocidos = (S: Estado) => Object.keys(S.rel ?? {}).map(empresario)
 export const recibe = (S: Estado, x: Empresario) => reputacion(S) >= PUERTA[x.nivel]
 export function conoce(S: Estado, id?: string): Empresario | null {
   const R = (S.rel ??= {}), l = id ? [empresario(id)] : EMPRESARIOS.filter(x => !R[x.id] && recibe(S, x)); if (!l.length) return null
-  const x = id ? l[0] : elige(S, l.slice(0, 5)); if (R[x.id]) return null; R[x.id] = { a: Math.round(quimica(S, x) * 16 + imagenPersonal(S) / 14 + entre(S, -5, 7)), ult: S.dia, fav: 0, desde: S.dia }; nota(S, 'tuyo', `Conoces a ${x.n}`, `${x.emp}. ${x.que}.`); S.aviso.push({ t: `Has conocido a ${x.n}`, d: S.dia }); return x
+  const x = id ? l[0] : elige(S, l.slice(0, 5)); if (R[x.id]) return null; R[x.id] = { a: Math.round(quimica(S, x) * 16 + imagenPersonal(S) / 14 + gancho(S) * 9 + entre(S, -5, 7)), ult: S.dia, fav: 0, desde: S.dia }; nota(S, 'tuyo', `Conoces a ${x.n}`, `${x.emp}. ${x.que}.`); S.aviso.push({ t: `Has conocido a ${x.n}`, d: S.dia }); return x
 }
 export const afecto = (a: number) => a > 70 ? 'Amigos' : a > 42 ? 'Confianza' : a > 18 ? 'Buena relación' : a > -12 ? 'Conocidos' : a > -40 ? 'Os evitáis' : 'Va a por ti'
 /** Por mucho que quedéis, quien no encaja contigo no será íntimo tuyo. */
@@ -46,7 +48,7 @@ export function favores(S: Estado, id: string): Favor[] {
 }
 export const prestamoMax = (S: Estado, id: string) => Math.round([6e3, 25e3, 120e3, 600e3][empresario(id).nivel] * lim((S.rel![id].a - 30) / 60, .2, 1.1) / 1000) * 1000
 export function pide(S: Estado, id: string, f: string): Res {
-  const x = empresario(id), r = S.rel![id], q = favores(S, id).find(y => y.id === f)!; if (q.no) return q.no + '.'; S.vistos['fav' + id] = S.dia; if (r.a < q.min) { suma_a(S, id, -5); return 'Aún no hay tanta confianza. Le ha parecido pronto para pedir.' } r.fav--; suma_a(S, id, -3); const E = activas(S), e = E.length ? elige(S, E) : null
+  const x = empresario(id), r = S.rel![id], q = favores(S, id).find(y => y.id === f)!; if (q.no) return q.no + '.'; S.vistos['fav' + id] = S.dia; if (r.a < q.min) { suma_a(S, id, -5); return 'Aún no hay tanta confianza. Le ha parecido pronto para pedir.' } r.fav--; suma_a(S, id, -3); const E = activas(S).filter(e => !e.hold), e = E.length ? elige(S, E) : null
   if (f === 'consejo') { S.j.hab.gestion = lim(S.j.hab.gestion + 2.5, 0, 100); const cr = S.macro.crisis.find(c => !c.activa && c.aviso > S.dia - 200); nota(S, 'tuyo', `${x.n} te da un consejo`, cr && prob(S, .7) ? 'En su círculo se habla de una crisis cerca. Él ya está guardando caja.'.replace('Él', x.n.split(' ')[0]) : e && e.caja < 5000 ? `«Con ${eur(e.caja)} en ${e.n} no se duerme tranquilo. Cobra antes y paga después.»` : elige(S, ['«Sube precios un cinco por ciento. Nadie se irá y lo notarás en la cuenta.»', '«Contrata a alguien mejor que tú en lo que peor haces.»', '«No abras nada nuevo hasta que lo primero funcione sin ti.»'])); return true }
   if (f === 'presenta') { const l = EMPRESARIOS.filter(y => !S.rel![y.id] && y.nivel <= x.nivel + 1), y = elige(S, l); conoce(S, y.id); suma_a(S, y.id, 7); return true }
   if (f === 'clientes' && e) { if (e.modelo === 'servicios') { const v = Math.round(negocio(e.neg).x.valor * (1.4 + x.nivel * 1.3) * entre(S, .8, 1.3) / 500) * 500; nuevoProyecto(S, e, v, x.emp); nota(S, 'bien', `${x.n} te trae un encargo`, `${eur(v)} para ${e.n}.`) } else { e.marca = lim(e.marca + 6 + x.nivel * 3, 0, 100); e.ola ??= { h: 'rec' + id, f: 1.12, e: 0 }; nota(S, 'bien', `${x.n} recomienda ${e.n}`, 'Durante unas semanas llega más gente.') } return true }
@@ -59,7 +61,7 @@ export function devuelve(S: Estado, id: string): Res { const r = S.rel![id]; if 
 export const totalDebido = (S: Estado) => suma(Object.values(S.rel ?? {}), r => r.deb ?? 0)
 /** Cada mes: el trato se enfría, quien te aprecia ayuda y quien no, estorba. */
 export function mesRelaciones(S: Estado) {
-  if (!S.rel) return; const j = S.j
+  if (!S.rel) return; const j = S.j; sincroniza(S)
   if (prob(S, .1 + j.red / 260)) conoce(S)
   for (const id in S.rel) { const r = S.rel[id], x = empresario(id), sin = S.dia - r.ult; if (!x) { delete S.rel[id]; continue } if (sin > 60) r.a += (quimica(S, x) * 8 - r.a) * .035
     if (r.deb && S.dia - (S.vistos['deb' + id] ?? S.dia) > 365) { suma_a(S, id, -30); j.prestigio = lim(j.prestigio - 4, 0, 100); define(S, { palabra: -8 }); S.vistos['deb' + id] = S.dia - 200; nota(S, 'mal', `${x.n} te reclama ${eur(r.deb)}`, 'Se está enterando media ciudad.') }

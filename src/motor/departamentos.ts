@@ -1,4 +1,5 @@
 // Los departamentos en marcha: quién hay, qué normas siguen, qué se les puede pedir y qué se nota de todo ello.
+import { modsIdi } from './nuevo.ts'
 import { enGrupos, gente, nomina } from './gente.ts'
 import type { Empleado, Empresa, Estado, Reto } from './tipos.ts'
 import { eur, fecha, lim, nota, prob, suma, redondo } from './base.ts'
@@ -30,7 +31,7 @@ export const gentes = (e: Empresa, d: Dep) => e.plantilla.filter(p => d.pu.inclu
 export const jefe = (e: Empresa, d: Dep): Empleado | undefined => (e.frente?.[d.id] !== undefined ? gentes(e, d).find(p => p.id === e.frente![d.id]) : undefined) ?? gentes(e, d).filter(p => p.puesto === 'director' || p.puesto === 'encargado' || escalon(p).manda).sort((a, b) => catDe(b) - catDe(a) || b.prod - a.prod)[0]
 const rendir = (p: Empleado) => p.prod * rinde(p) * (.6 + p.animo / 175)
 /** Cuánta gente pide cada departamento según el tamaño. */
-export function pide(e: Empresa, d: string) { const g = gente(e) + 1, n = d === 'direccion' || g < 80 ? g : 80 + (g - 80) * (e.modelo === 'industria' || e.modelo === 'local' ? .16 : .5); return d === 'direccion' ? 1 : d === 'estudios' ? Math.max(.7, n / 60) : d === 'finanzas' ? Math.max(.6, n / 21) : d === 'rrhh' ? Math.max(.6, n / 27) : d === 'legal' ? Math.max(.6, n / 42) : d === 'marketing' ? Math.max(.7, n / 13) : d === 'negocio' ? Math.max(.7, n / 9) : d === 'clientes' ? Math.max(.7, n / 9) : d === 'riesgos' ? Math.max(.7, n / 14 + (e.op.aum ?? 0) / 7e7) : d === 'tecnologia' ? Math.max(.8, n / 14) : Math.max(1, n * .42) }
+export function pide(e: Empresa, d: string, g = gente(e) + 1) { const n = d === 'direccion' || g < 80 ? g : 80 + (g - 80) * (e.modelo === 'industria' || e.modelo === 'local' ? .16 : .5); return d === 'direccion' ? 1 : d === 'estudios' ? Math.max(.7, n / 60) : d === 'finanzas' ? Math.max(.6, n / 21) : d === 'rrhh' ? Math.max(.6, n / 27) : d === 'legal' ? Math.max(.6, n / 42) : d === 'marketing' ? Math.max(.7, n / 13) : d === 'negocio' ? Math.max(.7, n / 9) : d === 'clientes' ? Math.max(.7, n / 9) : d === 'riesgos' ? Math.max(.7, n / 14 + (e.op.aum ?? 0) / 7e7) : d === 'tecnologia' ? Math.max(.8, n / 14) : Math.max(1, n * .42) }
 const cub = (e: Empresa, pu: string[], d: string) => { let s = 0; for (const p of e.plantilla) if (pu.includes(p.puesto)) s += rendir(p); if (e.grupos) for (const g of e.grupos) if (pu.includes(g.puesto)) s += g.n * g.prod * (.6 + g.animo / 175); return s ? s / pide(e, d) : 0 }
 export const cubre = (e: Empresa, d: Dep) => cub(e, d.pu, d.id)
 /** A partir de una docena de personas, lo que antes se arreglaba hablando necesita a alguien que se ocupe. */
@@ -41,9 +42,9 @@ export function modDeps(e: Empresa): Mod | null {
   return { coste: (1 - .022 * fin + .024 * hu * (1 - fin)) * (1 - .035 * ges) * (1 - .004 * leg), cobro: 1 - .2 * fin, cal: 6 * dis, conv: 1 + .05 * dis, dem: 1 + .07 * mk + .06 * ven, vel: 1 + .22 * ges + .16 * mk + .16 * ven, riv: 1 - .02 * leg }
 }
 /** Todo lo que multiplica por encima del plan: normas, departamentos y empujones de unas semanas. */
-export function extras(e: Empresa): Mod[] { const o: Mod[] = []; if (e.pol) for (const id in e.pol) { const m = TODAS[id]?.[e.pol[id]]?.m; if (m) o.push(m) } if (e.imp) for (const i of e.imp) o.push(i.m); const d = modDeps(e); if (d) o.push(d); return o }
+export function extras(e: Empresa): Mod[] { const o: Mod[] = []; if (e.pol) for (const id in e.pol) { const m = TODAS[id]?.[e.pol[id]]?.m; if (m) o.push(m) } if (e.imp) for (const i of e.imp) o.push(i.m); if (e.idi) o.push(...modsIdi(e)); if (e.grupoDe) o.push(...e.grupoDe.l); const d = modDeps(e); if (d) o.push(d); return o }
 /** Lo que se nota recursos humanos: gente más a gusto y que se va menos. */
-export const cuidado = (e: Empresa) => { const r = Math.min(1, cub(e, ['rrhh'], 'rrhh')), hu = hueco(e); return { animo: 5 * r - 6 * hu * (1 - r), fiel: 1 - .28 * r, atrae: .16 * r } }
+export const cuidado = (e: Empresa) => { const r = Math.min(1, cub(e, ['rrhh'], 'rrhh')), hu = hueco(e); return { animo: 5 * r - 6 * hu * (1 - r) + (e.grupoDe?.animo ?? 0), fiel: 1 - .28 * r, atrae: .16 * r } }
 export const protegida = (S: Estado, e: Empresa) => opcion(e, 'seguro').id === 'mucho' || S.dia - (e.usos?.contratos ?? -999) < 365 || e.plantilla.some(p => p.puesto === 'abogado')
 /* ---------- proyectos ---------- */
 export const masProyectos = (e: Empresa): Proyecto[] => PROYECTOS_MAS[e.modelo] ?? []
@@ -53,7 +54,7 @@ export const depProy = (e: Empresa, p: Proyecto) => { const d = (p as Proyecto &
 export const maxProyectos = (e: Empresa) => 2 + Math.min(2, Math.floor(depsDe(e).filter(d => d.id !== 'direccion' && jefe(e, d)).length / 2)) + (e.plantilla.some(p => p.puesto === 'director') ? 1 : 0)
 /* ---------- tareas ---------- */
 export const tareasDe = (e: Empresa, dep: string) => TAREAS.filter(t => t.dep === dep && (!t.solo || t.solo.includes(e.modelo)) && !t.no?.includes(e.modelo))
-const ventasMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.ventas) / u.length : 0 }
+const ventasMes = (e: Empresa) => { const u = e.meses.slice(-3); return u.length ? suma(u, m => m.ventas - (m.lv ?? 0)) / u.length : 0 }
 export const cuestaTarea = (S: Estado, e: Empresa, t: Tarea) => ((t.e ?? 0) + (t.pp ?? 0) * (gente(e) + 1)) * S.macro.precios + (t.nom ?? 0) * nomina(e) + (t.pv ?? 0) * ventasMes(e)
 /** Por qué no se puede ahora, o nada si se puede. */
 export function pegaTarea(S: Estado, e: Empresa, t: Tarea): string | null {

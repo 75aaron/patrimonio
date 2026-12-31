@@ -1,3 +1,4 @@
+import { loQueVe } from './holding.ts'
 import type { Empresa, Estado } from './tipos.ts'
 import { costeFase, cubierta, faseDe, ind, rentaUnidad, unidades } from './industria.ts'
 import { eur, suma } from './base.ts'
@@ -20,6 +21,7 @@ function consejoFondo(S: Estado, e: Empresa): { x: string; t?: string; mal?: boo
 export function consejo(S: Estado, e: Empresa): { x: string; t?: string; mal?: boolean } | null {
   if (e.modelo === 'fondo' && e.caja >= 0 && (e.estado === 'tramite' || e.estado === 'activa')) { const c = consejoFondo(S, e); if (c) return c }
   if (e.estado === 'tramite' || e.caja < 0) return null
+  if (e.hold) { const v = loQueVe(S, e)[0]; return v ? { x: `${v.t}. ${v.x}` } : null }
   const o = e.op, ult = e.meses.slice(-3).filter(m => m.neto < 0), gasto = ult.length ? -suma(ult, m => m.neto) / ult.length : 0, horas = S.j.horas[e.id] ?? 0, meses = gasto ? e.caja / gasto : 99
   if (!e.delega && horas < 3 && !e.plantilla.length) return { x: 'Nadie trabaja aquí. Ponte horas o contrata a alguien.', t: 'equipo', mal: true }
   if (ult.length && ult.length === Math.min(3, e.meses.length) && meses < 3 && S.dia - e.abre > 25) return { x: `Pierdes unos ${eur(gasto)} al mes y queda dinero para ${meses < 1 ? 'menos de un mes' : meses < 2 ? 'un mes' : 'dos meses'}. Mete dinero, pide un préstamo o recorta gastos.`, t: 'cuentas', mal: true }

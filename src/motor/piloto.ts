@@ -21,7 +21,7 @@ const sobra = (e: Empresa) => e.plantilla.filter(p => p.puesto !== 'director' &&
 /** Lo que hace una directora o un director cuando le delegas la empresa. c = competencia (0,4 a 1,6). */
 export function pilota(S: Estado, e: Empresa, c: number) {
   const auto = persDe(e).contrata, contratar = auto ? () => { /* de eso ya se ocupa Recursos humanos */ } : contratar0
-  const o = e.op, n = negocio(e.neg), x = n?.x, u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto) / u.length : 0, fijo = costeMensual(e) + 400, meses = e.caja / Math.max(300, fijo)
+  const o = e.op, n = negocio(e.neg), x = n?.x, u = e.meses.slice(-3), ben = u.length ? suma(u, m => m.neto - (m.ln ?? 0)) / u.length : 0, fijo = costeMensual(e) + 400, meses = e.caja / Math.max(300, fijo)
   const mejorDe = (puesto: string) => { const l = candidatos(S, e, puesto); return l.sort((a, b) => b.cv * 40000 - b.sueldo * (1.3 - c * .3) - (a.cv * 40000 - a.sueldo * (1.3 - c * .3)))[0] }
   if (e.modelo !== 'local' && e.plantilla.length + 1 > 1 && apretado(e) < 1 && !persDe(e).oficina) { const sig = e.local === 'casa' ? 'coworking' : e.local === 'coworking' ? 'estudio' : e.local === 'estudio' ? 'planta' : 'sede'; if (meses > 2 && !e.mudanza) mudar(S, e, sig) }
   // con dinero parado y años por delante, invertir en hacerse un nombre sale a cuenta

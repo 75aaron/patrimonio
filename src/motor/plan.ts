@@ -7,6 +7,7 @@ import { COBRO, PLANES, POSICION, PROPIA, PROYECTOS, canales, type Area, type Mo
 import { gasta, pivotar } from './empresa.ts'
 import { extras, masProyectos, maxProyectos } from './departamentos.ts'
 import { gestionado } from './mesa.ts'
+import { cede } from './cifras.ts'
 import { pais } from '../datos/paises.ts'
 export const idea = (neg: string, id?: string) => id === 'propia' ? PROPIA : PLANES[neg]?.ideas.find(i => i.id === id)
 export const publico = (neg: string, id?: string) => PLANES[neg]?.pub.find(p => p.id === id)
@@ -31,7 +32,7 @@ export const niv = (e: Empresa, a: Area) => e.niv?.[a] ?? 0
 export function visitas(e: Empresa, gasto: number, cpc: number, sat: number, k: Mods): number {
   if (!gasto) return 0; const L = canales(negocio(e.neg)), mix = e.mix, t = mix ? suma(L, c => mix[c.id] ?? 0) : 0; cpc *= k.cpc
   if (!mix || !t) return gasto / cpc * (1 + gasto / sat) ** -.62
-  const cv = (e.op.cv ??= {}); let s = 0
+  e.op.sat = sat; const cv = (e.op.cv ??= {}); let s = 0
   for (const c of L) { const a = gasto * (mix[c.id] ?? 0) / t; if (!a) continue; const v = a / (cpc * c.cf) * (c.af[e.plan?.pub ?? ''] ?? 1) * (1 + a / (sat * .72)) ** -.62; s += v; const q = (cv[c.id] ??= [0, 0]); q[0] = q[0] * .965 + a; q[1] = q[1] * .965 + v }
   return s
 }
@@ -43,11 +44,11 @@ export const enCanal = (e: Empresa, id: string) => { const L = canales(negocio(e
 /* ---------- inversión de cada mes ---------- */
 export const inversionMes = (e: Empresa) => suma(Object.values(e.areas ?? {}), x => x)
 /** Cuánto hace falta al mes para que un área se note, según lo que factura la empresa. */
-export const escala = (S: Estado, e: Empresa) => { const u = e.meses.slice(-3); return 220 * S.macro.precios + (u.length ? suma(u, m => m.ventas) / u.length : 0) * .045 }
+export const escala = (S: Estado, e: Empresa) => { const u = e.meses.slice(-3); return 220 * S.macro.precios + (u.length ? suma(u, m => m.ventas - (m.lv ?? 0)) / u.length : 0) * .045 }
 export function diaPlan(S: Estado, e: Empresa) {
   const A = e.areas; if (A || e.niv) { const N = (e.niv ??= { producto: 0, clientes: 0, marca: 0, equipo: 0 }), esc = escala(S, e), hay = e.caja + (e.bolsillo ? Math.max(0, S.j.efectivo - 150) : 0), tot = A ? inversionMes(e) / 30 * 1.21 : 0, paga = tot > 0 && hay > tot * 5
     for (const a of Object.keys(N) as Area[]) { const v = paga ? A![a] ?? 0 : 0; if (v) gasta(S, e, v / 30, a === 'equipo' ? 'personal' : a === 'marca' ? 'marketing' : 'otros'); N[a] += (1 - Math.exp(-v / esc) - N[a]) * .017 } }
-  if (e.proys?.length) for (const p of e.proys.filter(p => p.fin <= S.dia)) { const q = proyectosDe(e).find(x => x.id === p.id); e.proys = e.proys.filter(x => x !== p); (e.hechos ??= []).push(p.id); if (q) { if (q.marca) e.marca = lim(e.marca + q.marca, 1, 100); if (q.m.ref && e.op.precio) e.op.precio = red(e.op.precio * q.m.ref); nota(S, 'bien', `${e.n}: ${q.n[0].toLowerCase()}${q.n.slice(1)}, hecho`, q.x); S.aviso.push({ t: `Proyecto terminado: ${q.n[0].toLowerCase()}${q.n.slice(1)}`, d: S.dia }) } }
+  if (e.proys?.length) for (const p of e.proys.filter(p => p.fin <= S.dia)) { const q = proyectosDe(e).find(x => x.id === p.id); e.proys = e.proys.filter(x => x !== p); (e.hechos ??= []).push(p.id); if (q) { if (q.marca) e.marca = lim(e.marca + q.marca, 1, 100); if (q.m.ref && e.op.precio && cede(S, e, 'precio')) e.op.precio = red(e.op.precio * q.m.ref); nota(S, 'bien', `${e.n}: ${q.n[0].toLowerCase()}${q.n.slice(1)}, hecho`, q.x); S.aviso.push({ t: `Proyecto terminado: ${q.n[0].toLowerCase()}${q.n.slice(1)}`, d: S.dia }) } }
 }
 const red = (v: number) => v < 15 ? Math.round(v * 100 / 5) * 5 / 100 : v < 60 ? Math.round(v * 2) / 2 : Math.round(v)
 /** Por qué no se puede lanzar todavía un proyecto. */
@@ -62,7 +63,7 @@ export function lanzaProyecto(S: Estado, e: Empresa, id: string): string | true 
 export const enPapel = (e: Empresa) => !e.plan || (e.op.ped ?? 0) + (e.op.hechos ?? 0) + (e.op.clientes ?? 0) + (e.op.aum ?? 0) === 0 && e.op.fase !== 'lanzado'
 export function ponPlan(S: Estado, e: Empresa, p: Plan0) {
   const a = e.plan, libre = enPapel(e), r0 = mods(e); e.plan = { ...p }; const r1 = mods(e)
-  if (e.op.precio) e.op.precio = red(e.op.precio * r1.ref / r0.ref); if (e.op.need && e.op.fase === 'desarrollo') e.op.need *= r1.mvp / r0.mvp
+  if (e.op.precio && (libre || e.usos?.mioprecio === undefined)) e.op.precio = red(e.op.precio * r1.ref / r0.ref); if (e.op.need && e.op.fase === 'desarrollo') e.op.need *= r1.mvp / r0.mvp
   if (libre) return
   if (a!.idea !== p.idea) pivotar(S, e)
   if (a!.pub !== p.pub) { e.marca = Math.max(1, e.marca * .84); if (e.op.clientes) e.op.clientes *= .86; if (e.op.fama) e.op.fama *= .85; nota(S, 'tuyo', `${e.n} cambia de público`, `Ahora os dirigís a: ${publico(e.neg, p.pub)?.n.toLowerCase()}.`) }

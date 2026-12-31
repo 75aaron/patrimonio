@@ -9,7 +9,7 @@ import { Cuentas, cuenta } from './dinero.tsx'
 import { haz } from './juego.ts'
 import { B, Barra, Cifra, Confirma, Vacio, mas, n0 } from './piezas.tsx'
 import { I } from './iconos.tsx'
-const solo = (e: any) => e.forma === 'sl' && e.modelo !== 'participada', plazo = (d: number) => d < 700 ? `${Math.round(d / 30.4)} meses` : `${(d / 365).toFixed(1).replace('.', ',').replace(',0', '')} años`
+const solo = (e: any) => e.forma === 'sl' && (e.modelo !== 'participada' || !!e.hold), plazo = (d: number) => d < 700 ? `${Math.round(d / 30.4)} meses` : `${(d / 365).toFixed(1).replace('.', ',').replace(',0', '')} años`
 export function Momentos({ S }: { S: Estado }) {
   const c = cuenta(S, solo), l = S.ops.filter(o => o.tipo === 'momento').sort((a, b) => a.vence - b.vence), M = momentos(S), pu = suma(M, m => m.v0), v = suma(M, m => valorMomento(S, m)), mejor = Math.max(.45, ...S.empresas.map(e => e.estudio?.l.length ? vista(e) : 0))
   return <>{M.length > 0 && <><div class="cifras"><Cifra t="Has puesto" v={eur(pu)} /><Cifra t="Vale hoy" v={eur(v)} /><Cifra t="Vas" v={mas(v - pu)} k={v >= pu ? 'ok' : 'nal'} /></div><section><h2>En marcha</h2><div class="lista">{M.map(m => <Mio key={m.id} S={S} m={m} />)}</div></section></>}

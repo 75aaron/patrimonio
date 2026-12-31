@@ -15,6 +15,8 @@ import { valorCartera } from './bolsa.ts'
 import { cargo, catDe, escalon, rinde, vale } from '../datos/carrera.ts'
 import { PUESTOS, negocio, type Negocio, type Partida } from '../datos/negocios.ts'
 import { inquieto, mesFichajes } from './fichajes.ts'
+import { impuestosJuntos, saca } from './holding.ts'
+import { deduceIdi, diaNuevo, mesNuevo, valorLineas } from './nuevo.ts'
 import { LOCALES, type Hueco } from '../datos/marcas.ts'
 import { SMI, SS_EMPRESA, cuotaAutonomo, sociedades, netoMensual } from '../datos/fiscal.ts'
 import { distrito } from '../datos/barcelona.ts'
@@ -114,10 +116,10 @@ export const empuje = (S: Estado, e: Empresa) => sector(S, e) * tend(S, e)
 const tend = (S: Estado, e: Empresa) => (S.mercados[e.neg]?.tend ?? 1) * empujeDe(S, e)
 const sector = (S: Estado, e: Empresa) => S.macro.demanda[negocio(e.neg).sector]
 export const sube = (S: Estado, k: 'ventas' | 'tecnica' | 'obra' | 'finanzas' | 'gestion', h: number) => { S.j.hab[k] = lim(S.j.hab[k] + h * .0042 * (1 - S.j.hab[k] / 100), 0, 100) }
-export const publicidad = (S: Estado, e: Empresa) => { const pide = e.op.ads ?? 0; if (!pide) return 0; const v = Math.min(pide, (Math.max(0, e.caja) + (e.bolsillo ? Math.max(0, S.j.efectivo - 150) : 0)) / 1.21); gasta(S, e, v, 'marketing'); return v }
+export const publicidad = (S: Estado, e: Empresa) => { let pide = e.op.ads ?? 0; if (!pide) return 0; if (e.op.camp > 0) { const c = Math.min(pide * .5, e.op.camp); e.op.camp -= c; pide -= c } const v = Math.min(pide, (Math.max(0, e.caja) + (e.bolsillo ? Math.max(0, S.j.efectivo - 150) : 0)) / 1.21); gasta(S, e, v, 'marketing'); return v }
 export const crece = (e: Empresa, esfuerzoDia: number, esc = 60) => { esfuerzoDia += niv(e, 'marca') * 70; e.marca = lim(e.marca + (1.9 * Math.log1p(esfuerzoDia * 30 / (esc * Math.exp(e.marca * .082))) - 1.25) / 30, 1, 100) }
 /** Gente que hace falta para llevar bien una empresa de este tamaño; por debajo, todo empieza a fallar. */
-export const necesaria = (S: Estado, e: Empresa) => { const v = suma(e.meses.slice(-3), m => m.ventas) * 4 / S.macro.precios; return e.modelo === 'producto' ? v / 235000 : e.modelo === 'saas' ? v / 125000 + e.op.clientes / (negocio(e.neg).x.precio > 100 ? 90 : negocio(e.neg).x.precio > 20 ? 900 : 9000) : 0 }
+export const necesaria = (S: Estado, e: Empresa) => { const v = suma(e.meses.slice(-3), m => m.ventas - (m.lv ?? 0)) * 4 / S.macro.precios; return e.modelo === 'producto' ? v / 235000 : e.modelo === 'saas' ? v / 125000 + e.op.clientes / (negocio(e.neg).x.precio > 100 ? 90 : negocio(e.neg).x.precio > 20 ? 900 : 9000) : 0 }
 export const estructura = (S: Estado, e: Empresa) => { if (e.modelo === 'local') return lim(manos(S, e) / Math.max(.3, manosPide(e)), .25, 1); const n = necesaria(S, e); if (n < 1) return 1; return lim((horas(S, e) / 38 + (suma(e.plantilla, p => p.prod * rinde(p) * (p.puesto === 'director' ? 2.2 : 1)) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.prod) : 0)) * apretado(e)) / n, .25, 1) }
 const coordina = (e: Empresa) => { const n = gente(e), d = e.plantilla.some(p => p.puesto === 'director') ? .45 : 1; return 1 / (1 + .02 * d * (Math.max(0, Math.min(n, 40) - 4) + Math.max(0, n - 40) ** .5)) }
 /* ---------- marca propia ---------- */
@@ -213,7 +215,7 @@ function mesParticipada(S: Estado, e: Empresa) {
 export function diaEmpresa(S: Estado, e: Empresa) {
   if (e.estado === 'tramite') { if (S.dia >= e.abre) { if (e.modelo !== 'fondo' || S.dia >= e.op.permiso) { e.estado = 'activa'; nota(S, 'bien', `${e.n} ya puede operar`, e.modelo === 'fondo' ? 'La CNMV os da permiso para llevar el dinero de otros.' : undefined); S.aviso.push({ t: `${e.n} abre`, d: S.dia }) } } else if (e.modelo !== 'fondo') return }
   if (!opera(e)) return
-  diaPlan(S, e); diaDeps(S, e); if (e.modelo === 'fondo') diaMesa(S, e)
+  if (!e.hold) { diaPlan(S, e); diaDeps(S, e); diaNuevo(S, e) } if (e.modelo === 'fondo') diaMesa(S, e)
   if (e.modelo === 'producto') diaProducto(S, e); else if (e.modelo === 'saas') diaSaas(S, e); else if (e.modelo === 'servicios') diaServicios(S, e); else if (e.modelo === 'local') diaLocal(S, e); else if (e.modelo === 'industria') diaIndustria(S, e)
   if (e.porCobrar.length) { for (const c of e.porCobrar) if (c.v <= S.dia) e.caja += c.e; e.porCobrar = e.porCobrar.filter(c => c.v > S.dia) }
   if (e.porPagar.length) { for (const c of e.porPagar) if (c.v <= S.dia) e.caja -= c.e; e.porPagar = e.porPagar.filter(c => c.v > S.dia) }
@@ -231,10 +233,10 @@ export function fijos(S: Estado, e: Empresa) {
 }
 export function mesEmpresa(S: Estado, e: Empresa) {
   if (!viva(e)) return
-  if (e.modelo === 'participada') mesParticipada(S, e)
+  if (!e.hold) { if (e.modelo === 'participada') mesParticipada(S, e); mesNuevo(S, e) }
   // nóminas, local, gestoría, seguros y programas
   const nom = suma(e.plantilla, p => p.sueldo / 12 * (p.beca ? 1.02 : 1 + SS_EMPRESA[PUESTOS[p.puesto].ss ?? 'oficina'])) + (e.grupos?.length ? suma(e.grupos, g => g.n * g.sueldo) / 12 * 1.315 : 0) + nomina(e) / 12 * cargaSS(S); if (nom) gasta(S, e, nom, 'personal', 0)
-  if (e.sueldoPropio) { const s = e.sueldoPropio / 12; gasta(S, e, s, 'personal', 0); const neto = netoMensual(e.sueldoPropio); S.j.efectivo += neto - 315; S.j.fisc.trabajo += s; S.j.fisc.ret += s * .935 - neto }
+  if (e.sueldoPropio) { const s = e.sueldoPropio / 12; gasta(S, e, s, 'personal', 0); e.mes.tu = s; const neto = netoMensual(e.sueldoPropio); S.j.efectivo += neto - 315; S.j.fisc.trabajo += s; S.j.fisc.ret += s * .935 - neto }
   if (opera(e)) { const alq = alquilerLocal(S, e); if (alq) gasta(S, e, alq, 'local') } if (e.estado === 'activa') gasta(S, e, fijos(S, e) * S.macro.precios, 'otros')
   if (e.forma === 'autonomo' && e.alta !== false) { const mias = S.empresas.filter(q => viva(q) && q.forma === 'autonomo' && q.alta !== false); if (mias[0] === e) { const med = suma(mias, q => { const n = q.meses.slice(-6); return n.length ? suma(n, m => m.neto) / n.length : 0 }); gasta(S, e, cuotaAutonomo(med, (S.dia - (e.altaDia ?? e.fundada)) / 30.4), 'personal', 0) } }
   mesDeps(S, e, nomina(e) / 12, 1)
@@ -254,9 +256,10 @@ export function mesEmpresa(S: Estado, e: Empresa) {
 /** IVA trimestral: el dinero estaba en tu cuenta, pero no era tuyo. */
 export function ivaTrimestre(S: Estado) { for (const e of S.empresas) if (viva(e)) { const d = e.ivaRep - e.ivaSop; if (d > 0) { e.caja -= d; e.ivaRep = e.ivaSop = 0; if (d > 600) nota(S, 'tuyo', `${e.n} ingresa ${eur(d)} de IVA`) } else { e.ivaRep = 0; e.ivaSop = -d } } }
 export function cierreAnual(S: Estado, anio: number) {
+  impuestosJuntos(S)
   for (const e of S.empresas) if (viva(e)) { const f = e.fisc
     if (e.forma === 'autonomo') S.j.fisc.actividad += f.base * e.pct
-    else if (f.base > 0) { const usa = Math.min(f.perdidas, Math.min(1e6, f.base)); f.perdidas -= usa; f.aniosBen++; f.is = Math.max(0, sociedades(f.base - usa, f.ventas, S.dia - e.fundada < 1600 ? f.aniosBen : 9, anio) + (f.base - usa) * tipoIS(S)) } else f.perdidas -= f.base
+    else if (f.base > 0) { const usa = Math.min(f.perdidas, Math.min(1e6, f.base)); f.perdidas -= usa; f.aniosBen++; f.is = Math.max(0, sociedades(f.base - usa, f.ventas, S.dia - e.fundada < 1600 ? f.aniosBen : 9, anio) + (f.base - usa) * tipoIS(S)); f.is -= deduceIdi(e, f.is) } else f.perdidas -= f.base
     f.ventasAnt = f.ventas; f.ventas = 0; f.base = 0 }
 }
 export function pagarSociedades(S: Estado) { for (const e of S.empresas) if (viva(e) && e.fisc.is > 0) { e.caja -= e.fisc.is; nota(S, 'tuyo', `${e.n} paga ${eur(e.fisc.is)} de Impuesto de Sociedades`); e.fisc.is = 0 } }
@@ -271,13 +274,14 @@ export const aportar = (S: Estado, e: Empresa, v: number) => { if (v <= 0 || v >
 export function olvida(S: Estado, e: Empresa) { for (const c of [e.id, e.id + ':p']) { delete S.carteras[c]; delete S.inv[c] } S.ordenes = S.ordenes.filter(o => o.c !== e.id && o.c !== e.id + ':p'); S.planes = S.planes.filter(p => p.c !== e.id && p.c !== e.id + ':p') }
 export function cerrar(S: Estado, e: Empresa, como: 'cierre' | 'concurso') {
   const liq = e.modelo === 'producto' ? e.op.stock * e.op.coste * .28 : e.modelo === 'local' ? suma(e.op.tiendas as any[], t => t.m2) * negocio(e.neg).x.obra * .12 * e.op.interior / 100 : e.modelo === 'industria' ? valorUnidad(S, e) * e.op.u * .62 + valorPruebas(S, e) * .3 : 0; for (const p of e.plantilla) e.caja -= indemniza(S, p) * (como === 'cierre' ? 1 : .6)
+  if (e.hold && como === 'cierre') for (const q of S.empresas) if (q.matriz === e.id && viva(q)) saca(S, e, q, true)
   cierraLibros(S, e); const cu = e.modelo === 'fondo' ? e.id + ':p' : e.id; e.caja += valorCartera(S, cu) * .995 + (e.modelo === 'fondo' ? liquidaMesa(S, e) : 0); olvida(S, e)
   for (const q of S.empresas) if (q.matriz === e.id && viva(q)) { e.caja += valorEmpresa(S, q) * q.pct * .75; q.estado = 'vendida'; q.plantilla = []; S.prestamos = S.prestamos.filter(p => p.a !== q.id); delete S.j.horas[q.id]; nota(S, 'tuyo', `${q.n} se vende con prisa`, `Era de ${e.n}.`) } for (const s of S.startups) if (s.de === e.id && s.estado === 'viva') { e.caja += s.val * s.pct * .4; s.estado = 'vendida'; s.ult = `Vendida al cerrar ${e.n}` } for (const m of [...S.momentos ?? []]) if (m.de === e.id || m.de === e.id + ':p') { e.caja += adelanta(S, m); S.momentos = S.momentos!.filter(x => x !== m) }
-  e.caja += liq + suma(e.porCobrar, c => c.e) * .7
+  e.caja += valorLineas(S, e) * .55; e.lin = []; e.caja += liq + suma(e.porCobrar, c => c.e) * .7
   for (const i of S.inmuebles.filter(i => i.de === e.id)) { const h = S.prestamos.find(p => p.inm === i.id); const v = i.compra * S.macro.vivienda * .74; e.caja += v - (h?.pend ?? 0); S.prestamos = S.prestamos.filter(p => p !== h) } S.inmuebles = S.inmuebles.filter(i => i.de !== e.id); S.promos = S.promos.filter(p => p.de !== e.id)
   const deudas = S.prestamos.filter(p => p.a === e.id); let caja = e.caja - Math.max(0, e.ivaRep - e.ivaSop) - e.fisc.is
   for (const p of deudas) { const q = Math.min(Math.max(0, caja), p.pend); caja -= q; p.pend -= q; if (p.pend < 1) S.prestamos = S.prestamos.filter(x => x !== p); else if (p.aval || e.forma === 'autonomo') { p.a = 'personal'; p.n += ` (aval de ${e.n})`; nota(S, 'mal', `Respondes con tu dinero por ${eur(p.pend)}`, 'Habías avalado el préstamo.') } else S.prestamos = S.prestamos.filter(x => x !== p) }
-  if (e.forma === 'autonomo') { S.j.efectivo += caja } else if (caja > 0) { S.j.efectivo += caja * e.pct * .93 }
+  if (e.forma === 'autonomo') { S.j.efectivo += caja } else if (caja > 0) { const m = e.matriz ? S.empresas.find(q => q.id === e.matriz && viva(q)) : undefined; if (m) m.caja += caja * e.pct; else S.j.efectivo += caja * e.pct * .93 }
   e.estado = como === 'cierre' ? 'cerrada' : 'concurso'; e.caja = 0; e.plantilla = []; delete S.j.horas[e.id]
   if (como === 'concurso') { S.j.credito = lim(S.j.credito - 17, 0, 100); S.j.prestigio = lim(S.j.prestigio - 11, 0, 100); nota(S, 'mal', `${e.n} entra en concurso de acreedores`, 'La empresa se liquida. Tu nombre queda tocado un tiempo.') } else { S.j.prestigio = lim(S.j.prestigio - 2, 0, 100); nota(S, 'tuyo', `Cierras ${e.n}`) }
 }

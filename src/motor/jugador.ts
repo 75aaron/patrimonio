@@ -1,3 +1,4 @@
+import { costeFisico, energiaFisico } from './fisico.ts'
 import type { Estado, Jugador } from './tipos.ts'
 import { opera, activas, entero, entre, eur, lim, normal, nota, prob, suma, elige, viva } from './base.ts'
 import { COMPRAS, HOGARES, NIVEL_VIDA, ROPA } from '../datos/marcas.ts'
@@ -29,10 +30,10 @@ export const horasTotal = (S: Estado) => (S.j.empleo?.horas ?? 0) + suma(S.empre
 /** Lo que has puesto en casa para vivir mejor. Lo que no cabe no cuenta. */
 export const equipaje = (S: Estado) => { const m = casaPropia(S)?.m2 ?? HOGARES.find(h => h.id === S.j.hogar)?.m2 ?? 60; return Math.min(6, suma(S.j.cosas.filter((c, i, l) => l.findIndex(x => x.id === c.id) === i), c => { const d = COMPRAS.find(x => x.id === c.id); return d?.conf && (d.cabe ?? 0) <= m ? d.conf : 0 })) }
 export const confort = (S: Estado) => (casaPropia(S)?.conf ?? HOGARES.find(h => h.id === S.j.hogar)?.confort ?? 0) + NIVEL_VIDA[S.j.nivel].confort + equipaje(S) + comodidad(S)
-export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) + horasBienes(S) * .8 - 33) * 2 + vigor(S) + confort(S) * 1.5 + (S.j.gim ? 7 : 0) + ((S.j.animo ?? 62) - 62) * .16, 4, 100)
+export const energiaObjetivo = (S: Estado) => lim(100 - Math.max(0, horasTotal(S) + horasBienes(S) * .8 - 33) * 2 + vigor(S) + confort(S) * 1.5 + energiaFisico(S) + ((S.j.animo ?? 62) - 62) * .16, 4, 100)
 export function diaJugador(S: Estado) { const j = S.j; if (j.baja > 0) { j.baja--; j.energia = Math.min(100, j.energia + 1.1); return } j.energia += (energiaObjetivo(S) - j.energia) * .021; if (j.energia < 17 && prob(S, .012)) { j.baja = entero(S, 18, 40); nota(S, 'mal', 'Tu cuerpo dice basta', `Agotamiento: ${j.baja} días de baja. Tus empresas siguen sin ti.`); S.aviso.push({ t: 'Agotamiento: estás de baja', d: S.dia }) } }
 /** Lo que cuesta la casa sola, sin contar a los tuyos. */
-export const gastoHogar = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + (j.gim ? 52 : 0)) * M.precios * rebajaGastos(S) + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
+export const gastoHogar = (S: Estado) => { const M = S.macro, j = S.j; return (HOGARES.find(h => h.id === j.hogar)?.mes ?? 90) * M.alquiler + (NIVEL_VIDA[j.nivel].mes + costeFisico(S)) * M.precios * rebajaGastos(S) + suma(j.cosas, c => COMPRAS.find(x => x.id === c.id)!.mes) * M.precios }
 export const gastoMensual = (S: Estado) => Math.max(0, gastoHogar(S) + gastoFamilia(S))
 export function mesJugador(S: Estado) {
   const j = S.j

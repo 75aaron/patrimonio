@@ -58,5 +58,5 @@ export function Tienda({ S, c }: { S: Estado; c: string }) {
 }
 export const Compras = ({ S }: { S: Estado }) => { const c = J.pestana.cat ?? 'coche', n = (k: string) => new Set(S.j.cosas.filter(x => compra(x.id)?.cat === k).map(x => x.id)).size; return <><div class="chips">{(Object.keys(CAT) as CatCompra[]).map(k => <button class={k === c ? 'on' : ''} onClick={() => pest('cat', k)}>{CAT[k]}{n(k) ? ` (${n(k)})` : ''}</button>)}</div><Tienda key={c} S={S} c={c} /></> }
 /** Si ahora toca verte a ti en vez de tu casa o la ciudad. */
-export const teVes = () => !!J.prueba || J.nav.p === 'vida' && (J.pestana.vida === 'ropa' || J.pestana.vida === 'compras' && ['reloj', 'joya'].includes(J.pestana.cat ?? 'coche'))
+export const teVes = () => !!J.prueba || J.nav.p === 'vida' && J.pestana.vida === 'gente' && !!J.S?.noche?.a || J.nav.p === 'vida' && (J.pestana.vida === 'ropa' || J.pestana.vida === 'fisico' || J.pestana.vida === 'compras' && ['reloj', 'joya'].includes(J.pestana.cat ?? 'coche'))
 export { enUso }

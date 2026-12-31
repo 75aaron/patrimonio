@@ -1,5 +1,7 @@
 import type { Caracter } from '../datos/empresarios.ts'
+import type { IdeaN, Idi, Linea } from './nuevo.ts'
 import type { Relacion } from './relaciones.ts'
+import type { DelGrupo, Hold } from './holding.ts'
 import type { CasaMia, Hucha, Proy2 } from './ahorro.ts'
 import type { Modelo, Sector } from '../datos/negocios.ts'
 import type { Hueco } from '../datos/marcas.ts'
@@ -28,7 +30,7 @@ export interface Empleado { id: number; n: string; puesto: string; sueldo: numbe
   cat?: number; asc?: number; prom?: number
   /** Lo que le ha puesto quien manda cada trimestre · avisos seguidos · último bonus */
   rev?: Revision[]; avi?: number; crit?: Criterios; bon?: { d: number; e: number } }
-export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number }
+export interface MesEmpresa { d: number; ventas: number; directos: number; personal: number; marketing: number; local: number; otros: number; intereses: number; neto: number; caja: number; kpi: number; /** Ventas y resultado de lo nuevo, ya incluidos en los totales */ lv?: number; ln?: number; /** Lo que te has pagado tú */ tu?: number }
 export interface Empresa {
   id: string; n: string; neg: string; modelo: Modelo; forma: 'autonomo' | 'sl'; fundada: number; abre: number
   estado: 'tramite' | 'activa' | 'cerrada' | 'vendida' | 'concurso'
@@ -51,10 +53,14 @@ export interface Empresa {
   /** Historia del mundo a la que se ha sumado, con cuánto empuje, y lo que gastó en ello */
   ola?: { h: string; f: number; e: number }
   /** Normas de cada departamento · empujones que duran unas semanas · última vez que se hizo cada cosa · objetivo del trimestre · empresa que la compró */
-  pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string
+  pol?: Record<string, string>; imp?: { n: string; m: Mod; fin: number }[]; usos?: Record<string, number>; reto?: Reto; matriz?: string; /** Si es un holding, cómo lo llevas */ hold?: Hold; /** Lo que le llega de su grupo */ grupoDe?: DelGrupo
   /** Hasta dónde decide cada responsable · a quién has puesto al frente · lo que te proponen · lo que han decidido */
   /** Los responsables te preguntan en vez de decidir · lo que la dirección no puede cambiar hasta ese día, porque se lo has corregido */
   pide?: boolean; quieto?: Record<string, number>
+  /** El precio o la publicidad los cambia el equipo en vez de tú · reparten ellos los anuncios entre canales */
+  cede?: { precio?: boolean; ads?: boolean; nuevo?: boolean }; reparte?: boolean
+  /** Productos, líneas y áreas que ha sacado · investigación · lo que propone el equipo */
+  lin?: Linea[]; idi?: Idi; ideas?: IdeaN[]
   mando?: Record<string, Mando>; frente?: Record<string, number>; prop?: Propuesta[]; parte?: Parte[]
   /** Equipos grandes sin nombre · carteras de quienes invierten · lo que se les permite · informe del departamento de estudios */
   grupos?: Grupo[]; plazas?: Plaza[]; libros?: Libro[]; pauta?: Pauta; estudio?: Estudio
@@ -116,7 +122,8 @@ export interface Jugador {
   lleva?: { reloj?: string; coche?: string; bolso?: string; joyas?: string[] }
   /** Quien trabaja para ti: gente, encargos de cada semana, recados en marcha, lo que han hecho y aspirantes */
   casa?: { g: Sirve[]; fijo: Record<string, { on: boolean; tope?: number }>; rec: Encargo[]; parte: Hecho2[]; busca?: { r: string; d: number; l: Sirve[] } }
-  aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string; edad?: number }
+  aspecto: { piel: number; pelo: number; tono: number; cuerpo: number; sexo?: number; cara?: string; edad?: number; fuerza?: number; guapo?: number }
+  /** Lo que entrenas y cómo te cuidas. */ fis?: import('./fisico.ts').Fisico
   fisc: { trabajo: number; ret: number; actividad: number; ahorro: number; retA: number }; deudaHacienda: { e: number; v: number }[]
   /** Fianza entregada en tu casa actual · desde cuándo vives ahí · casa que has pedido y día en que te contestan */
   fianza?: number; desdeCasa?: number; busca?: { id: string; d: number; c: number; p: number }
@@ -131,7 +138,7 @@ export interface Estado {
   /** `racha`: meses seguidos cumpliendo lo que pide la siguiente etapa */
   racha?: number
   /** forma de ser, con quién te llevas, dinero fuera de la bolsa, proyectos y casas de fuera */
-  car?: Caracter; modo?: string; rel?: Record<string, Relacion>; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]; bienes?: Bien[]
+  car?: Caracter; modo?: string; rel?: Record<string, Relacion>; /** Gente que has conocido saliendo, y la noche en la que estás. */ contactos?: import('../datos/empresarios.ts').Empresario[]; noche?: import('./salir.ts').Noche; ahorro?: Hucha[]; proy2?: Proy2[]; casas?: CasaMia[]; bienes?: Bien[]
   /** Quién gobierna, qué leyes se votan y cuáles están en vigor */
   pol?: Politica
   etapa: number; hist: { d: number; v: number }[]; meta: string | null; logros: string[]; vistos: Record<string, number>; aviso: { t: string; d: number; x?: string; e?: string; k?: string; h?: number; c?: number; n?: string }[]; auto?: Auto; /** Lo que se ha decidido, con lo que hace falta para volver atrás. */ huellas?: Huella[]

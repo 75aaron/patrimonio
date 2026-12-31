@@ -11,7 +11,7 @@ import { avance } from '../motor/etapas.ts'
 import { caraNombre, ropaNombre } from '../datos/caras.ts'
 import { EVENTOS, decide } from '../motor/eventos.ts'
 import { Mundo } from '../mundo/mundo.ts'
-import { J, guarda, haz, listaPartidas, mac, parado, pest, pinta, reloj, usaJuego, va, velocidad, type Panel } from './juego.ts'
+import { J, guarda, haz, horaHoy, listaPartidas, mac, parado, pest, pinta, reloj, usaJuego, va, velocidad, type Panel } from './juego.ts'
 import { Aro, B, n0, n1 } from './piezas.tsx'
 import { F, mideForma, tapado } from './forma.ts'
 import { Cara, I, Logo } from './iconos.tsx'
@@ -23,6 +23,8 @@ import { Empresas, ahorroMes, minimo } from './empresas.tsx'
 import { Banco, Inmuebles, Patrimonio } from './dinero.tsx'
 import { Inversiones } from './bolsa.tsx'
 import { Vida, caraDeA } from './vida.tsx'
+import { veoFisico } from './fisico.tsx'
+import { hablandoCon, pinta3D } from './salir.tsx'
 import { Choque, Llega, Menu, Noticias, PonCodigo } from './noticias.tsx'
 import { Adios } from './familia.tsx'
 import { edad } from '../motor/familia.ts'
@@ -50,7 +52,8 @@ function escena(S: Estado | null, m: Mundo) {
   encaja(m)
   if (J.fase === 'nueva') { m.entra({ aspecto: J.nueva.aspecto, ropa: J.nueva.ropa, etapa: 0 }); return }
   if (!S || J.fase !== 'juego') { m.sale(); ultimo = ''; return }
-  if (teVes()) { const q = J.prueba ? compra(J.prueba) : undefined; m.entra({ aspecto: S.j.aspecto, ropa: J.probar ?? S.j.diario ?? S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S, J.prueba), mira: q?.cat === 'reloj' ? 'reloj' : q ? JOYAS[q.id]?.en : undefined }); ultimo = ''; return }
+  const hc = J.nav.p === 'vida' && J.pestana.vida === 'gente' ? hablandoCon() : null; if (hc) { m.entra({ aspecto: S.j.aspecto, ropa: S.j.looks?.noche ?? S.j.diario ?? S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S), con: { ...pinta3D(hc.a), foto: hc.foto } }); ultimo = ''; return }
+  if (teVes()) { const q = J.prueba ? compra(J.prueba) : undefined; const vf = J.nav.p === 'vida' && J.pestana.vida === 'fisico' && !q ? veoFisico(S) : undefined; m.entra({ aspecto: vf?.aspecto ?? S.j.aspecto, ropa: vf?.ropa ?? J.probar ?? S.j.diario ?? S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S, J.prueba), mira: vf ? vf.mira : q?.cat === 'reloj' ? 'reloj' : q ? JOYAS[q.id]?.en : undefined }); ultimo = ''; return }
   if (ponDetras(S, m)) { ultimo = ''; return }
   const { p, id } = J.nav, e = p === 'empresas' ? S.empresas.find(x => x.id === id && viva(x)) : undefined, t = J.pestana.vida ?? 'tu'
   if (p === 'vida' && t === 'tu') { m.entra({ aspecto: S.j.aspecto, ropa: S.j.ropa, etapa: S.etapa, lleva: loQueLlevas(S) }); return }
@@ -89,7 +92,9 @@ function Pines({ S, m }: { S: Estado; m: Mundo }) {
 const corto = () => !!F.f && !F.ancha || F.f === 'bajo'
 const HoyB = ({ S, t = 21 }: { S: Estado; t?: number }) => { const n = pendientes(S), on = J.nav.p === 'hoy' && !J.mas; return <button class={S.decisiones.length ? 'al' : `hoy ${on ? 'on' : ''}`} aria-current={on} onClick={() => va({ p: on ? 'ciudad' : 'hoy' })}><I n="agenda" t={t} /><span>Hoy</span>{n > 0 && <em>{n}</em>}</button> }
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
-const IC = [<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" /></svg>, <svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M1 2l7 6-7 6zM8 2l7 6-7 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.5 3l5 5-5 5zM11 3l5 5-5 5z" /></svg>]
+/** Pausa, despacio, normal, rápido y muy rápido, en el orden en que se ven. */
+const VELOZ: [number, string][] = [[0, 'Pausa'], [4, 'Despacio'], [1, 'Velocidad normal'], [2, 'Rápido'], [3, 'Muy rápido']]
+const IC = [<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" /></svg>, <svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M1 2l7 6-7 6zM8 2l7 6-7 6z" /></svg>, <svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.5 3l5 5-5 5zM11 3l5 5-5 5z" /></svg>, <svg viewBox="0 0 16 16"><path d="M2 2h2.6v12H2zM6.6 2l8 6-8 6z" /></svg>]
 const CICLO = { expansion: ['Crece', 'sube'], desaceleracion: ['Se enfría', 'baja'], recesion: ['Recesión', 'baja'], recuperacion: ['Se recupera', 'sube'] } as const
 /** La economía de un vistazo: el ciclo, los tipos y quién manda. */
 function Pulso({ S }: { S: Estado }) { const c = CICLO[S.macro.fase], ir = (k: string) => () => { J.pestana.not = k; va({ p: 'noticias' }) }, q = pol(S).tram.length; return <div class="ch pulso"><button class="dato" onClick={ir('eco')}><small>Economía</small><b>{c[0]}</b></button><button class="dato" onClick={ir('fut')}><small>Euríbor</small><b>{n1(S.macro.euribor)} %</b></button><button class="dato" onClick={ir('pol')}><small>{q ? `${q} ${q === 1 ? 'ley' : 'leyes'} en trámite` : 'Gobierno'}</small><b>{gobierna(S, 'es').n}</b></button></div> }
@@ -97,10 +102,10 @@ function Pulso({ S }: { S: Estado }) { const c = CICLO[S.macro.fase], ir = (k: s
 function Va({ S, p }: { S: Estado; p: number }) { const a = S.hist[S.hist.length - 5]?.v, k = a && a > 500 ? p / a - 1 : 0; return Math.abs(k) < .0005 ? null : <em class={k > 0 ? 'ok' : 'nal'} title="En las últimas cuatro semanas">{k > 0 ? '▲' : '▼'} {n1(Math.min(9.99, Math.abs(k)) * 100)} %</em> }
 function Barra({ S }: { S: Estado }) {
   const p = patrimonio(S), sig = ETAPAS[S.etapa + 1], k = avance(S), vida = () => { J.pestana.vida = 'tu'; va({ p: 'vida' }) }
-  return <div class="sup sombra"><button class="ch yo" onClick={vida}><Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={F.f ? 40 : 46} ed={edad(S)} /><span class="nom"><b>{S.j.n}</b><small>{ETAPAS[S.etapa].n}</small></span></button>
+  return <div class="sup sombra"><button class="ch yo" onClick={vida}><Cara id={caraDeA(S.j.aspecto)} n={S.j.n} t={F.f ? 40 : 46} ed={edad(S)} g={S.j.fis?.g} /><span class="nom"><b>{S.j.n}</b><small>{ETAPAS[S.etapa].n}</small></span></button>
     <div class="ch cuentas"><button class="dato" title={sig ? `${sig.n} a los ${eur(sig.desde)}` : 'Última etapa'} onClick={() => va({ p: J.nav.p === 'patrimonio' ? 'ciudad' : 'patrimonio' })}><small>Patrimonio<Va S={S} p={p} /></small><b>{eur(p)}</b><span class="prog"><i style={{ width: k * 100 + '%' }} /></span></button><i class="raya" /><button class="dato" onClick={() => va({ p: 'banco' })}><small>En tu cuenta</small><b class={S.j.efectivo < 0 ? 'nal' : ''}>{eur(S.j.efectivo)}</b></button></div>
     <button class="ch opc" onClick={vida}><Aro v={S.j.energia} t={S.j.baja ? 'De baja' : 'Energía'} mal={S.j.energia < 30} /><Aro v={reputacion(S)} t="Reputación" /></button><Pulso S={S} /><div class="hueco" />
-    <div class="ch tiempo"><span class="fecha">{fechaTxt(S.dia, !!F.f)}{F.f && ' ' + fecha(S.dia).getUTCFullYear()}<small>{DIAS[fecha(S.dia).getUTCDay()]}{!J.vel && (F.f ? ', pausa' : ', en pausa')}</small></span>{corto() && <HoyB S={S} t={19} />}<span class="vel">{IC.map((s, i) => <button class={J.vel === i ? 'on' : ''} aria-label={['Pausa', 'Velocidad normal', 'Rápido', 'Muy rápido'][i]} aria-pressed={J.vel === i} onClick={() => velocidad(i)}>{s}</button>)}</span></div></div>
+    <div class="ch tiempo"><span class="fecha">{fechaTxt(S.dia, !!F.f)}{F.f && ' ' + fecha(S.dia).getUTCFullYear()}<small>{DIAS[fecha(S.dia).getUTCDay()]}{!J.vel ? F.f ? ', pausa' : ', en pausa' : J.vel === 4 && <>, <span id="hora">{horaHoy()}</span></>}</small></span>{corto() && <HoyB S={S} t={19} />}<span class="vel">{VELOZ.map(([i, t]) => <button class={J.vel === i ? 'on' : ''} aria-label={t} title={t} aria-pressed={J.vel === i} onClick={() => velocidad(i)}>{IC[i]}</button>)}</span></div></div>
 }
 const PIE: Panel[] = ['ciudad', 'empresas', 'inversiones', 'noticias']
 const NAV: [Panel, string][] = [['ciudad', 'Ciudad'], ['sitios', 'Sitios'], ['empresas', 'Empresas'], ['inversiones', 'Inversiones'], ['inmuebles', 'Inmuebles'], ['banco', 'Banco'], ['vida', 'Vida'], ['noticias', 'Noticias'], ['menu', 'Partida']]
