@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { CHARCO } from './hora.ts'
 import { U } from './ambiente.ts'
-import { piso, type Ciudad } from './ciudad.ts'
+import { piso, type Ciudad, abreZ } from './ciudad.ts'
 import { DATOS, alAire } from './exterior.ts'
 import { LEE, METROS, S } from './superficies.ts'
 import { bosque, type Bosque } from './arboles.ts'
@@ -36,7 +36,7 @@ export class Callejero {
     this.edi = new DataView(c.edi); { const e = this.edi; let q = 2; for (let k = e.getUint16(0, true); k > 0; k--) { const nb = e.getUint16(q, true); q += 10; for (let j = 0; j < nb; j++) { const m = e.getUint8(q), tr = e.getUint8(q + 1), mn = e.getUint16(q + 6, true); if (mn < 25) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < m; i++) { const x = e.getInt16(q + 8 + i * 4, true) / 4, y = e.getInt16(q + 10 + i * 4, true) / 4; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } for (let x = Math.floor(x0 / 48); x <= Math.floor(x1 / 48); x++) for (let y = Math.floor(y0 / 48); y <= Math.floor(y1 / 48); y++) { const h = (x + 500) * 1000 + y + 500; (this.casas.get(h) ?? this.casas.set(h, []).get(h)!).push(q) } } q += 8 + m * 4 + tr * 3 } } }
     try { const im = c.mar.image as any, cv = document.createElement('canvas'); cv.width = cv.height = 1024; const x = cv.getContext('2d', { willReadFrequently: true })!; x.drawImage(im, 0, 0, 1024, 1024); this.mar = { d: x.getImageData(0, 0, 1024, 1024).data, w: 1024, h: 1024 } } catch { /* sin mapa del mar se circula igual */ }
   }
-  static async trae(c: Ciudad) { const r = await fetch(RUTA + 'ciudad/calles.bin'); if (!r.ok) throw new Error('calles'); return new Callejero(await r.arrayBuffer(), c) }
+  static async trae(c: Ciudad) { const r = await fetch(RUTA + 'ciudad/calles.z'); if (!r.ok) throw new Error('calles'); return new Callejero(await abreZ(r.blob()), c) }
   agua(x: number, y: number) { const m = this.mar; if (!m) return false; const u = Math.floor((x + 6600) / 13200 * m.w), v = Math.floor((6600 - y) / 13200 * m.h); return u < 0 || v < 0 || u >= m.w || v >= m.h || m.d[(v * m.w + u) * 4] > 150 }
   cerca(x: number, y: number, r = 100) { const o = new Set<number>(); for (let i = -r; i <= r; i += 100) for (let j = -r; j <= r; j += 100) for (const k of this.rej.get(K(x + i, y + j)) ?? []) o.add(k); return o }
   /** El tramo más próximo, a cuántos metros del eje y en qué punto. */

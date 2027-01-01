@@ -14,7 +14,7 @@ export function piso(x: number, y: number) { const u = Math.min(NG - 1.001, Math
 /** Los rasgos de cada casa salen de dónde está: de ahí el color, el ancho de las ventanas o si tiene balcones. */
 export function rasgos(cx: number, cy: number): [number, number, number, number] { const mon = Math.hypot(cx / 4 - 778, cy / 4 - 1287) < 75 || Math.hypot(cx / 4 + 4240, cy / 4 - 2800) < 40, a = (n: number) => { n = Math.imul(n ^ 61 ^ n >>> 16, 9); n ^= n >>> 4; n = Math.imul(n, 668265261); return (n ^ n >>> 15) >>> 0 }, h = a(cx * 7919 + cy * 104729); return [mon ? 1 : (Math.abs(cx * 73 + cy * 151) % 250) + 3, h & 255, h >>> 8 & 255, h >>> 16 & 255] }
 /** Lo que pesan los archivos de la ciudad, para enseñar cuánto falta mientras bajan por internet. */
-const PESO = 6.75e6
+const PESO = 3.82e6
 /** Un árbol visto desde lejos: copa irregular de varios bultos y su tronco. */
 function copaLejana(fina: boolean) {
   const b = new T.IcosahedronGeometry(1, fina ? 1 : 0), P: number[] = [], C: number[] = [], ix: number[] = [], ya = new Map<string, number>(), a = b.attributes.position, L = [[.55, .25, .1], [-.45, .35, .4], [-.1, .75, -.2], [.1, .1, -.65], [-.6, -.05, -.25], [.3, .0, .62], [.0, -.25, .0]].map(v => new T.Vector3(...v))
@@ -22,17 +22,19 @@ function copaLejana(fina: boolean) {
   const N = fina ? 6 : 3; for (let i = 0; i < N; i++) for (const [y, r] of [[-.3, .055], [-2.1, .085]]) { const n = i / N * Math.PI * 2; P.push(Math.cos(n) * r, y, Math.sin(n) * r); C.push(.85, .52, .5) } const t0 = P.length / 3 - N * 2; for (let i = 0; i < N; i++) { const q = t0 + i * 2, w = t0 + (i + 1) % N * 2; ix.push(q, w, q + 1, w, w + 1, q + 1) }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(ix); g.computeVertexNormals(); return g
 }
+/** Los archivos «.z» van comprimidos con gzip (para rehacer uno: gzip -9 -n < archivo > archivo.z). */
+export const abreZ = async (b: Blob | Promise<Blob>) => new Response((await b).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 export async function cargaCiudad(esc: T.Scene, av: (k: number, t: string) => void, ligero = false) {
   let baj = 0, ult = 0; const t0 = performance.now()
   const f = async (n: string) => {
     const r = await fetch(RUTA + 'ciudad/' + n); if (!r.ok) throw new Error(n); if (!r.body) return r.blob(); const l = r.body.getReader(), p: BlobPart[] = []
     for (; ;) { const { done, value } = await l.read(); if (done) break; p.push(value); baj += value.length; const t = performance.now(); if (t - ult > 90) { ult = t; av(.03 + .47 * Math.min(1, baj / PESO), t - t0 > 700 ? 'Descargando la ciudad' : 'Levantando el relieve') } } return new Blob(p)
-  }, b = async (n: string) => (await f(n)).arrayBuffer()
+  }, b = async (n: string) => (await f(n)).arrayBuffer(), z = (n: string) => abreZ(f(n))
   const im = async (n: string, srgb: boolean) => { const u = URL.createObjectURL(await f(n)); try { const t = await new T.TextureLoader().loadAsync(u); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = ligero ? 4 : 8; return t } finally { URL.revokeObjectURL(u) } }
-  /** En el móvil, lo que ya está en la gráfica no se guarda también en memoria. */
-  const suelta = (g: T.BufferGeometry) => { if (ligero) for (const a of [...Object.values(g.attributes), g.index!] as T.BufferAttribute[]) a.onUpload(function (this: any) { this.array = null }) }
+  /** Lo que ya está en la gráfica no se guarda también en memoria. */
+  const suelta = (g: T.BufferGeometry) => { for (const a of [...Object.values(g.attributes), g.index!] as T.BufferAttribute[]) a.onUpload(function (this: any) { this.array = null }) }
   av(.03, 'Levantando el relieve')
-  const [rel, sue, mar, arb, via, edi] = await Promise.all([b('relieve.bin'), im('suelo.jpg', true), im('mar.png', false), b('arboles.bin'), b('vias.bin'), b('edificios.bin')])
+  const [rel, sue, mar, arb, via, edi] = await Promise.all([z('relieve.z'), im('suelo.webp', true), im('mar.png', false), b('arboles.bin'), b('vias.bin'), z('edificios.z')])
   const ri = new Int16Array(rel); alt = new Float32Array(NG * NG); for (let i = 0; i < alt.length; i++) alt[i] = Math.max(-.6, ri[i] / 10)
   // terreno
   const g = new T.PlaneGeometry(2 * R, 2 * R, NG - 1, NG - 1); g.rotateX(-Math.PI / 2); const gp = g.attributes.position as T.BufferAttribute; for (let i = 0; i < alt.length; i++) gp.setY(i, alt[i]); g.computeVertexNormals()
@@ -96,7 +98,7 @@ outgoingLight+=gLuz;
   /** Los coches de verdad que sustituyen a los sencillos alrededor del punto que miras. */
   const cercanos: { L: T.InstancedMesh[] } = { L: [] }, cv = cc.map(c => new T.Color(c))
   const mueve = (dt: number, foco: T.Vector3, radio: number) => { const L = cercanos.L, nc = L.map(() => 0); for (let n = 0; n < au.length; n++) { const a = au[n], r = rutas[a.r]; a.s += a.v * dt; if (a.s > r.L) { a.s -= r.L; a.k = 0 } while (a.k < r.l.length - 2 && r.l[a.k + 1] < a.s) a.k++; const k = a.k, t = (a.s - r.l[k]) / Math.max(.1, r.l[k + 1] - r.l[k]), x0 = r.p[k * 2], y0 = r.p[k * 2 + 1], dx = r.p[k * 2 + 2] - x0, dy = r.p[k * 2 + 3] - y0; let x = x0 + dx * t, y = y0 + dy * t; if (Math.abs(x - foco.x) > radio || Math.abs(-y - foco.z) > radio) { autos.setMatrixAt(n, cero); continue } const m = Math.hypot(dx, dy) || 1; x += dy / m * a.d; y -= dx / m * a.d; q.setFromAxisAngle(Y, Math.atan2(dx, -dy)); if (L.length && Math.hypot(x - foco.x, -y - foco.z) < 340) { const j = n % L.length, I = L[j]; if (nc[j] < 60) { mm.compose(X.set(x, piso(x, y) + .08, -y), q, E); I.setMatrixAt(nc[j], mm); I.setColorAt(nc[j]++, cv[n % cv.length]); autos.setMatrixAt(n, cero); continue } } mm.compose(X.set(x, terreno(x, y) + .1, -y), q, E); autos.setMatrixAt(n, mm) } L.forEach((I, j) => { I.count = nc[j]; I.instanceMatrix.needsUpdate = true; if (I.instanceColor) I.instanceColor.needsUpdate = true }); autos.instanceMatrix.needsUpdate = true }
-  av(1, 'Lista')
+  av(.97, 'Encendiendo la luz')
   /** Los árboles cercanos llevan más detalle que los del fondo. */
   const poda = (c: T.Vector3) => { if (copa !== copaF) for (const a of arboles) { const s = a.boundingSphere!, q = s.center.distanceTo(c) - s.radius < 420 ? copaF : copa; if (a.geometry !== q) a.geometry = q } }
   return { suelo, celdas, arboles, poda, autos, cercanos, mueve, edi, at, mar }

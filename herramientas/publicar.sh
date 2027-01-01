@@ -27,7 +27,7 @@ export GIT_INDEX_FILE="$T/indice"; PADRE=()
 if git fetch -q origin gh-pages 2>/dev/null; then PADRE=(-p FETCH_HEAD); git read-tree FETCH_HEAD; fi
 G=$PWD/.git; (cd dist && git --git-dir="$G" --work-tree=. add -A -f .)
 # los archivos de las cuatro versiones anteriores se quedan: quien tenga el juego abierto sin actualizar los sigue encontrando
-if [ ${#PADRE[@]} -gt 0 ]; then for v in $(git log --first-parent -4 --format=%H FETCH_HEAD); do git show "$v:sw.js" 2>/dev/null | grep -oE '"assets/[^"]+"' | tr -d '"' | sort -u | while read -r r; do
+if [ ${#PADRE[@]} -gt 0 ]; then for v in $(git log --first-parent -4 --format=%H FETCH_HEAD); do git show "$v:sw.js" 2>/dev/null | grep -oE '"(assets|ciudad)/[^"]+"' | tr -d '"' | sort -u | while read -r r; do
   [ -n "$(git ls-files -- "$r")" ] && continue; h=$(git rev-parse -q --verify "$v:$r") && git update-index --add --cacheinfo "100644,$h,$r" || true; done || true; done; fi
 ARBOL=$(git write-tree); unset GIT_INDEX_FILE
 C=$(git commit-tree "$ARBOL" ${PADRE[@]+"${PADRE[@]}"} -m "Versión $(date '+%Y-%m-%d %H:%M'), desde $(git rev-parse --short HEAD)")

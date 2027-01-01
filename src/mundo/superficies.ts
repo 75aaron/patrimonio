@@ -32,10 +32,12 @@ uniform float esc;
 void main(){vec3 c,b;float r,o,q,w;float h=H(u,c,r,o),hx=H(u+vec2(px,0.),b,q,w),hy=H(u+vec2(0.,px),b,q,w),d=esc*px;vec3 n=normalize(vec3((h-hx)/d,(h-hy)/d,1.));oA=vec4(sqrt(clamp(c,0.,1.)),clamp(h*28.,0.,1.));oN=vec4(n.xy*.5+.5,r,clamp(o,0.,1.));}`
 /** Cuántos metros mide cada imagen al repetirse, en el orden de las capas. */
 export const METROS = [2.2, 1, 3, 2.4, 2, 1.3, 1.5, 1.6, .9, 3, 1.1, 1.2]
-export function superficies(r: T.WebGLRenderer, ligero: boolean) {
-  if (S.uTa.value) return; const n = ligero ? 512 : 1024, rt = new T.WebGLArrayRenderTarget(n, n, CAPAS.length, { count: 2, depthBuffer: false, type: T.UnsignedByteType, format: T.RGBAFormat, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: ligero ? 3 : 6 })
+let hechas: T.WebGLArrayRenderTarget | undefined
+/** Con «fino», al doble de tamaño: cuatro veces más memoria, así que solo cuando se miran las calles de cerca. */
+export function superficies(r: T.WebGLRenderer, ligero: boolean, fino = false) {
+  const n = fino ? 1024 : 512; if (hechas && hechas.width >= n) return; const viejas = hechas, rt = new T.WebGLArrayRenderTarget(n, n, CAPAS.length, { count: 2, depthBuffer: false, type: T.UnsignedByteType, format: T.RGBAFormat, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: ligero ? 3 : 6 })
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'in vec3 position;out vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FS, uniforms: { k: { value: 0 }, px: { value: 1 / n }, esc: { value: 1 } }, depthTest: false, depthWrite: false }), q = new T.Mesh(new T.PlaneGeometry(2, 2), m), c = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), a = r.getRenderTarget(); q.frustumCulled = false
-  for (let i = 0; i < CAPAS.length; i++) { for (const t of rt.textures) (t as any).mipmapsAutoUpdate = i === CAPAS.length - 1; m.uniforms.k.value = i; m.uniforms.esc.value = METROS[i]; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, i); r.render(q, c) } r.setRenderTarget(a); m.dispose(); q.geometry.dispose(); S.uTa.value = rt.textures[0]; S.uTn.value = rt.textures[1]
+  for (let i = 0; i < CAPAS.length; i++) { for (const t of rt.textures) (t as any).mipmapsAutoUpdate = i === CAPAS.length - 1; m.uniforms.k.value = i; m.uniforms.esc.value = METROS[i]; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, i); r.render(q, c) } r.setRenderTarget(a); m.dispose(); q.geometry.dispose(); hechas = rt; viejas?.dispose(); S.uTa.value = rt.textures[0]; S.uTn.value = rt.textures[1]
 }
 /** Lectura en los sombreados: color, relieve, rugosidad y sombra de una capa. */
 export const LEE = `uniform highp sampler2DArray uTa,uTn;
