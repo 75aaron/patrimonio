@@ -27,15 +27,23 @@ export const pinta = () => { if (pend) return; pend = true; requestAnimationFram
 export function usaJuego() { const [, f] = useState(0); useEffect(() => { pintar = () => f(n => n + 1); return () => { pintar = () => { } } }, []); return J }
 /* ---------- guardar: carpeta del Mac dentro de la app, almacenamiento del navegador fuera ---------- */
 export const mac = (window as any).webkit?.messageHandlers?.partidas
-export const lee = async (k: string): Promise<string | null> => mac ? await mac.postMessage({ op: 'lee', k }) : localStorage.getItem('patrimonio.' + k)
-export const escribe = async (k: string, v: string) => { if (mac) await mac.postMessage({ op: 'escribe', k, v }); else localStorage.setItem('patrimonio.' + k, v) }
+export const lee = async (k: string): Promise<string | null> => mac ? await mac.postMessage({ op: 'lee', k }) : localStorage.getItem('patrimonio.' + k) ?? await grande('get', k)
+export const escribe = async (k: string, v: string) => { if (mac) await mac.postMessage({ op: 'escribe', k, v }); else try { localStorage.setItem('patrimonio.' + k, v); if (hayGrande) await grande('delete', k) } catch { await grande('put', k, v); localStorage.removeItem('patrimonio.' + k) } }
+/** Cuando una partida ya no cabe en el almacén pequeño del navegador (Safari da 5 MB), pasa a este, que no tiene ese tope. */
+let hayGrande = false
+function grande(op: 'get' | 'put' | 'delete', k: string, v?: string): Promise<any> {
+  return new Promise((bien, mal) => { let q: IDBOpenDBRequest; try { q = indexedDB.open('patrimonio', 1) } catch (e) { op === 'put' ? mal(e) : bien(null); return } q.onupgradeneeded = () => q.result.createObjectStore('partidas'); q.onerror = () => op === 'put' ? mal(q.error) : bien(null)
+    q.onsuccess = () => { const t = q.result.transaction('partidas', op === 'get' ? 'readonly' : 'readwrite'), s = t.objectStore('partidas'), r = op === 'get' ? s.get(k) : op === 'put' ? s.put(v, k) : s.delete(k); t.oncomplete = () => { q.result.close(); if (op === 'put') hayGrande = true; bien(op === 'get' ? r.result ?? null : null) }; t.onerror = t.onabort = () => { q.result.close(); op === 'put' ? mal(t.error) : bien(null) } } })
+}
 /** Aquí se engancha la sincronización entre aparatos (nube.ts). */
 export const enlace = { guardada: () => { }, antes: async () => { }, abierta: async (_id: string, _txt: string) => { }, borrada: async (_id: string) => { } }
-export const borra = async (k: string) => { if (mac) await mac.postMessage({ op: 'borra', k }); else localStorage.removeItem('patrimonio.' + k) }
+export const borra = async (k: string) => { if (mac) await mac.postMessage({ op: 'borra', k }); else { localStorage.removeItem('patrimonio.' + k); await grande('delete', k) } }
 export async function listaPartidas() { try { J.partidas = JSON.parse(await lee('indice') ?? '[]').sort((a: Guardada, b: Guardada) => b.t - a.t) } catch { J.partidas = [] } pinta() }
-let guardando = Promise.resolve(), tg: any, pedido = false
+/** Lo que vales, para la lista de partidas. Si no se puede calcular, se guarda igual. */
+const vale = (S: Estado) => { try { return Math.round(patrimonio(S)) || 0 } catch (e) { console.error(e); return J.partidas.find(p => p.id === 'p' + S.semilla)?.v ?? 0 } }
+let guardando = Promise.resolve(), tg: any, pedido = false, ultima = Date.now()
 export function guarda(avisa: unknown = true) {
-  const S = J.S; if (!S || J.fase !== 'juego') return guardando; clearTimeout(tg); tg = 0; const idp = 'p' + S.semilla, txt = JSON.stringify(S), g: Guardada = { id: idp, n: S.j.n, dia: S.dia, etapa: S.etapa, v: Math.round(patrimonio(S)), t: Date.now() }
+  const S = J.S; if (!S || J.fase !== 'juego') return guardando; clearTimeout(tg); tg = 0; ultima = Date.now(); const idp = 'p' + S.semilla, txt = JSON.stringify(S), g: Guardada = { id: idp, n: S.j.n, dia: S.dia, etapa: S.etapa, v: vale(S), t: Date.now() }
   J.partidas = [g, ...J.partidas.filter(p => p.id !== idp)]; const ind = JSON.stringify(J.partidas)
   if (!pedido && !mac) { pedido = true; navigator.storage?.persist?.().catch(() => { }) }
   guardando = guardando.then(async () => { await escribe(idp, txt); await escribe('indice', ind); if (avisa) enlace.guardada() }).catch(e => { console.error(e); tostada('No se ha podido guardar la partida.', 'mal') }); return guardando
@@ -102,17 +110,18 @@ function dia() {
   let S = J.S!; const antes = structuredClone(S)
   try { avanzar(S) } catch (e) {
     console.error(e)
-    try { S = ponAlDia(structuredClone(antes)); avanzar(S); J.S = S } catch (e) { console.error(e); J.S = antes; J.vel = 0; tostada('Algo ha fallado al avanzar el día. Tu partida sigue como estaba.', 'mal'); return }
+    // segundo intento, pieza a pieza: lo que falle se salta y el día pasa igualmente
+    try { S = ponAlDia(structuredClone(antes)); avanzar(S, true); patrimonio(S); J.S = S } catch (e) { console.error(e); J.S = antes; J.vel = 0; tostada('Algo ha fallado al avanzar el día. Tu partida sigue como estaba.', 'mal'); return }
   }
   saca(S); if (J.dec && !S.decisiones.some(d => d.id === J.dec)) { J.dec = null; J.freno = 0 }
   const para = S.auto?.para ?? 1, frena = (id: string) => { J.freno = J.vel || J.freno; J.vel = 0; J.luego.delete(id); if (!J.paseo) J.dec = id }
   for (const d of S.decisiones) if (!J.vistas.has(d.id)) { J.vistas.add(d.id); if (!J.dec && !J.paseo && F.f !== 'alto') J.dec = d.id; if (para === 2) frena(d.id) }
   const u = para ? S.decisiones.find(d => d.vence - S.dia <= 1 && !J.vistas.has('u' + d.id)) : undefined; if (u) { J.vistas.add('u' + u.id); frena(u.id) }
-  if (S.dia % 28 === 0) guarda(); if (J.nav.id && J.nav.p === 'inmuebles' && !S.ops.some(o => o.id === J.nav.id) && !S.inmuebles.some(o => o.id === J.nav.id)) J.nav = { p: 'inmuebles' }
+  if (S.dia % 28 === 0 || Date.now() - ultima > 45e3) guarda(); if (J.nav.id && J.nav.p === 'inmuebles' && !S.ops.some(o => o.id === J.nav.id) && !S.inmuebles.some(o => o.id === J.nav.id)) J.nav = { p: 'inmuebles' }
   pinta()
 }
 export function reloj() {
-  let t = performance.now(), hora = ''; const paso = () => { const v = J.fase === 'juego' && !document.hidden && !parado() ? J.vel : 0, a = performance.now(); if (v) { parte += Math.min(a - t, 400) / MS(v); if (parte >= 1) { parte = 0; dia() } if (v === 4) { const h = horaHoy(); if (h !== hora) { hora = h; const n = document.getElementById('hora'); if (n) n.textContent = h } } } if (J.m) J.m.corre = v > 0 || J.fase !== 'juego'; t = performance.now(); setTimeout(paso, v ? Math.min(100, MS(v) / 4) : 160) }; paso()
+  let t = performance.now(), hora = ''; const paso = () => { const v = J.fase === 'juego' && !document.hidden && !parado() ? J.vel : 0, a = performance.now(); if (v) { parte += Math.min(a - t, 400) / MS(v); if (parte >= 1) { parte = 0; try { dia() } catch (e) { console.error(e) } } if (v === 4) { const h = horaHoy(); if (h !== hora) { hora = h; const n = document.getElementById('hora'); if (n) n.textContent = h } } } if (J.m) J.m.corre = v > 0 || J.fase !== 'juego'; t = performance.now(); setTimeout(paso, v ? Math.min(100, MS(v) / 4) : 160) }; paso()
   addEventListener('keydown', e => { if (J.fase !== 'juego' || (e.target as HTMLElement)?.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey || J.coche) return
     if (e.code === 'Space') { e.preventDefault(); if (!parado()) velocidad(J.vel ? 0 : J.ant) } else if (/^[1234]$/.test(e.key)) velocidad([4, 1, 2, 3][+e.key - 1]); else if (e.key === 'Escape' && !J.paseo && !J.coche && !parado()) va(J.dentro ? { p: 'sitios' } : { p: 'ciudad' }) })
   document.addEventListener('visibilitychange', () => { if (document.hidden) guarda() }); addEventListener('pagehide', guarda); (window as any).guardaYa = guarda; Object.assign(window, { va, ir, pest, pinta, avisa, tostada })

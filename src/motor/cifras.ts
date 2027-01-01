@@ -90,7 +90,7 @@ export const reparten = (e: Empresa) => e.reparte ?? e.plantilla.length > 0
 const semilla = (s: string) => { let h = 7; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 }
 /** Pone cada euro donde más gente trae, sin tocar el total. Quien sabe poco se equivoca más. */
 export function reparteCanales(e: Empresa) {
-  const L = canales(negocio(e.neg)), tot = e.op.ads ?? 0; if (!L.length || tot < 1) return; const sat = (e.op.sat ?? 120) * .72, ac = quienMira(e, 'ads').ac, fallo = L.map(c => 1 + (semilla(e.id + c.id) - .5) * lim(1.1 - ac, .05, .8)), pone = L.map(() => 0), N = 30, d = tot / N, trae = (c: typeof L[0], a: number) => a / c.cf * (c.af[e.plan?.pub ?? ''] ?? 1) * (1 + a / sat) ** -.62 * (.88 + c.marca * .12)
+  const n = negocio(e.neg), tot = e.op.ads ?? 0; if (!n || tot < 1) return; const L = canales(n); const sat = (e.op.sat ?? 120) * .72, ac = quienMira(e, 'ads').ac, fallo = L.map(c => 1 + (semilla(e.id + c.id) - .5) * lim(1.1 - ac, .05, .8)), pone = L.map(() => 0), N = 30, d = tot / N, trae = (c: typeof L[0], a: number) => a / c.cf * (c.af[e.plan?.pub ?? ''] ?? 1) * (1 + a / sat) ** -.62 * (.88 + c.marca * .12)
   for (let i = 0; i < N; i++) { let m = -1, q = 0; L.forEach((c, j) => { const g = (trae(c, pone[j] + d) - trae(c, pone[j])) * fallo[j]; if (g > m) { m = g; q = j } }); pone[q] += d } e.mix = Object.fromEntries(L.map((c, i) => [c.id, pone[i]]))
 }
 /** Cambia el total sin tocar el reparto. */
@@ -100,7 +100,7 @@ export const paraCampanas = (S: Estado, e: Empresa) => cede(S, e, 'ads') ? Infin
 export const cargaCampana = (S: Estado, e: Empresa, neto: number) => { if (neto > 0 && !cede(S, e, 'ads')) e.op.camp = (e.op.camp ?? 0) + neto }
 /** Cada lunes: reparten la publicidad y, si ven que algo no cuadra, te lo dicen. */
 export function semanaCifras(S: Estado) {
-  const L: { e: Empresa; c: Consejo }[] = []; for (const e of activas(S)) { if (reparten(e)) reparteCanales(e); if (!e.plantilla.length || S.dia - e.abre < 25) continue
+  const L: { e: Empresa; c: Consejo }[] = []; for (const e of activas(S)) { if (!negocio(e.neg)) continue; if (reparten(e)) reparteCanales(e); if (!e.plantilla.length || S.dia - e.abre < 25) continue
     for (const k of ['precio', 'ads'] as Cifra[]) { const c = pendiente(S, e, k, true); if (c && S.dia - (e.usos?.['di' + k] ?? -999) > 75) { (e.usos ??= {})['di' + k] = S.dia; L.push({ e, c }) } } }
   if (L.length === 1) { const { e, c } = L[0], f = frase(S, e, c); S.aviso.push({ t: `${c.quien.split(' ')[0]} recomienda ${f}`, x: `${e.n}. ${c.x}`, k: 'cifra', d: S.dia, e: e.id, n: c.k }) } else if (L.length) S.aviso.push({ t: `Tu gente te recomienda ${L.length} cambios`, x: 'De precio y de publicidad. Tú decides.', k: 'cifra', d: S.dia })
 }

@@ -21,8 +21,11 @@ export const rentaPiso = (S: Estado, i: { distrito: string; m2: number; estado: 
 const ult = (e: Empresa, n = 12) => e.meses.slice(-n)
 export const crecimiento = (e: Empresa) => { const a = suma(ult(e, 3), m => m.ventas - (m.lv ?? 0)), b = suma(e.meses.slice(-9, -6), m => m.ventas - (m.lv ?? 0)); return b > 100 ? lim(a / b - 1, -.7, 2.5) : 0 }
 /** Valor de toda la empresa (capital), con múltiplos de mercado de pyme. */
+const dentro = new Set<Empresa>()
 export function valorEmpresa(S: Estado, e: Empresa): number {
-  if (!viva(e)) return 0
+  if (!viva(e) || dentro.has(e)) return 0; dentro.add(e); try { return vale(S, e) } finally { dentro.delete(e) }
+}
+function vale(S: Estado, e: Empresa): number {
   const deu = deudaDe(S, e.id), cob = suma(e.porCobrar, x => x.e) * .92 - suma(e.porPagar, x => x.e), base = e.caja + cob - deu - Math.max(0, e.ivaRep - e.ivaSop) - e.fisc.is, m = ult(e), b = suma(m, x => x.neto + x.intereses - (x.ln ?? 0)) * (m.length >= 9 ? 12 / m.length : 1), g = crecimiento(e), x = negocio(e.neg)?.x
   let v = 0
   if (e.modelo === 'producto') v = Math.max(e.op.stock * e.op.coste * .5, b * lim(3.1 + g * 1.6, 2, 6) + e.op.stock * e.op.coste * .6)

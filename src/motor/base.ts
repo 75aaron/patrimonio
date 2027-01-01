@@ -23,6 +23,10 @@ export const nota = (S: Estado, k: Noticia['k'], t: string, x?: string, o?: { h?
 /** `e12` es la cuenta de la empresa (en una gestora, el dinero de sus clientes) y `e12:p`, el capital propio de la gestora. */
 export const propia = (c: string) => c.endsWith(':p')
 export const empresaDe = (S: Estado, i: string) => { const k = propia(i) ? i.slice(0, -2) : i; return S.empresas.find(e => e.id === k) }
+/** ¿Está «a» por encima de «e» en el grupo? */
+export const cuelga = (S: Estado, e: Empresa, a: Empresa): boolean => { const v = new Set<string>(); let q: Empresa | undefined = e; while (q?.matriz && !v.has(q.id)) { v.add(q.id); if (q.matriz === a.id) return true; q = S.empresas.find(x => x.id === q!.matriz) } return false }
+/** Arregla un grupo enredado: la empresa que cierra el círculo vuelve a ser tuya directamente. */
+export function sinBucles(S: Estado) { for (const e of S.empresas) if (e.matriz && (e.matriz === e.id || !S.empresas.some(q => q.id === e.matriz) || cuelga(S, e, e))) delete e.matriz }
 export const viva = (e: Empresa) => e.estado === 'activa' || e.estado === 'tramite'
 export const activas = (S: Estado) => S.empresas.filter(e => e.estado === 'activa')
 /** Una gestora trabaja desde el primer día con su propio dinero, aunque la CNMV aún no le deje llevar el de otros. */

@@ -2,7 +2,7 @@
 import type { Empresa, Estado } from './tipos.ts'
 import type { Parte } from './mando.ts'
 import type { Hecho2 } from './servicio.ts'
-import { empresaDe, eur, fecha, lim, suma, viva } from './base.ts'
+import { empresaDe, eur, fecha, lim, sinBucles, suma, viva } from './base.ts'
 import { OBLIGA } from '../datos/avisos.ts'
 import { VALORES, enEur, idx } from './bolsa.ts'
 /** Un cambio y dónde está. n: suma o resta · s: un valor por otro · mas: algo que se añadió a una lista · men: algo que se quitó de ella */
@@ -107,7 +107,7 @@ function aplica(S: Estado, h: Huella) {
 /** Deshace una decisión. Devuelve por qué no se puede, o verdadero. */
 export function deshaz(S: Estado, id: number, cambio = false): string | true {
   const h = S.huellas?.find(q => q.id === id); if (!h) return 'Ya no se puede.'; const no = pegaVuelta(S, h, cambio); if (no) return no; const e = h.e ? empresaDe(S, h.e) : undefined
-  aplica(S, h); h.des = S.dia
+  aplica(S, h); sinBucles(S); h.des = S.dia
   if (e) { const U = (e.usos ??= {}); if (h.key) U['no' + h.key] = S.dia
     // la dirección no vuelve a tocar en medio año lo que le has corregido
     if (h.k === 'dir') for (const c of h.p!) if (c.r[2] === 'op' && FIJABLE.has(c.r[3])) (e.quieto ??= {})[c.r[3]] = S.dia + 180; for (const c of h.p!) if (c.mas && c.r[2] === 'plantilla') U['nog' + c.mas.puesto] = S.dia }

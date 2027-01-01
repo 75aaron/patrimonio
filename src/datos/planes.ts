@@ -170,7 +170,7 @@ const CL: Canal[] = [
   { id: 'redes', n: 'TikTok e Instagram', cf: 1, marca: 1.1, af: { jovenes: 1.45, turistas: 1.1, familias: .9, vecinos: .85, mayores: .45, lujo: .9 } },
   { id: 'buzon', n: 'Buzones y carteles del barrio', cf: .9, marca: 1.1, af: { vecinos: 1.35, familias: 1.2, mayores: 1.35, turistas: .2, jovenes: .5, oficinas: .8 } },
   { id: 'guias', n: 'Prensa, guías y creadores', cf: 1.25, marca: 2.1, af: { lujo: 1.45, turistas: 1.25, oficinas: 1.05, vecinos: .75, jovenes: 1.1 } }]
-export const canales = (n: Negocio): Canal[] => PLANES[n.id]?.pub === OBRA ? CO : n.modelo === 'local' ? CL : PLANES[n.id]?.pub === EMPRESAS || n.modelo === 'servicios' ? CB : CC
+export const canales = (n?: Negocio): Canal[] => !n ? CC : PLANES[n.id]?.pub === OBRA ? CO : n.modelo === 'local' ? CL : PLANES[n.id]?.pub === EMPRESAS || n.modelo === 'servicios' ? CB : CC
 /* ---------- en qué inviertes cada mes ---------- */
 export type Area = 'producto' | 'clientes' | 'marca' | 'equipo'
 export const AREAS: Record<Area, { n: string; x: Partial<Record<string, string>> & { d: string } }> = {

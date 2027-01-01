@@ -1,6 +1,6 @@
 // Crecer sin techo: abrir países, juntar empresas, comprar a la competencia y salir a bolsa.
 import type { Empresa, Estado, Rival } from './tipos.ts'
-import { activas, elige, entre, eur, id, lim, normal, nota, opera, prob, redondo, suma, viva } from './base.ts'
+import { activas, cuelga, elige, entre, eur, id, lim, normal, nota, opera, prob, redondo, suma, viva } from './base.ts'
 import { PAISES, pais } from '../datos/paises.ts'
 import { PUESTOS, negocio } from '../datos/negocios.ts'
 import { DISTRITOS } from '../datos/barcelona.ts'
@@ -71,7 +71,7 @@ export function compraRival(S: Estado, e: Empresa, nombre: string, como: 'caja' 
 /* ---------- fusionar dos empresas tuyas ---------- */
 export const seJuntan = (a: Empresa, b: Empresa) => a.neg === b.neg && a.modelo === b.modelo && a.modelo !== 'participada' && !(a.modelo === 'saas' && (a.op.fase === 'desarrollo' || b.op.fase === 'desarrollo'))
 export function fusiona(S: Estado, a: Empresa, b: Empresa): Res {
-  if (a === b || !viva(a) || !viva(b)) return 'No se pueden juntar.'; if (a.forma !== 'sl' || b.forma !== 'sl') return 'Las dos tienen que ser una SL.'; if (a.hold || b.hold) return 'Un holding no se fusiona: mete la empresa dentro.'; if (b.matriz && b.matriz !== a.id && b.matriz !== a.matriz || a.matriz === b.id) return 'Esa empresa ya pertenece a otra de tu grupo.'
+  if (a === b || !viva(a) || !viva(b)) return 'No se pueden juntar.'; if (a.forma !== 'sl' || b.forma !== 'sl') return 'Las dos tienen que ser una SL.'; if (a.hold || b.hold) return 'Un holding no se fusiona: mete la empresa dentro.'; if (b.matriz && b.matriz !== a.id && b.matriz !== a.matriz || cuelga(S, a, b)) return b.matriz ? 'Esa empresa ya pertenece a otra de tu grupo.' : `${b.n} está por encima de ${a.n} en tu grupo. Hazlo al revés, desde la ficha de ${b.n}.`
   const va = Math.max(1, valorEmpresa(S, a)), vb = Math.max(1, valorEmpresa(S, b)), T = va + vb, coste = redondo(Math.max(6000, vb * .012)); if (a.caja < coste * 1.21) return `Notaría, abogados y auditores cuestan ${eur(coste * 1.21)}.`; gasta(S, a, coste, 'otros')
   const pa = va / T, pb = vb / T, S2 = [...a.socios.map(s => ({ ...s, pct: s.pct * pa })), ...b.socios.map(s => ({ ...s, pct: s.pct * pb }))]; a.pct = a.pct * pa + (b.matriz === a.id ? b.pct * a.pct : b.pct) * pb; a.socios = S2.filter(s => s.pct > .001)
   if (!seJuntan(a, b)) { b.matriz = a.id; b.pct = 1; b.socios = []; for (const e of [a, b]) (e.imp ??= []).push({ n: 'Compras y servicios en común', m: { coste: .98 }, fin: S.dia + 1800 }); nota(S, 'tuyo', `${b.n} entra en el grupo de ${a.n}`, 'Cada una sigue con su nombre. Comparten compras, bancos y servicios.'); return true }
