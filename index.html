@@ -4,8 +4,14 @@
 <meta name="description" content="Empieza con lo justo en Barcelona y construye algo que dure. Simulador de negocios con precios, impuestos y competidores de verdad.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#d9d6ce"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Patrimonio"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icono-180.png"><link rel="icon" type="image/png" href="./icono-192.png">  <script type="module" crossorigin src="./assets/index-DeHShm4M.js"></script>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icono-180.png"><link rel="icon" type="image/png" href="./icono-192.png">  <script type="module" crossorigin src="./assets/index-Bsjdjyz1.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-3ZxVJkLr.css">
 </head>
-<body><div id="app"></div></body>
+<body><div id="app"></div>
+<div id="espera" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:600 17px system-ui,sans-serif;color:#14171a;text-align:center;padding:24px"><b style="font-size:30px">Patrimonio</b><span>Abriendo el juego</span></div>
+<style>#app:not(:empty)~#espera{display:none!important}</style>
+<script>
+// Si el juego no llega a bajar (conexión cortada o copia antigua guardada), lo vuelve a pedir limpio una vez; después, lo dice.
+addEventListener('error', function (e) { var t = e.target; if (!t || t.tagName !== 'SCRIPT') return; var s = document.querySelector('#espera span'), otra = function () { var f = function () { location.reload() }; (window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (c) { return /patrimonio/i.test(c) ? caches.delete(c) : 0 })) }) : Promise.resolve()).then(f, f) }; var ya = 1; try { ya = sessionStorage.getItem('otra'); sessionStorage.setItem('otra', '1') } catch (x) { } if (!ya) return otra(); s.innerHTML = 'No se ha podido abrir. Mira tu conexión.<br><button style="margin-top:14px;padding:11px 20px;font:inherit;border:0;background:#f5c518;cursor:pointer">Volver a probar</button>'; s.querySelector('button').onclick = otra }, true)
+</script></body>
 </html>
